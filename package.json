@@ -1,0 +1,22 @@
+{
+  "name": "my-langgraph-app",
+  "module": "index.ts",
+  "type": "module",
+  "private": true,
+  "scripts": {
+    "mygit": "bun run scripts/git-auto-commit.ts"
+  },
+  "devDependencies": {
+    "@types/bun": "latest"
+  },
+  "peerDependencies": {
+    "typescript": "^5"
+  },
+  "dependencies": {
+    "@langchain/anthropic": "^1.3.11",
+    "@langchain/core": "^1.1.16",
+    "@langchain/langgraph": "^1.1.2",
+    "@langchain/openai": "^1.2.3",
+    "zod": "^4.3.6"
+  }
+}
