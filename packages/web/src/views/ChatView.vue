@@ -4,6 +4,8 @@ import AgentFlowChart from '../components/AgentFlowChart.vue' // Keep for now if
 import Sidebar from '../components/Sidebar.vue'
 import WelcomeArea from '../components/WelcomeArea.vue'
 import ChatInput from '../components/ChatInput.vue'
+import TraceTimeline, { type TraceEvent } from '../components/TraceTimeline.vue'
+import { Activity } from 'lucide-vue-next'
 
 interface Message {
   role: 'user' | 'assistant' | 'system'
@@ -38,6 +40,9 @@ const nodeStatuses = ref<NodeStatus[]>([
 ])
 const toolCalls = ref<ToolCall[]>([])
 const totalDuration = ref(0)
+const traceEvents = ref<TraceEvent[]>([])
+const showTrace = ref(false)
+const tracePinned = ref(false)
 
 let abortController: AbortController | null = null
 
@@ -58,11 +63,30 @@ const resetExecutionState = () => {
   totalDuration.value = 0
 }
 
-const updateNodeStatus = (nodeName: string, status: 'running' | 'completed', duration?: number) => {
+const updateNodeStatus = (nodeName: string, status: 'running' | 'completed', duration?: number, data?: any) => {
   const node = nodeStatuses.value.find(n => n.name === nodeName)
   if (node) {
     node.status = status
     if (duration !== undefined) node.duration = duration
+  }
+
+  // Update or add to traceEvents
+  if (status === 'running') {
+    traceEvents.value.push({
+      id: `${nodeName}-${Date.now()}`,
+      type: 'node',
+      name: nodeName,
+      status: 'running',
+      timestamp: new Date().toISOString(),
+      input: data?.input
+    })
+  } else if (status === 'completed') {
+    const lastEvent = [...traceEvents.value].reverse().find(e => e.name === nodeName && e.status === 'running')
+    if (lastEvent) {
+      lastEvent.status = 'completed'
+      lastEvent.duration = duration
+      lastEvent.output = data?.output
+    }
   }
 }
 
@@ -120,23 +144,51 @@ const sendMessageStream = async (userMsg: string) => {
                 sessionId.value = data.sessionId
                 break
               case 'node_start':
-                updateNodeStatus(data.node, 'running')
+                updateNodeStatus(data.node, 'running', undefined, data)
                 break
               case 'node_complete':
-                updateNodeStatus(data.node, 'completed', data.duration)
+                updateNodeStatus(data.node, 'completed', data.duration, data)
                 break
               case 'tool_call':
                 toolCalls.value.push({ name: data.name, timestamp: data.timestamp })
+                traceEvents.value.push({
+                  id: `tool-${Date.now()}`,
+                  type: 'tool',
+                  name: data.name,
+                  status: 'completed',
+                  timestamp: data.timestamp,
+                  input: data.args,
+                  output: data.output
+                })
                 break
               case 'message':
                 if (data.role === 'ai' || data.role === 'assistant') {
-                  messages.value[streamingMessageIndex].content = data.content
+                  const content = data.content
+                  messages.value[streamingMessageIndex].content = content
+                  
+                  // Update message in trace or add if not present
+                  const existingMsg = traceEvents.value.find(e => e.type === 'message' && e.status === 'running')
+                  if (existingMsg) {
+                    existingMsg.output = content
+                  } else {
+                    traceEvents.value.push({
+                      id: `msg-${Date.now()}`,
+                      type: 'message',
+                      name: 'AI 回复',
+                      status: 'running',
+                      timestamp: data.timestamp || new Date().toISOString(),
+                      output: content
+                    })
+                  }
                   scrollToBottom()
                 }
                 break
               case 'done':
                 messages.value[streamingMessageIndex].isStreaming = false
                 totalDuration.value = data.totalDuration
+                // Mark last message as completed in trace
+                const lastMsg = [...traceEvents.value].reverse().find(e => e.type === 'message' && e.status === 'running')
+                if (lastMsg) lastMsg.status = 'completed'
                 break
               case 'error':
                 messages.value[streamingMessageIndex].content = `错误: ${data.message}`
@@ -216,6 +268,7 @@ const clearSession = () => {
     { role: 'assistant', content: '会话已清空，开始新对话！' }
   ]
   resetExecutionState()
+  traceEvents.value = []
   showAgentPanel.value = false
 }
 
@@ -246,40 +299,62 @@ const handleKeydown = (e: KeyboardEvent) => {
             <span>流式</span>
           </label>
           
+          <button 
+            class="tool-btn" 
+            :class="{ active: showTrace }" 
+            @click="showTrace = !showTrace" 
+            title="显示追踪链路"
+          >
+            <Activity :size="18" />
+          </button>
           <button class="tool-btn" @click="fetchLogs" title="查看日志">📋</button>
           <button class="tool-btn" @click="clearSession" title="清空对话">🗑️</button>
         </div>
       </header>
 
       <!-- 对话区域 -->
-      <div class="chat-area" ref="chatContainer">
-        <WelcomeArea v-if="messages.length === 0" />
-        
-        <div v-for="(msg, index) in messages" :key="index" :class="['message', msg.role]">
-          <div class="message-content">
-            <pre v-if="msg.content.includes('```')">{{ msg.content }}</pre>
-            <div v-else class="message-text">{{ msg.content }}</div>
-            <span v-if="msg.isStreaming" class="typing">▋</span>
+      <div class="chat-container-wrapper">
+        <div class="chat-area" ref="chatContainer">
+          <WelcomeArea v-if="messages.length === 0" />
+          
+          <div v-for="(msg, index) in messages" :key="index" :class="['message', msg.role]">
+            <div class="message-content">
+              <pre v-if="msg.content.includes('```')">{{ msg.content }}</pre>
+              <div v-else class="message-text">{{ msg.content }}</div>
+              <span v-if="msg.isStreaming" class="typing">▋</span>
+            </div>
           </div>
-        </div>
-        
-        <div v-if="loading && !useStream" class="message assistant">
-          <div class="message-content loading-dots">
-            <span></span><span></span><span></span>
+          
+          <div v-if="loading && !useStream" class="message assistant">
+            <div class="message-content loading-dots">
+              <span></span><span></span><span></span>
+            </div>
           </div>
         </div>
       </div>
 
-      <!-- 输入区域 -->
-      <div class="input-area">
-        <ChatInput 
-          v-model="input" 
-          :loading="loading" 
-          @send="sendMessage" 
-          @stop="abortStream"
-        />
+      <!-- 输入区域 (居中) -->
+      <div class="input-area-wrapper">
+        <div class="input-area">
+          <ChatInput 
+            v-model="input" 
+            :loading="loading" 
+            @send="sendMessage" 
+            @stop="abortStream"
+          />
+        </div>
       </div>
     </main>
+
+    <!-- 右侧追踪面板 (悬浮或固定) -->
+    <TraceTimeline 
+      v-if="showTrace" 
+      :events="traceEvents" 
+      :node-statuses="nodeStatuses"
+      :total-duration="totalDuration"
+      v-model:pinned="tracePinned"
+      @close="showTrace = false"
+    />
 
     <!-- 日志弹窗 -->
     <Teleport to="body">
@@ -412,15 +487,26 @@ const handleKeydown = (e: KeyboardEvent) => {
   color: var(--text);
 }
 
-/* 对话区域 */
+/* 对话区域容器 - 限制宽度并居中 */
+.chat-container-wrapper {
+  flex: 1;
+  width: 100%;
+  max-width: 900px;
+  margin: 0 auto;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+
 .chat-area {
   flex: 1;
   overflow-y: auto;
-  padding: 1.5rem;
+  padding: 2rem 1rem;
   display: flex;
   flex-direction: column;
-  gap: 1rem;
+  gap: 1.5rem;
 }
+
 
 .message {
   display: flex;
@@ -503,10 +589,17 @@ pre {
 
 
 
-/* 输入区域适配 */
+/* 输入区域全屏宽度适配 */
+.input-area-wrapper {
+  width: 100%;
+  background: linear-gradient(to top, var(--bg) 80%, transparent);
+  padding-top: 1rem;
+}
+
 .input-area {
+  max-width: 900px;
+  margin: 0 auto;
   padding: 0 1.5rem 1.5rem;
-  background: var(--bg); /* Blend with chat area */
   position: relative;
   z-index: 10;
 }
