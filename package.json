@@ -10,6 +10,8 @@
         "dev": "bun x concurrently \"bun run dev:api\" \"bun run dev:web\"",
         "clean": "sh scripts/cleanup-ports.sh",
         "mygit": "bun run scripts/git-auto-commit.ts",
+        "savesession": "bun run scripts/session-tool.ts save",
+        "loadsession": "bun run scripts/session-tool.ts load",
         "install:all": "bun install"
     },
     "devDependencies": {

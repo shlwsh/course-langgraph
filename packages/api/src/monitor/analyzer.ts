@@ -10,7 +10,11 @@ import type {
     TokenStats,
     LatencyStats,
     ErrorStats,
+    TokenStats,
+    LatencyStats,
+    ErrorStats,
     NodeFlowStats,
+    TraceSpan,
 } from "../tracing/types";
 
 export class TraceAnalyzer {
@@ -54,6 +58,82 @@ export class TraceAnalyzer {
         }
 
         return grouped;
+    }
+
+    /** 构建追踪树 */
+    async getTraceTrees(): Promise<TraceSpan[]> {
+        const traces = await this.getAllTraces();
+        const spanMap = new Map<string, TraceSpan>();
+        const parentMap = new Map<string, string>(); // childId -> parentId
+
+        // 1. 初始化所有 Span
+        for (const event of traces) {
+            if (!spanMap.has(event.runId)) {
+                spanMap.set(event.runId, {
+                    id: event.runId,
+                    name: "unknown",
+                    type: "unknown",
+                    startTime: event.timestamp, // 默认取第一个事件的时间
+                    status: "running",
+                    children: [],
+                });
+            }
+
+            const span = spanMap.get(event.runId)!;
+
+            // 记录父子关系
+            if (event.parentRunId && !parentMap.has(event.runId)) {
+                parentMap.set(event.runId, event.parentRunId);
+            }
+
+            // 处理开始事件
+            if (event.type.endsWith("_start")) {
+                span.name = event.data.name || span.name;
+                span.type = event.type.replace("_start", "");
+                span.startTime = event.timestamp;
+                span.input = event.data.input;
+            }
+
+            // 处理结束事件
+            if (event.type.endsWith("_end")) {
+                span.status = "success";
+                span.endTime = event.timestamp;
+                span.duration = event.duration;
+                span.output = event.data.output;
+                if (event.data.tokenUsage) {
+                    span.tokenUsage = event.data.tokenUsage;
+                }
+            }
+
+            // 处理错误事件
+            if (event.type === "error") {
+                span.status = "error";
+                span.error = event.data.error;
+                span.endTime = event.timestamp; // 错误发生时间作为结束时间
+            }
+        }
+
+        // 2. 构建树结构
+        const rootSpans: TraceSpan[] = [];
+
+        for (const [id, span] of spanMap) {
+            const parentId = parentMap.get(id);
+            if (parentId && spanMap.has(parentId)) {
+                const parent = spanMap.get(parentId)!;
+                parent.children.push(span);
+                // 按开始时间排序子节点
+                parent.children.sort((a, b) =>
+                    new Date(a.startTime).getTime() - new Date(b.startTime).getTime()
+                );
+            } else {
+                rootSpans.push(span);
+            }
+        }
+
+        // 3. 结果排序（最新的在前）
+        return rootSpans.sort((a, b) =>
+            new Date(b.startTime).getTime() - new Date(a.startTime).getTime()
+        );
     }
 
     /** Token 使用统计 */

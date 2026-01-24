@@ -5,32 +5,46 @@
 
 import { Hono, Context } from "hono";
 import { TraceAnalyzer } from "./analyzer";
+import { config } from "../config";
 
 const monitor = new Hono();
-const analyzer = new TraceAnalyzer();
+const analyzer = new TraceAnalyzer(config.TRACES_FILE_PATH);
 
 // 获取所有追踪（分页）
 monitor.get("/traces", async (c: Context) => {
     const limit = parseInt(c.req.query("limit") || "50");
     const offset = parseInt(c.req.query("offset") || "0");
 
-    const tracesByRun = await analyzer.getTracesByRun();
-    const runIds = Array.from(tracesByRun.keys()).reverse();
-    const paginatedIds = runIds.slice(offset, offset + limit);
+    const allTraces = await analyzer.getTraceTrees();
 
-    const traces = paginatedIds.map((runId) => ({
-        runId,
-        events: tracesByRun.get(runId),
-    }));
+    // 分页处理
+    const total = allTraces.length;
+    const paginatedTraces = allTraces.slice(offset, offset + limit);
 
     return c.json({
         status: "success",
         data: {
-            traces,
-            total: runIds.length,
+            traces: paginatedTraces,
+            total,
             limit,
             offset,
         },
+    });
+}); // 正确闭合 /traces
+
+// 获取单条追踪详情
+monitor.get("/trace-data/:id", async (c: Context) => {
+    const id = c.req.param("id");
+    const allTraces = await analyzer.getTraceTrees();
+    const trace = allTraces.find(t => t.id === id);
+
+    if (!trace) {
+        return c.json({ status: "error", message: "Trace not found" }, 404);
+    }
+
+    return c.json({
+        status: "success",
+        data: trace
     });
 });
 

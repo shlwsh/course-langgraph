@@ -16,6 +16,13 @@ const configSchema = z.object({
     LOG_TO_FILE: z.string().transform((val) => val === "true").default("true"),
     API_PORT: z.string().transform((val) => parseInt(val)).default("3000"),
     WEB_PORT: z.string().transform((val) => parseInt(val)).default("5173"),
+    // 追踪系统配置
+    NODE_ENV: z.enum(["development", "production", "test"]).default("development"),
+    TRACES_FILE_PATH: z.string().default("./logs/traces.jsonl"),
+    // Langfuse 配置
+    LANGFUSE_PUBLIC_KEY: z.string().optional(),
+    LANGFUSE_SECRET_KEY: z.string().optional(),
+    LANGFUSE_HOST: z.string().url().default("https://cloud.langfuse.com"),
 });
 
 export const config = configSchema.parse(process.env);

@@ -141,6 +141,8 @@ description: "技能描述"
 ## 🤖 自动化运维
 
 ```bash
-bun run mygit   # AI 智能提交
-bun run clean   # 端口清理
+bun run mygit         # AI 智能提交
+bun run clean         # 端口清理
+bun run savesession   # 总结并保存会话 (工作流: /savesession)
+bun run loadsession    # 加载最近会话 (工作流: /loadsession)
 ```

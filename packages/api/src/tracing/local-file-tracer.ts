@@ -8,6 +8,7 @@ import { BaseCallbackHandler } from "@langchain/core/callbacks/base";
 import { appendFile, mkdir } from "node:fs/promises";
 import { dirname } from "node:path";
 import { randomUUID } from "node:crypto";
+import { getLocalISOTime } from "../utils/helpers";
 import type { TraceEvent, TraceEventType, TokenUsage } from "./types";
 
 export class LocalFileTracer extends BaseCallbackHandler {
@@ -141,7 +142,7 @@ export class LocalFileTracer extends BaseCallbackHandler {
             runId,
             parentRunId: data.parentRunId,
             type,
-            timestamp: new Date().toISOString(),
+            timestamp: getLocalISOTime(),
             duration: data.duration,
             data: {
                 name: data.name,

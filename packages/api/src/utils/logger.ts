@@ -5,6 +5,7 @@
 
 import { existsSync, mkdirSync, appendFileSync } from "fs";
 import { join } from "path";
+import { getLocalTime } from "./helpers";
 
 // 日志级别
 export enum LogLevel {
@@ -56,8 +57,7 @@ class Logger {
     }
 
     private formatTimestamp(): string {
-        const now = new Date();
-        return now.toISOString().replace("T", " ").substring(0, 23);
+        return getLocalTime().substring(0, 23);
     }
 
     private formatMessage(level: LogLevel, message: string, data?: any): string {

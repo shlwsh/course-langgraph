@@ -7,7 +7,7 @@
 
 import { BaseCallbackHandler } from "@langchain/core/callbacks/base";
 import { LocalFileTracer } from "./local-file-tracer";
-import { logger } from "../config";
+import { logger, config } from "../config";
 
 let tracerInstance: BaseCallbackHandler | null = null;
 
@@ -17,17 +17,17 @@ let tracerInstance: BaseCallbackHandler | null = null;
 export async function getTracer(): Promise<BaseCallbackHandler> {
     if (tracerInstance) return tracerInstance;
 
-    const env = process.env.NODE_ENV || "development";
-    const tracesPath = process.env.TRACES_FILE_PATH || "./logs/traces.jsonl";
+    const env = config.NODE_ENV;
+    const tracesPath = config.TRACES_FILE_PATH;
 
     if (env === "production") {
         // 生产环境：尝试使用 Langfuse
         try {
             const { CallbackHandler: LangfuseHandler } = await import("langfuse-langchain");
 
-            const publicKey = process.env.LANGFUSE_PUBLIC_KEY;
-            const secretKey = process.env.LANGFUSE_SECRET_KEY;
-            const baseUrl = process.env.LANGFUSE_HOST || "https://cloud.langfuse.com";
+            const publicKey = config.LANGFUSE_PUBLIC_KEY;
+            const secretKey = config.LANGFUSE_SECRET_KEY;
+            const baseUrl = config.LANGFUSE_HOST;
 
             if (!publicKey || !secretKey) {
                 throw new Error("LANGFUSE_PUBLIC_KEY 或 LANGFUSE_SECRET_KEY 未配置");

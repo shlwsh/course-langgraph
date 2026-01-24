@@ -43,6 +43,22 @@ export interface TraceEvent {
     data: TraceEventData;     // 事件数据
 }
 
+/** 追踪树节点 (Span) */
+export interface TraceSpan {
+    id: string;              // runId
+    name: string;            // 节点/工具名称
+    type: string;            // llm, chain, tool
+    startTime: string;       // ISO 时间戳
+    endTime?: string;        // ISO 时间戳
+    duration?: number;       // 毫秒
+    status: "running" | "success" | "error";
+    input?: unknown;
+    output?: unknown;
+    error?: string;
+    tokenUsage?: TokenUsage;
+    children: TraceSpan[];   // 子节点
+}
+
 /** 追踪统计概览 */
 export interface TraceStats {
     totalRuns: number;

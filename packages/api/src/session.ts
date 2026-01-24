@@ -69,6 +69,19 @@ export function appendToSession(sessionId: string, messages: BaseMessage[]): voi
 }
 
 /**
+ * 设置会话消息历史（用于导入）
+ */
+export function setSessionMessages(sessionId: string, messages: BaseMessage[]): void {
+    const session = getOrCreateSession(sessionId);
+    session.messages = messages;
+    session.lastActiveAt = new Date();
+    logger.info("导入会话消息历史", {
+        sessionId,
+        messageCount: messages.length,
+    });
+}
+
+/**
  * 清理过期会话
  */
 export function cleanupExpiredSessions(): number {

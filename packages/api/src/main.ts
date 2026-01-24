@@ -5,8 +5,9 @@ import { stream } from 'hono/streaming'
 import { graph, invokeWithTracing, streamWithTracing } from './agents/graph'
 import { HumanMessage, AIMessage } from '@langchain/core/messages'
 import { logger, config } from './config/index'
-import { getOrCreateSession, appendToSession, getSessionMessages, getSessionStats, generateSessionId } from './session'
+import { getOrCreateSession, appendToSession, getSessionMessages, getSessionStats, generateSessionId, setSessionMessages } from './session'
 import { monitor } from './monitor'
+import { getLocalISOTime } from './utils/helpers'
 import * as fs from 'fs'
 import * as path from 'path'
 
@@ -99,7 +100,7 @@ api.post('/chat/stream', async (c: Context) => {
                         await streamWriter.writeln(`data: ${JSON.stringify({
                             type: 'node_start',
                             node: currentNode,
-                            timestamp: new Date().toISOString()
+                            timestamp: getLocalISOTime()
                         })}`)
                     }
 
@@ -111,7 +112,7 @@ api.post('/chat/stream', async (c: Context) => {
                                 type: 'tool_call',
                                 name: toolCall.function?.name || 'unknown',
                                 args: toolCall.function?.arguments || '{}',
-                                timestamp: new Date().toISOString()
+                                timestamp: getLocalISOTime()
                             })}`)
                         }
                     }
@@ -124,7 +125,7 @@ api.post('/chat/stream', async (c: Context) => {
                             type: 'message',
                             role: lastMessage._getType(),
                             content: content,
-                            timestamp: new Date().toISOString()
+                            timestamp: getLocalISOTime()
                         })}`)
                     }
                 }
@@ -172,22 +173,43 @@ api.get('/sessions', async (c: Context) => {
     return c.json({ status: 'success', data: getSessionStats() })
 })
 
+// 获取特定会话详情
+api.get('/session/:id', async (c: Context) => {
+    const id = c.req.param('id')
+    const messages = getSessionMessages(id)
+    return c.json({ status: 'success', data: { id, messages } })
+})
+
+// 导入会话消息
+api.post('/session/import', async (c: Context) => {
+    try {
+        const body = await c.req.json()
+        const { sessionId, messages } = body
+        if (!sessionId || !messages) {
+            return c.json({ status: 'error', message: 'sessionId 和 messages 不能为空' }, 400)
+        }
+
+        // 将简单的消息格式转换为 BaseMessage
+        const processedMessages = messages.map((m: any) => {
+            if (m.type === 'human') return new HumanMessage(m.content)
+            if (m.type === 'ai') return new AIMessage(m.content)
+            return null
+        }).filter(Boolean)
+
+        setSessionMessages(sessionId, processedMessages)
+        return c.json({ status: 'success', message: '会话导入成功' })
+    } catch (error: any) {
+        return c.json({ status: 'error', message: error.message }, 500)
+    }
+})
+
 // 挂载监控路由
 api.route('/monitor', monitor)
 
 // 挂载 API
 app.route('/', api)
 
-// 监控仪表盘页面
-app.get('/monitor', async (c: Context) => {
-    const dashboardPath = path.join(import.meta.dir, 'monitor', 'views', 'dashboard.html')
-    try {
-        const html = fs.readFileSync(dashboardPath, 'utf-8')
-        return c.html(html)
-    } catch {
-        return c.text('监控仪表盘加载失败', 500)
-    }
-})
+
 
 // 4. SPA 路由支持
 app.get('*', serveStatic({ path: '../../packages/web/dist/index.html' }))

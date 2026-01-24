@@ -47,3 +47,22 @@ export type AvailableModel = typeof AVAILABLE_MODELS[number];
 export function isValidModel(model: string): model is AvailableModel {
     return AVAILABLE_MODELS.includes(model as AvailableModel);
 }
+
+/**
+ * 获取本地时间 (UTC+8) 的格式化字符串
+ * 返回格式: YYYY-MM-DD HH:mm:ss.SSS
+ */
+export function getLocalTime(date: Date = new Date()): string {
+    const tzOffset = 8 * 60; // 偏移分钟
+    const localDate = new Date(date.getTime() + tzOffset * 60 * 1000);
+    return localDate.toISOString().replace("T", " ").replace("Z", "");
+}
+
+/**
+ * 获取符合 ISO 格式但为本地时间的字符串 (用于文件名)
+ */
+export function getLocalISOTime(date: Date = new Date()): string {
+    const tzOffset = 8 * 60;
+    const localDate = new Date(date.getTime() + tzOffset * 60 * 1000);
+    return localDate.toISOString();
+}
