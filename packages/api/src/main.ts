@@ -1,9 +1,9 @@
 import { Hono } from 'hono'
 import { cors } from 'hono/cors'
 import { serveStatic } from 'hono/bun'
-import { graph } from './graph'
+import { graph } from './agents/graph'
 import { HumanMessage } from '@langchain/core/messages'
-import { logger } from './config'
+import { logger } from './config/index'
 import * as fs from 'fs'
 import * as path from 'path'
 
@@ -13,9 +13,9 @@ const app = new Hono()
 app.use('*', cors())
 
 // 2. 静态资源托管 (为以后 Hono 统一负责前端做准备)
-// 这允许 Hono 服务位于 ../frontend/dist 的构建产物
-app.use('/assets/*', serveStatic({ root: '../frontend/dist' }))
-app.get('/favicon.ico', serveStatic({ path: '../frontend/dist/favicon.ico' }))
+// 这允许 Hono 服务位于 ../../web/dist 的构建产物
+app.use('/assets/*', serveStatic({ root: '../../packages/web/dist' }))
+app.get('/favicon.ico', serveStatic({ path: '../../packages/web/dist/favicon.ico' }))
 
 // 3. API 路由管理
 const api = new Hono().basePath('/api')
@@ -57,7 +57,7 @@ api.get('/logs', async (c) => {
 app.route('/', api)
 
 // 4. SPA 路由支持 (如果访问非 API 路径，则尝试返回前端 index.html)
-app.get('*', serveStatic({ path: '../frontend/dist/index.html' }))
+app.get('*', serveStatic({ path: '../../packages/web/dist/index.html' }))
 
 // 启动服务
 const port = 3000

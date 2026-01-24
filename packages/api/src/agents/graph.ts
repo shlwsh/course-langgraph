@@ -1,6 +1,6 @@
 import { StateGraph, START, END, MessagesAnnotation, Annotation } from "@langchain/langgraph";
-import { llm } from "./model";
-import { logger } from "./config";
+import { llm } from "../config/model";
+import { logger } from "../config/index";
 import { readLogsTool } from "./tools";
 import { ToolNode } from "@langchain/langgraph/prebuilt";
 import { SystemMessage, HumanMessage, AIMessage } from "@langchain/core/messages";

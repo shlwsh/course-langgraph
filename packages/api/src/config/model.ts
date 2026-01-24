@@ -1,6 +1,6 @@
 
 import { ChatOpenAI } from "@langchain/openai";
-import { config, logger } from "./config";
+import { config, logger } from "./index";
 
 logger.info("初始化 LLM 模型", {
     model: config.DASHSCOPE_MODEL,

@@ -2,7 +2,7 @@ import { tool } from "@langchain/core/tools";
 import { z } from "zod";
 import * as fs from "fs";
 import * as path from "path";
-import { logger } from "./config";
+import { logger } from "../config/index";
 
 /**
  * 读取日志文件的最后 N 行

@@ -1,7 +1,7 @@
 
 import { z } from "zod";
-import { AVAILABLE_MODELS, isValidModel } from "./utils";
-import { LogLevel, configureLogger } from "./logger";
+import { AVAILABLE_MODELS, isValidModel } from "../utils/helpers";
+import { LogLevel, configureLogger } from "../utils/logger";
 
 const configSchema = z.object({
     DASHSCOPE_API_KEY: z.string().min(1, "DASHSCOPE_API_KEY 是必需的"),

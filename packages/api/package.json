@@ -1,12 +1,11 @@
 {
-  "name": "my-langgraph-app",
-  "module": "index.ts",
+  "name": "@app/api",
+  "module": "src/main.ts",
   "type": "module",
   "private": true,
   "scripts": {
-    "dev": "bun --watch src/server.ts",
-    "server": "bun run src/server.ts",
-    "mygit": "bun run scripts/git-auto-commit.ts"
+    "dev": "bun --watch src/main.ts",
+    "server": "bun run src/main.ts"
   },
   "devDependencies": {
     "@types/bun": "latest"
