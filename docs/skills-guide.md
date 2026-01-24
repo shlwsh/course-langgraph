@@ -20,6 +20,10 @@ skills/
     ├── SKILL.md
     └── scripts/
         └── process.ts
+└── db-departments/        # 部门管理技能
+    ├── SKILL.md
+    └── scripts/
+        └── process.ts
 ```
 
 ---
@@ -75,6 +79,19 @@ export async function execute(params: SkillParams) {
 **触发方式**：
 - "查看最近的日志"
 - "显示最后 10 条日志"
+
+### 3. db-departments（部门管理）
+通过调用 Rust 编写的本地数据库工具管理组织架构信息。详细实现请参考 [Tools 外部工具库指南](./tools-guide.md)。
+
+**核心功能**：
+- 部门列表查询、详情获取
+- 新增、修改和删除部门
+- 数据库初始化
+
+**触发方式**：
+- "列出所有部门"
+- "创建一个财务部"
+- "修改部门 [ID] 的描述"
 
 ---
 

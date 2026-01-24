@@ -34,18 +34,36 @@ graph TD
         Executor[SkillExecutor]
     end
 
+    subgraph Tools [外部工具库 - Rust/CLI]
+        DBTool[db-tool CLI]
+    end
+
     subgraph Storage [存储层]
         Session[Session 会话存储]
         Logger[日志系统]
+        Traces[(traces.jsonl)]
+    end
+
+    subgraph Observability [监控与观测性]
+        Tracer[Tracer Factory]
+        LocalTracer[LocalFileTracer]
+        Langfuse[Langfuse Tracer]
+        MonitorAPI[/api/monitor]
+        Dashboard[Monitor Dashboard]
     end
 
     UI --> Stream
     Stream --> Graph
+    Graph --> Tracer
+    Tracer -->|Local| LocalTracer --> Traces
+    Tracer -->|Prod| Langfuse --> LangfuseCloud[Langfuse Cloud]
+    Traces --> MonitorAPI --> Dashboard
     Graph --> Supervisor
     Supervisor --> LogAnalyst
     LogAnalyst --> ToolNode
     ToolNode --> Skills
     Skills --> Loader --> Parser --> Executor
+    Executor --> DBTool
     Session --> Stream
     Logger --> Logs
 ```
@@ -78,6 +96,23 @@ graph TD
 - 工具调用事件 (`tool_call`)
 - 执行耗时统计
 
+### 2.5 监控与观测性 (Observability)
+集成 **Langfuse** 和本地追踪：
+- **Tracer Factory**：环境感知，开发环境使用文件，生产环境使用 Langfuse
+- **LocalFileTracer**：高性能 JSONL 写入，记录全链路事件
+- **TraceAnalyzer**：分析追踪日志，计算 Token、延迟和错误率
+- **Monitor Dashboard**：内置仪表盘，实时展示系统各项指标
+
+### 2.6 外部工具库 (Tools)
+存放非 Node.js 编写的底层工具：
+- **db-tool**：使用 Rust 编写，封装 PostgreSQL 核心操作，提供 JSON 格式的 CLI 输出，由 `db-departments` 技能调用。
+
+### 2.7 配置模型 (Config)
+`packages/api/src/config` 负责全局状态管理：
+- **index.ts**：基于 `zod` 的环境变量解析与验证，确保服务启动时配置合法。
+- **model.ts**：LLM 模型（如 ChatOpenAI/DashScope）的单例实例化与配置。
+- **logger.ts**：系统日志配置，支持文件持久化。
+
 ---
 
 ## 3. 事件流格式
@@ -105,18 +140,26 @@ graph TD
 
 ```
 packages/
-├── api/
+├── api/                    # 后端核心服务
 │   └── src/
-│       ├── agents/      # graph.ts, tools.ts
-│       ├── config/      # 配置与模型初始化
-│       ├── skills/      # 技能系统
-│       ├── utils/       # 日志、工具函数
-│       ├── main.ts      # Hono 服务
-│       └── session.ts   # 会话管理
-└── web/
+│       ├── agents/         # Agent 逻辑：图定义 (graph.ts)、工具集成 (tools.ts)
+│       ├── config/         # 配置管理：环境变量验证、LLM 实例分配、日志配置
+│       ├── monitor/        # 监控系统：分析器 (analyzer.ts)、API 路由、仪表盘界面
+│       ├── tracing/        # 追踪系统：工厂模式、本地 JSONL 写入器、Langfuse 集成
+│       ├── skills/         # 技能核心：动态加载器、YAML 解析器、脚本执行器
+│       ├── utils/          # 通用工具：由于 TS 路径映射优化，部分已整合至各模块
+│       ├── main.ts         # Hono 服务入口：路由挂载、静态资源托管、流式接口
+│       └── session.ts      # 会话管理：内存存储、对话历史追溯、生命周期控制
+└── web/                    # 前端可视化应用
     └── src/
-        ├── components/  # AgentFlowChart.vue
-        └── App.vue      # 主界面
+        ├── components/     # 核心组件：AgentFlowChart (流程图)、StatusPanel (状态)
+        └── App.vue         # 聚合界面：SSE 客户端、消息渲染、交互控制
+├── skills/                 # 扩展技能包 (插件式)
+│   ├── example-skill/     # 基础示例：演示 Skill.md 与脚本交互
+│   ├── log-viewer/        # 运维增强：实时系统日志片段读取
+│   └── db-departments/    # 业务示例：调用外部 Rust 工具进行数据库管理
+└── tools/                  # 跨平台工具链
+    └── db-tool/           # Rust 实现：高性能 PostgreSQL 面向对象 CLI
 ```
 
 ---
@@ -130,3 +173,8 @@ packages/
 | `WEB_PORT` | 前端端口 | 5173 |
 | `SKILLS_ENABLED` | 启用技能 | true |
 | `SKILLS_DIR` | 技能目录 | ../../skills |
+| `NODE_ENV` | 运行环境 | development |
+| `TRACES_FILE_PATH` | 追踪文件路径 | ./logs/traces.jsonl |
+| `LANGFUSE_PUBLIC_KEY` | Langfuse 公钥 | - |
+| `LANGFUSE_SECRET_KEY` | Langfuse 私钥 | - |
+| `LANGFUSE_HOST` | Langfuse 地址 | https://cloud.langfuse.com |
