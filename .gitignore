@@ -43,3 +43,7 @@ Thumbs.db
 # Bun 特有
 bun.lockb
 .vercel
+
+
+# tools
+tools/db-tool/target

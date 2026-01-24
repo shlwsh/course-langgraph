@@ -3,6 +3,8 @@ import { z } from "zod";
 import * as fs from "fs";
 import * as path from "path";
 import { logger } from "../config/index";
+import { loadSkills } from "../skills/loader";
+import { executeSkill } from "../skills/executor";
 
 /**
  * 读取日志文件的最后 N 行
@@ -39,3 +41,44 @@ export const readLogsTool = tool(
         }),
     }
 );
+
+/**
+ * 从技能系统加载并转换为 LangChain 工具
+ */
+export async function loadSkillTools() {
+    try {
+        const skills = await loadSkills();
+
+        const skillTools = skills.map((skill) => {
+            return tool(
+                async (params: any) => {
+                    logger.debug("调用技能", {
+                        name: skill.metadata.name,
+                        params
+                    });
+
+                    const result = await executeSkill(skill, params);
+
+                    if (result.success) {
+                        return JSON.stringify(result.output, null, 2);
+                    } else {
+                        return `技能执行失败: ${result.error}`;
+                    }
+                },
+                {
+                    name: skill.id.replace(/-/g, "_"),
+                    description: skill.metadata.description,
+                    schema: z.object({
+                        input: z.any().optional().describe("输入参数"),
+                    }),
+                }
+            );
+        });
+
+        logger.info("技能工具加载完成", { count: skillTools.length });
+        return skillTools;
+    } catch (error: any) {
+        logger.error("加载技能工具失败", { error: error.message });
+        return [];
+    }
+}

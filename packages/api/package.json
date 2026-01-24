@@ -8,7 +8,9 @@
     "server": "bun run src/main.ts"
   },
   "devDependencies": {
-    "@types/bun": "latest"
+    "@types/bun": "latest",
+    "@types/fs-extra": "^11.0.4",
+    "@types/node": "^25.0.10"
   },
   "peerDependencies": {
     "typescript": "^5"
@@ -19,6 +21,7 @@
     "@langchain/langgraph": "^1.1.2",
     "@langchain/openai": "^1.2.3",
     "hono": "^4.11.5",
+    "langfuse-langchain": "^3.38.6",
     "zod": "^4.3.6"
   }
 }

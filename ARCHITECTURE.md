@@ -1,79 +1,132 @@
 # 技术架构说明 (Technical Architecture)
 
-本项目采用模块化、分层的技术架构，旨在构建一个高性能、易于扩展且具有高度可观察性的 Agent 系统。
+本项目采用 Monorepo 架构，基于 Bun Workspaces 管理多模块。
 
 ---
 
-## 1. 总体架构图 (High-Level View)
+## 1. 系统架构图
 
 ```mermaid
 graph TD
-    subgraph Client [前端展示层 - Vue 3]
-        UI[Chat UI - App.vue]
-        VC[Vite Proxy / Axios]
+    subgraph Client [前端展示层]
+        UI[Chat UI]
+        FlowChart[Agent 流程图]
+        StatusPanel[状态面板]
     end
 
-    subgraph Server [后端接入层 - Hono]
-        API[REST API /chat]
-        LOGS[REST API /logs]
+    subgraph API [后端接入层 - Hono]
+        Chat[/api/chat]
+        Stream[/api/chat/stream]
+        Logs[/api/logs]
+        Sessions[/api/sessions]
     end
 
-    subgraph Engine [多智能体决策层 - LangGraph]
-        LG[StateGraph / AgentState]
-        Supervisor[Supervisor Agent - 调度员]
-        LogAnalyst[LogAnalyst Agent - 专家]
-        ToolNode[ToolNode - 执行器]
-        Logger[Custom Logger]
+    subgraph Engine [多智能体决策层]
+        Graph[LangGraph StateGraph]
+        Supervisor[Supervisor 调度员]
+        LogAnalyst[LogAnalyst 日志专家]
+        ToolNode[ToolNode 执行器]
     end
 
-    subgraph Provider [基础模型层 - LLM]
-        LLM[DeepSeek / Qwen / GPT]
+    subgraph Skills [技能系统]
+        Loader[SkillLoader]
+        Parser[SkillParser]
+        Executor[SkillExecutor]
     end
 
-    UI --> VC
-    VC -->|HTTP| API
-    API --> LG
-    LG --> Supervisor
-    Supervisor --"分发意图"--> LogAnalyst
-    LogAnalyst --"使用工具"--> ToolNode
-    ToolNode --"读取日志"--> Logger
-    ToolNode --> LogAnalyst
-    LogAnalyst --"反馈结果"--> Supervisor
-    Supervisor --"返回答复"--> API
+    subgraph Storage [存储层]
+        Session[Session 会话存储]
+        Logger[日志系统]
+    end
+
+    UI --> Stream
+    Stream --> Graph
+    Graph --> Supervisor
+    Supervisor --> LogAnalyst
+    LogAnalyst --> ToolNode
+    ToolNode --> Skills
+    Skills --> Loader --> Parser --> Executor
+    Session --> Stream
+    Logger --> Logs
 ```
 
 ---
 
-## 2. 关键组件详解
+## 2. 核心模块
 
-### 🚀 运行时：Bun
-- **职责**：作为前后端的统一运行时和包管理器，提供极速启动和原生 TS 支持。
+### 2.1 多智能体系统
+采用 **Supervisor-Worker** 模式：
+- **Supervisor**：意图识别与任务分发
+- **LogAnalyst**：日志分析专家
+- **ToolNode**：工具执行节点
 
-### 🔥 后端框架：Hono
-- **职责**：构建轻量级 API。在本项目中同时负责 `/api` 业务接口和 `/logs` 系统监控接口。支持全栈一站式托管。
+### 2.2 Skills 技能系统
+动态加载外部技能模块：
+- `loader.ts`：扫描技能目录
+- `parser.ts`：解析 SKILL.md
+- `executor.ts`：执行技能脚本
 
-### 🧠 编排引擎：LangGraph (Multi-Agent)
-- **职责**：管理多智能体协同逻辑和复杂状态流转。
-- **架构模式**：采用 **Supervisor-Worker** 模式。
-    - **Supervisor (调度员)**：系统的指挥中心，解析用户意图并分派任务给最合适的专家。
-    - **LogAnalyst (日志专家)**：专注运维领域，拥有读取与分析本地日志的专有权限。
-- **AgentState**：扩展了全局状态，记录当前消息流及下一步的执行节点（Routing）。
+### 2.3 会话管理
+`session.ts` 提供多轮对话支持：
+- 内存 Map 存储
+- 30 分钟自动过期
+- 会话 ID 追踪
 
-### 🧩 接口层：LangChain Core
-- **职责**：抽象 LLM 调用，集成 `tools`（工具调用）和 `bindTools` 机制。
-
-### 📊 观测系统：Custom Logger & API
-- **全链路追踪**：不仅记录通信耗时，还详细记录了多智能体之间任务交接的过程，方便开发者调试 Agent 的“思考链路”。
-
----
-
-## 3. 热加载与开发体验 (HMR)
-
-1.  **前端热重载 (Vite)**：秒级 UI 更新。
-2.  **后端热重载 (Bun --watch)**：修改 `graph.ts` 等逻辑代码后，服务自动热重启，即时生效。
+### 2.4 流式输出
+`/api/chat/stream` 端点支持：
+- 节点状态事件 (`node_start`/`node_complete`)
+- 工具调用事件 (`tool_call`)
+- 执行耗时统计
 
 ---
 
-## 4. 统一服务化方案
-- **开发环境**：Vite + Hono 独立运行，提供最优 HMR 体验。
-- **生产环境**：Hono 通过 `serveStatic` 插件一键托管前端打包后的静态资源，实现单进程部署。
+## 3. 事件流格式
+
+```typescript
+// 节点开始
+{ type: 'node_start', node: 'supervisor', timestamp: '...' }
+
+// 节点完成
+{ type: 'node_complete', node: 'supervisor', duration: 123 }
+
+// 工具调用
+{ type: 'tool_call', name: 'read_project_logs', args: '{}' }
+
+// 消息更新
+{ type: 'message', role: 'ai', content: '...' }
+
+// 完成
+{ type: 'done', totalDuration: 456, sessionId: '...' }
+```
+
+---
+
+## 4. 目录结构
+
+```
+packages/
+├── api/
+│   └── src/
+│       ├── agents/      # graph.ts, tools.ts
+│       ├── config/      # 配置与模型初始化
+│       ├── skills/      # 技能系统
+│       ├── utils/       # 日志、工具函数
+│       ├── main.ts      # Hono 服务
+│       └── session.ts   # 会话管理
+└── web/
+    └── src/
+        ├── components/  # AgentFlowChart.vue
+        └── App.vue      # 主界面
+```
+
+---
+
+## 5. 配置说明
+
+环境变量 (`.env`)：
+| 变量 | 说明 | 默认值 |
+|------|------|--------|
+| `API_PORT` | API 端口 | 3000 |
+| `WEB_PORT` | 前端端口 | 5173 |
+| `SKILLS_ENABLED` | 启用技能 | true |
+| `SKILLS_DIR` | 技能目录 | ../../skills |

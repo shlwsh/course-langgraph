@@ -14,6 +14,8 @@ const configSchema = z.object({
     REQUEST_TIMEOUT: z.string().transform((val) => parseInt(val)).default("60000"),
     LOG_LEVEL: z.enum(["DEBUG", "INFO", "WARN", "ERROR"]).default("INFO"),
     LOG_TO_FILE: z.string().transform((val) => val === "true").default("true"),
+    API_PORT: z.string().transform((val) => parseInt(val)).default("3000"),
+    WEB_PORT: z.string().transform((val) => parseInt(val)).default("5173"),
 });
 
 export const config = configSchema.parse(process.env);

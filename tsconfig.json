@@ -1,0 +1,27 @@
+{
+    "compilerOptions": {
+        "target": "esnext",
+        "module": "esnext",
+        "moduleResolution": "bundler",
+        "strict": true,
+        "skipLibCheck": true,
+        "baseUrl": ".",
+        "paths": {
+            "@app/api/*": [
+                "packages/api/src/*"
+            ],
+            "@app/web/*": [
+                "packages/web/src/*"
+            ]
+        }
+    },
+    "files": [],
+    "references": [
+        {
+            "path": "packages/api"
+        },
+        {
+            "path": "packages/web"
+        }
+    ]
+}

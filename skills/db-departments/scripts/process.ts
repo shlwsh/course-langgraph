@@ -1,0 +1,147 @@
+/**
+ * 部门管理技能脚本
+ * 调用 Rust db-tool 执行数据库操作
+ */
+
+import { exec } from "child_process";
+import { promisify } from "util";
+import * as path from "path";
+import * as fs from "fs";
+
+const execAsync = promisify(exec);
+
+export interface DepartmentParams {
+    action?: "list" | "get" | "create" | "update" | "delete" | "init";
+    id?: number;
+    name?: string;
+    code?: string;
+    description?: string;
+    parent_id?: number;
+    input?: any; // 兼容技能系统的通用输入
+}
+
+export interface DepartmentResult {
+    success: boolean;
+    data?: any;
+    error?: string;
+}
+
+/**
+ * 获取 db-tool 可执行文件路径
+ */
+function getDbToolPath(): string {
+    // 尝试多个可能的路径
+    const possiblePaths = [
+        // 相对于项目根目录
+        path.join(process.cwd(), "../../tools/db-tool/target/release/db-tool"),
+        // 相对于 skills 目录
+        path.join(process.cwd(), "tools/db-tool/target/release/db-tool"),
+        // 绝对路径
+        "/Users/smz/trae_work/my-langgraph-app/tools/db-tool/target/release/db-tool"
+    ];
+
+    for (const p of possiblePaths) {
+        if (fs.existsSync(p)) {
+            return p;
+        }
+    }
+
+    // 返回最后一个作为默认
+    return possiblePaths[possiblePaths.length - 1];
+}
+
+/**
+ * 构建 CLI 命令
+ */
+function buildCommand(params: DepartmentParams): string {
+    const toolPath = getDbToolPath();
+    let cmd = toolPath;
+
+    const action = params.action || "list";
+
+    switch (action) {
+        case "init":
+            cmd += " init";
+            break;
+
+        case "list":
+            cmd += " departments list";
+            break;
+
+        case "get":
+            if (!params.id) throw new Error("查询部门需要提供 id");
+            cmd += ` departments get --id ${params.id}`;
+            break;
+
+        case "create":
+            if (!params.name) throw new Error("创建部门需要提供 name");
+            cmd += ` departments create --name "${params.name}"`;
+            if (params.code) cmd += ` --code "${params.code}"`;
+            if (params.description) cmd += ` --description "${params.description}"`;
+            if (params.parent_id) cmd += ` --parent-id ${params.parent_id}`;
+            break;
+
+        case "update":
+            if (!params.id) throw new Error("更新部门需要提供 id");
+            cmd += ` departments update --id ${params.id}`;
+            if (params.name) cmd += ` --name "${params.name}"`;
+            if (params.code) cmd += ` --code "${params.code}"`;
+            if (params.description) cmd += ` --description "${params.description}"`;
+            if (params.parent_id) cmd += ` --parent-id ${params.parent_id}`;
+            break;
+
+        case "delete":
+            if (!params.id) throw new Error("删除部门需要提供 id");
+            cmd += ` departments delete --id ${params.id}`;
+            break;
+
+        default:
+            // 默认执行 list
+            cmd += " departments list";
+    }
+
+    return cmd;
+}
+
+/**
+ * 执行技能
+ */
+export async function execute(params: DepartmentParams): Promise<DepartmentResult> {
+    try {
+        // 解析 input 参数（兼容技能系统）
+        if (params.input && typeof params.input === 'object') {
+            params = { ...params, ...params.input };
+        }
+
+        const command = buildCommand(params);
+
+        console.log("[db-departments] 执行命令:", command);
+
+        // 设置环境变量
+        const env = {
+            ...process.env,
+            DATABASE_URL: "postgres://postgres:postgres@localhost/personnel_db"
+        };
+
+        const { stdout, stderr } = await execAsync(command, {
+            env,
+            timeout: 30000 // 30秒超时
+        });
+
+        if (stderr) {
+            console.error("[db-departments] stderr:", stderr);
+        }
+
+        console.log("[db-departments] 输出:", stdout);
+
+        // 解析 JSON 输出
+        const result = JSON.parse(stdout.trim());
+        return result;
+    } catch (error: any) {
+        console.error("[db-departments] 错误:", error);
+        return {
+            success: false,
+            error: `执行失败: ${error.message}`
+        };
+    }
+}
