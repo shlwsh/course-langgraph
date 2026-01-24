@@ -27,7 +27,9 @@ const api = new Hono().basePath('/api')
 api.post('/chat', async (c: Context) => {
     try {
         const body = await c.req.json()
-        const { message, sessionId = generateSessionId() } = body
+        let { message, sessionId } = body
+        if (!sessionId) sessionId = generateSessionId()
+
         if (!message) return c.json({ status: 'error', message: '消息内容不能为空' }, 400)
 
         logger.info('收到用户消息', { message, sessionId })
@@ -56,7 +58,9 @@ api.post('/chat', async (c: Context) => {
 api.post('/chat/stream', async (c: Context) => {
     try {
         const body = await c.req.json()
-        const { message, sessionId = generateSessionId() } = body
+        let { message, sessionId } = body
+        if (!sessionId) sessionId = generateSessionId()
+
         if (!message) return c.json({ status: 'error', message: '消息内容不能为空' }, 400)
 
         logger.info('收到用户消息（流式）', { message, sessionId })
@@ -207,9 +211,30 @@ api.post('/session/import', async (c: Context) => {
 api.route('/monitor', monitor)
 
 // 挂载 API
+// 挂载 API
 app.route('/', api)
 
+// 监控仪表盘页面 (后端直出)
+app.get('/monitor', async (c: Context) => {
+    const dashboardPath = path.join(import.meta.dir, 'monitor', 'views', 'dashboard.html')
+    try {
+        const html = fs.readFileSync(dashboardPath, 'utf-8')
+        return c.html(html)
+    } catch {
+        return c.text('监控仪表盘加载失败', 500)
+    }
+})
 
+// 监控详情页面 (后端直出)
+app.get('/monitor/trace/:id', async (c: Context) => {
+    const detailPath = path.join(import.meta.dir, 'monitor', 'views', 'trace-detail.html')
+    try {
+        const html = fs.readFileSync(detailPath, 'utf-8')
+        return c.html(html)
+    } catch {
+        return c.text('监控详情页加载失败', 500)
+    }
+})
 
 // 4. SPA 路由支持
 app.get('*', serveStatic({ path: '../../packages/web/dist/index.html' }))
