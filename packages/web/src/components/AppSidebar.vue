@@ -53,14 +53,14 @@ if (typeof window !== 'undefined') {
             @click="navigate(item.path)"
             :title="item.label"
         >
-            <component :is="item.icon" size="24" />
+            <component :is="item.icon" :size="24" />
         </div>
     </nav>
 
     <div class="footer">
         <div class="theme-wrapper">
             <div class="nav-item" @click.stop="toggleThemeMenu" title="Theme">
-                <Settings size="24" />
+                <Settings :size="24" />
             </div>
             
             <div v-if="showThemeMenu" class="theme-menu">
@@ -72,7 +72,7 @@ if (typeof window !== 'undefined') {
                     :class="{ active: themeState.activeTheme === key }"
                     @click="selectTheme(key)"
                 >
-                    <component :is="key === 'light' ? Sun : key === 'midnight' ? Monitor : Moon" size="14" />
+                    <component :is="key === 'light' ? Sun : key === 'midnight' ? Monitor : Moon" :size="14" />
                     <span>{{ theme.name }}</span>
                 </div>
             </div>

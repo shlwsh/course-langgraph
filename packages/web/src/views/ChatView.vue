@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { ref, onMounted, nextTick, computed } from 'vue'
+import { ref, nextTick } from 'vue'
 import WelcomeArea from '../components/WelcomeArea.vue'
 import ChatInput from '../components/ChatInput.vue'
 import ChatMessage from '../components/ChatMessage.vue'
@@ -293,12 +293,7 @@ const clearSession = () => {
   showAgentPanel.value = false
 }
 
-const handleKeydown = (e: KeyboardEvent) => {
-  if (e.key === 'Enter' && !e.shiftKey) {
-    e.preventDefault()
-    sendMessage()
-  }
-}
+
 </script>
 
 <template>

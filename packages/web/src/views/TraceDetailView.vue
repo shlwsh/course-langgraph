@@ -139,7 +139,7 @@ onMounted(() => {
     <!-- Top Bar -->
     <div class="top-bar">
       <button class="btn-icon" @click="sidebarVisible = !sidebarVisible" title="Toggle List">
-        <List size="20" />
+        <List :size="20" />
       </button>
       
       <div class="header-glass">
@@ -154,9 +154,9 @@ onMounted(() => {
 
     <!-- Controls -->
     <div class="controls">
-      <button class="btn-icon" @click="zoomIn"><Plus size="20" /></button>
-      <button class="btn-icon" @click="zoomOut"><Minus size="20" /></button>
-      <button class="btn-icon" @click="resetZoom"><Maximize size="20" /></button>
+      <button class="btn-icon" @click="zoomIn"><Plus :size="20" /></button>
+      <button class="btn-icon" @click="zoomOut"><Minus :size="20" /></button>
+      <button class="btn-icon" @click="resetZoom"><Maximize :size="20" /></button>
     </div>
 
     <!-- Sidebar (Tree) -->
@@ -178,7 +178,7 @@ onMounted(() => {
                      >
                         <component 
                             :is="item.node.type.includes('llm') ? Bot : item.node.type.includes('tool') ? Wrench : Box" 
-                            size="14" 
+                            :size="14" 
                             class="node-icon"
                         />
                         <div class="node-info">
@@ -200,7 +200,7 @@ onMounted(() => {
             <div class="panel-header">
                 <span class="title">{{ selectedNode.name }} ({{ selectedNode.type }})</span>
                 <button class="close-btn" @click="detailsPanelVisible = false">
-                    <X size="18" />
+                    <X :size="18" />
                 </button>
             </div>
             <div class="panel-content">

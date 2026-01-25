@@ -16,12 +16,6 @@ const typeClass = computed(() => {
   return 'type-graph'
 })
 
-const icon = computed(() => {
-  if (props.node.type.includes('llm')) return Bot
-  if (props.node.type.includes('tool')) return Wrench
-  return Box
-})
-
 const hasChildren = computed(() => props.node.children && props.node.children.length > 0)
 </script>
 

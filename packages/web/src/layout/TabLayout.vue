@@ -84,10 +84,10 @@ const resolveIcon = (iconName?: string) => {
             @click="activateTab(tab)"
             @contextmenu="showContextMenu($event, tab.id)"
         >
-            <component :is="resolveIcon(tab.icon)" size="14" class="tab-icon" />
+            <component :is="resolveIcon(tab.icon)" :size="14" class="tab-icon" />
             <span class="tab-title">{{ tab.title }}</span>
             <div v-if="tab.closable" class="tab-close" @click="handleClose($event, tab.id)">
-                <X size="12" />
+                <X :size="12" />
             </div>
         </div>
         </div>
