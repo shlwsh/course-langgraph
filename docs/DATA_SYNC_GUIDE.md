@@ -30,11 +30,11 @@ graph TD
 
 ### 2.2 冥等性保障机制
 
-| 操作 | 策略 | SQL 实现示例 |
-|------|------|--------------|
-| **创建表** | `IF NOT EXISTS` | `CREATE TABLE IF NOT EXISTS employees ...` |
+| 操作         | 策略                     | SQL 实现示例                                                |
+| ------------ | ------------------------ | ----------------------------------------------------------- |
+| **创建表**   | `IF NOT EXISTS`          | `CREATE TABLE IF NOT EXISTS employees ...`                  |
 | **插入部门** | `ON CONFLICT DO NOTHING` | `INSERT INTO departments ... ON CONFLICT (name) DO NOTHING` |
-| **插入人员** | 数量检查 (Count Check) | `SELECT count(*) ...` (若 < 10 则补充) |
+| **插入人员** | 数量检查 (Count Check)   | `SELECT count(*) ...` (若 < 10 则补充)                      |
 
 > **注意**：人员数据的插入目前采用简单的数量检查策略。如果表中已有部分数据但不足 10 条，系统会追加预置的测试数据。此策略适用于开发测试场景。
 
@@ -52,19 +52,23 @@ SYNC_ENABLED=true
 ## 4. 数据库 Schema 定义
 
 ### Employees (人员表)
-| 字段 | 类型 | 说明 |
-|------|------|------|
-| id | SERIAL (PK) | 自增主键 |
-| name | TEXT | 姓名 |
-| department | TEXT | 所属部门 |
-| role | TEXT | 职位 |
+| 字段       | 类型        | 说明     |
+| ---------- | ----------- | -------- |
+| id         | SERIAL (PK) | 自增主键 |
+| name       | TEXT        | 姓名     |
+| department | TEXT        | 所属部门 |
+| role       | TEXT        | 职位     |
 
-### Departments (部门表)
-| 字段 | 类型 | 约束 | 说明 |
-|------|------|------|------|
-| id | SERIAL (PK) | | 自增主键 |
-| name | TEXT | UNIQUE | 部门名称 |
-| location | TEXT | | 办公地点 |
+### Departments (部门表) - 统一 Schema
+| 字段        | 类型         | 约束   | 说明                  |
+| ----------- | ------------ | ------ | --------------------- |
+| id          | SERIAL (PK)  |        | 自增主键              |
+| name        | VARCHAR(100) | UNIQUE | 部门名称 (有唯一索引) |
+| code        | VARCHAR(50)  | UNIQUE | 部门代码              |
+| location    | TEXT         |        | 办公地点              |
+| description | TEXT         |        | 部门描述              |
+| parent_id   | INTEGER      | FK     | 上级部门 ID           |
+| created_at  | TIMESTAMP    |        | 创建时间              |
 
 ## 5. 预期日志输出
 
