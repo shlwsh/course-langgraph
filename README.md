@@ -143,7 +143,9 @@ description: "技能描述"
 - [Skills 技能系统指南](./docs/skills-guide.md)
 - [流式输出与会话管理](./docs/streaming-and-session.md)
 - [日志系统实现](./docs/log-system-implementation.md)
+- [Agent 状态图逻辑分析](./docs/agent-graph-analysis.md)
 - [数据自动同步指南](./docs/DATA_SYNC_GUIDE.md)
+- [Agent 状态图逻辑分析](./docs/agent-graph-analysis.md)
 
 ---
 
