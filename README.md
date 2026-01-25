@@ -137,6 +137,7 @@ description: "技能描述"
 - [流式输出与会话管理](./docs/streaming-and-session.md)
 - [日志系统实现](./docs/log-system-implementation.md)
 - [MCP 服务技术架构](./docs/MCP_SERVER_ARCH.md)
+- [数据自动同步指南](./docs/DATA_SYNC_GUIDE.md)
 
 ---
 

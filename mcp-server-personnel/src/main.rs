@@ -11,6 +11,7 @@ use tokio::sync::Mutex;
 use tower_http::cors::CorsLayer;
 
 mod db;
+mod sync;
 use db::DbState;
 
 #[tokio::main]
@@ -19,6 +20,15 @@ async fn main() -> anyhow::Result<()> {
     tracing_subscriber::fmt::init();
 
     let db_state = DbState::new().await?;
+
+    // Data Sync
+    let sync_enabled = std::env::var("SYNC_ENABLED").unwrap_or("true".to_string()) == "true";
+    if sync_enabled {
+        if let Err(e) = sync::run_sync(&db_state.pool).await {
+            tracing::error!("Data sync failed: {}", e);
+        }
+    }
+
     let state = Arc::new(AppState {
         db: db_state,
         // mcp_server: ... (Initialized rmcp server if needed, or just logic here)
