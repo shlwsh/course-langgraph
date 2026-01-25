@@ -160,12 +160,14 @@ async function toolExecutorNode(state: typeof AgentState.State) {
         // 已有工具结果，生成用户回复
         logger.debug("工具执行完成，生成用户回复");
 
-        // 检查工具结果是否已经是代码块格式（树形结构）
+        // 检查工具结果是否已经是格式化的内容（代码块、表格等）
         const toolResultContent = lastMsg.content?.toString() || '';
-        const isAlreadyFormatted = toolResultContent.trim().startsWith('```');
+        const isAlreadyFormatted = toolResultContent.trim().startsWith('```') || 
+                                   toolResultContent.includes('|---|') || // Markdown 表格
+                                   toolResultContent.includes('共找到'); // 预格式化的列表
 
         if (isAlreadyFormatted) {
-            // 如果已经格式化为代码块，直接返回，不需要 LLM 再处理
+            // 如果已经格式化，直接返回，不需要 LLM 再处理
             logger.debug("工具结果已格式化，直接返回");
             return {
                 messages: [new AIMessage(toolResultContent)],
@@ -173,11 +175,9 @@ async function toolExecutorNode(state: typeof AgentState.State) {
             };
         }
 
+        // 对于未格式化的结果，让 LLM 简单包装一下
         const response = await llm.invoke([
-            new SystemMessage(`根据工具执行结果，用简洁明了的中文回复用户。
-如果是文件列表，用列表形式呈现。
-如果是部门列表，请用列表形式呈现。
-直接展示结果，不要添加多余的解释。`),
+            new SystemMessage(`根据工具执行结果，用简洁的中文回复用户。直接展示结果，不要重复或重新格式化已有的表格和列表。`),
             ...messages
         ]);
 

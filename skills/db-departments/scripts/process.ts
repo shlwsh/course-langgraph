@@ -107,6 +107,41 @@ import { dispatchCustomEvent } from "@langchain/core/callbacks/dispatch";
 import type { RunnableConfig } from "@langchain/core/runnables";
 
 /**
+ * 格式化部门列表为简洁的表格形式
+ */
+function formatDepartmentList(departments: any[]): string {
+    if (!departments || departments.length === 0) {
+        return "暂无部门数据";
+    }
+
+    // 构建表格
+    const header = "| ID | 部门名称 | 部门代码 | 上级部门ID | 描述 |";
+    const separator = "|---|---|---|---|---|";
+    const rows = departments.map(dept => 
+        `| ${dept.id || '-'} | ${dept.name || '-'} | ${dept.code || '-'} | ${dept.parent_id || '-'} | ${dept.description || '-'} |`
+    );
+
+    return [
+        `共找到 ${departments.length} 个部门：\n`,
+        header,
+        separator,
+        ...rows
+    ].join('\n');
+}
+
+/**
+ * 格式化单个部门信息
+ */
+function formatDepartment(dept: any): string {
+    return `部门信息：
+- ID: ${dept.id}
+- 名称: ${dept.name}
+- 代码: ${dept.code || '无'}
+- 上级部门ID: ${dept.parent_id || '无'}
+- 描述: ${dept.description || '无'}`;
+}
+
+/**
  * 执行技能
  */
 export async function execute(params: DepartmentParams, config?: RunnableConfig): Promise<DepartmentResult> {
@@ -117,6 +152,7 @@ export async function execute(params: DepartmentParams, config?: RunnableConfig)
         }
 
         const command = buildCommand(params);
+        const action = params.action || "list";
 
         // Log the exact command and tool path
         const toolPath = getDbToolPath();
@@ -158,6 +194,25 @@ export async function execute(params: DepartmentParams, config?: RunnableConfig)
 
         // 解析 JSON 输出
         const result = JSON.parse(stdout.trim());
+        
+        // 对于 list 操作，格式化输出为简洁表格
+        if (action === "list" && result.success && result.data) {
+            const formattedData = formatDepartmentList(result.data);
+            return {
+                success: true,
+                data: formattedData
+            };
+        }
+        
+        // 对于 get 操作，格式化单个部门信息
+        if (action === "get" && result.success && result.data) {
+            const formattedData = formatDepartment(result.data);
+            return {
+                success: true,
+                data: formattedData
+            };
+        }
+
         return result;
     } catch (error: any) {
         console.error("[db-departments] 错误:", error);

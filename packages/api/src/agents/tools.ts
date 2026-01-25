@@ -63,6 +63,17 @@ export async function loadSkillTools() {
                     detailed: z.boolean().optional().describe("是否显示详细信息（用于 ls）"),
                     maxDepth: z.number().optional().describe("最大递归深度，默认 3"),
                 });
+            } else if (skill.id === 'db-departments') {
+                schema = z.object({
+                    action: z.enum(['list', 'get', 'create', 'update', 'delete', 'init'])
+                        .optional()
+                        .describe("操作类型: list(查询所有部门), get(查询单个部门), create(创建部门), update(更新部门), delete(删除部门), init(初始化数据库)"),
+                    id: z.number().optional().describe("部门ID（用于 get/update/delete 操作）"),
+                    name: z.string().optional().describe("部门名称"),
+                    code: z.string().optional().describe("部门代码"),
+                    description: z.string().optional().describe("部门描述"),
+                    parent_id: z.number().optional().describe("上级部门ID"),
+                });
             } else if (skill.id === 'log-viewer') {
                 schema = z.object({
                     lines: z.number().optional().describe("要读取的日志行数，默认 50"),
@@ -89,25 +100,59 @@ export async function loadSkillTools() {
 
                     const result = await executeSkill(skill, params, config);
 
+                    logger.debug("技能执行结果", {
+                        name: skill.metadata.name,
+                        success: result.success,
+                        outputType: typeof result.output,
+                        hasData: result.output?.data !== undefined,
+                        hasSuccess: result.output?.success !== undefined
+                    });
+
                     if (result.success) {
                         // 如果返回的是对象，格式化输出
                         if (typeof result.output === 'object' && result.output !== null) {
-                            // 检查是否有 data 字段且包含树形结构
+                            // 检查是否是技能返回的标准格式 { success, data }
+                            if (result.output.success && result.output.data !== undefined) {
+                                const dataStr = String(result.output.data);
+                                logger.debug("检测到标准格式返回", {
+                                    dataLength: dataStr.length,
+                                    hasTable: dataStr.includes('|---|'),
+                                    hasTree: dataStr.includes('├──')
+                                });
+                                // 检测树形结构特征 - 包装在代码块中
+                                if (dataStr.includes('├──') || dataStr.includes('└──')) {
+                                    return '```\n' + dataStr + '\n```';
+                                }
+                                // 检测表格或预格式化内容 - 直接返回
+                                if (dataStr.includes('|---|') || dataStr.includes('共找到')) {
+                                    return dataStr;
+                                }
+                                return dataStr;
+                            }
+                            // 检查是否有 data 字段
                             if (result.output.data && typeof result.output.data === 'string') {
                                 const dataStr = result.output.data;
-                                // 检测树形结构特征
+                                // 检测树形结构特征 - 包装在代码块中
                                 if (dataStr.includes('├──') || dataStr.includes('└──')) {
-                                    // 包装在代码块中以保持格式
                                     return '```\n' + dataStr + '\n```';
+                                }
+                                // 检测表格或预格式化内容 - 直接返回
+                                if (dataStr.includes('|---|') || dataStr.includes('共找到')) {
+                                    return dataStr;
                                 }
                                 return dataStr;
                             }
                             return JSON.stringify(result.output, null, 2);
                         }
-                        // 如果是字符串且包含树形结构，包装在代码块中
+                        // 如果是字符串，检查格式
                         const outputStr = String(result.output);
+                        // 树形结构 - 包装在代码块中
                         if (outputStr.includes('├──') || outputStr.includes('└──')) {
                             return '```\n' + outputStr + '\n```';
+                        }
+                        // 表格或预格式化内容 - 直接返回
+                        if (outputStr.includes('|---|') || outputStr.includes('共找到')) {
+                            return outputStr;
                         }
                         return outputStr;
                     } else {
