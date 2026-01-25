@@ -24,8 +24,7 @@ graph TD
     subgraph Engine [多智能体决策层]
         Graph[LangGraph StateGraph]
         Supervisor[Supervisor 调度员]
-        LogAnalyst[LogAnalyst 日志专家]
-        ToolNode[ToolNode 执行器]
+        ToolNode[ToolExecutor 执行器]
     end
 
     subgraph Skills [技能系统]
@@ -74,8 +73,7 @@ graph TD
 ### 2.1 多智能体系统
 采用 **Supervisor-Worker** 模式：
 - **Supervisor**：意图识别与任务分发
-- **LogAnalyst**：日志分析专家
-- **ToolNode**：工具执行节点
+- **ToolExecutor**：万能工具执行节点，处理日志、文件、数据库等所有技术任务
 
 ### 2.2 Skills 技能系统
 动态加载外部技能模块：
