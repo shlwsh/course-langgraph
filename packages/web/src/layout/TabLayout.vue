@@ -1,12 +1,15 @@
 <script setup lang="ts">
-import { ref, watch } from 'vue'
+import { ref, watch, onMounted } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { tabState, useTabs, type Tab } from '../store/tabStore'
 import { X, MessageSquare, Activity, Search, Box } from 'lucide-vue-next'
+import AppSidebar from '../components/AppSidebar.vue'
+import { useTheme } from '../store/themeStore'
 
 const route = useRoute()
 const router = useRouter()
 const { addTab, closeTab, closeOthers, closeAll } = useTabs()
+const { initTheme } = useTheme()
 
 // Context Menu State
 const contextMenu = ref({
@@ -14,6 +17,10 @@ const contextMenu = ref({
   x: 0,
   y: 0,
   targetTabId: ''
+})
+
+onMounted(() => {
+    initTheme()
 })
 
 // Watch route to add/activate tabs
@@ -64,31 +71,35 @@ const resolveIcon = (iconName?: string) => {
 
 <template>
   <div class="app-layout">
-    <!-- Tab Bar -->
-    <div class="tab-bar">
-      <div 
-        v-for="tab in tabState.tabs" 
-        :key="tab.id"
-        class="tab-item"
-        :class="{ active: tab.id === tabState.activeTabId }"
-        @click="activateTab(tab)"
-        @contextmenu="showContextMenu($event, tab.id)"
-      >
-        <component :is="resolveIcon(tab.icon)" size="14" class="tab-icon" />
-        <span class="tab-title">{{ tab.title }}</span>
-        <div v-if="tab.closable" class="tab-close" @click="handleClose($event, tab.id)">
-            <X size="12" />
+    <AppSidebar />
+    
+    <div class="main-container">
+        <!-- Tab Bar -->
+        <div class="tab-bar">
+        <div 
+            v-for="tab in tabState.tabs" 
+            :key="tab.id"
+            class="tab-item"
+            :class="{ active: tab.id === tabState.activeTabId }"
+            @click="activateTab(tab)"
+            @contextmenu="showContextMenu($event, tab.id)"
+        >
+            <component :is="resolveIcon(tab.icon)" size="14" class="tab-icon" />
+            <span class="tab-title">{{ tab.title }}</span>
+            <div v-if="tab.closable" class="tab-close" @click="handleClose($event, tab.id)">
+                <X size="12" />
+            </div>
         </div>
-      </div>
-    </div>
+        </div>
 
-    <!-- Content Area -->
-    <div class="content-area">
-      <router-view v-slot="{ Component }">
-        <keep-alive>
-             <component :is="Component" :key="route.fullPath" />
-        </keep-alive>
-      </router-view>
+        <!-- Content Area -->
+        <div class="content-area">
+        <router-view v-slot="{ Component }">
+            <keep-alive>
+                <component :is="Component" :key="route.fullPath" />
+            </keep-alive>
+        </router-view>
+        </div>
     </div>
 
     <!-- Context Menu -->
@@ -108,18 +119,26 @@ const resolveIcon = (iconName?: string) => {
 <style scoped>
 .app-layout {
     display: flex;
-    flex-direction: column;
     height: 100vh;
-    background: var(--bg-primary, #0d1117);
-    color: var(--text-primary, #c9d1d9);
+    background: var(--bg-primary);
+    color: var(--text-primary);
+    overflow: hidden;
+}
+
+.main-container {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+    overflow: hidden;
 }
 
 .tab-bar {
     display: flex;
-    background: #161b22; /* --bg-secondary */
-    border-bottom: 1px solid #30363d; /* --border */
+    background: var(--bg-secondary);
+    border-bottom: 1px solid var(--border);
     overflow-x: auto;
-    height: 40px; /* Fixed height for header/tabs */
+    height: 36px;
     align-items: flex-end;
 }
 
@@ -127,26 +146,29 @@ const resolveIcon = (iconName?: string) => {
     display: flex;
     align-items: center;
     gap: 8px;
-    padding: 8px 16px;
+    padding: 0 16px;
     height: 100%;
-    background: #0d1117;
-    border-right: 1px solid #30363d;
+    background: var(--bg-primary); /* inactive tab bg */
+    border-right: 1px solid var(--border);
     border-top: 1px solid transparent;
     cursor: pointer;
     font-size: 13px;
     user-select: none;
     max-width: 200px;
     min-width: 100px;
+    position: relative;
+    color: var(--text-secondary);
 }
 
 .tab-item:hover {
-    background: #1c2128;
+    background: var(--bg-tertiary); /* slightly lighter */
 }
 
 .tab-item.active {
-    background: #0d1117; /* Matches content bg */
-    border-top: 2px solid #58a6ff; /* Accent */
-    color: #fff;
+    background: var(--bg-primary); /* active bg same as content */
+    border-top: 2px solid var(--accent-blue);
+    color: var(--text-primary);
+    border-bottom: 1px solid transparent; /* Merge with content */
 }
 
 .tab-title {
@@ -161,29 +183,27 @@ const resolveIcon = (iconName?: string) => {
     transition: opacity 0.2s;
     padding: 2px;
     border-radius: 3px;
+    display: flex;
+    align-items: center;
 }
 .tab-close:hover {
-    background: #30363d;
-    color: #fff;
+    background: var(--bg-tertiary);
+    color: var(--text-primary);
 }
-.tab-item:hover .tab-close {
-    opacity: 1;
-}
-.tab-item.active .tab-close {
-    opacity: 1;
-}
+.tab-item:hover .tab-close { opacity: 1; }
+.tab-item.active .tab-close { opacity: 1; }
 
 .content-area {
     flex: 1;
     overflow: hidden;
     position: relative;
-    background: #0d1117;
+    background: var(--bg-primary);
 }
 
 .context-menu {
     position: fixed;
-    background: #161b22;
-    border: 1px solid #30363d;
+    background: var(--bg-secondary);
+    border: 1px solid var(--border);
     border-radius: 6px;
     padding: 4px 0;
     z-index: 1000;
@@ -195,11 +215,12 @@ const resolveIcon = (iconName?: string) => {
     padding: 8px 16px;
     font-size: 13px;
     cursor: pointer;
-    color: #c9d1d9;
+    color: var(--text-primary);
 }
 
 .menu-item:hover {
-    background: #58a6ff;
+    background: var(--accent-blue);
     color: white;
 }
 </style>
+

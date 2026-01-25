@@ -1,7 +1,5 @@
 <script setup lang="ts">
 import { ref, onMounted, nextTick, computed } from 'vue'
-import AgentFlowChart from '../components/AgentFlowChart.vue' // Keep for now if we need to restore
-import Sidebar from '../components/Sidebar.vue'
 import WelcomeArea from '../components/WelcomeArea.vue'
 import ChatInput from '../components/ChatInput.vue'
 import ChatMessage from '../components/ChatMessage.vue'
@@ -305,15 +303,11 @@ const handleKeydown = (e: KeyboardEvent) => {
 
 <template>
   <div class="chat-view">
-    <!-- 左侧导航 -->
-    <Sidebar />
-
-    <!-- 主区域 -->
+    <!-- Main Content -->
     <main class="main">
-      <!-- 顶部工具栏 (Simplifying for now, keeping functional buttons) -->
+      <!-- Toolbar -->
       <header class="toolbar">
         <div class="toolbar-left">
-           <!-- Title moved to sidebar or just hidden -->
            <span class="session-id" v-if="sessionId">Session: {{ sessionId.slice(-6) }}</span>
         </div>
         <div class="toolbar-right">
@@ -335,7 +329,7 @@ const handleKeydown = (e: KeyboardEvent) => {
         </div>
       </header>
 
-      <!-- 对话区域 -->
+      <!-- Chat Container -->
       <div class="chat-container-wrapper">
         <div class="chat-area" ref="chatContainer">
           <WelcomeArea v-if="messages.length === 0" />
@@ -356,7 +350,7 @@ const handleKeydown = (e: KeyboardEvent) => {
         </div>
       </div>
 
-      <!-- 输入区域 (居中) -->
+      <!-- Input Area -->
       <div class="input-area-wrapper">
         <div class="input-area">
           <ChatInput 
@@ -369,7 +363,7 @@ const handleKeydown = (e: KeyboardEvent) => {
       </div>
     </main>
 
-    <!-- 右侧追踪面板 (悬浮或固定) -->
+    <!-- Trace Timeline -->
     <TraceTimeline 
       v-if="showTrace" 
       :events="traceEvents" 
@@ -379,7 +373,7 @@ const handleKeydown = (e: KeyboardEvent) => {
       @close="showTrace = false"
     />
 
-    <!-- 日志弹窗 -->
+    <!-- Logs Modal -->
     <Teleport to="body">
       <div v-if="showLogs" class="modal-overlay" @click.self="showLogs = false">
         <div class="modal">
@@ -403,17 +397,6 @@ const handleKeydown = (e: KeyboardEvent) => {
   width: 100%;
 }
 
-.flex-center {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  text-decoration: none;
-  color: inherit;
-}
-
-
-
-/* 主区域 */
 .main {
   flex: 1;
   display: flex;
@@ -421,7 +404,6 @@ const handleKeydown = (e: KeyboardEvent) => {
   min-width: 0;
 }
 
-/* 工具栏 */
 .toolbar {
   padding: 0.75rem 1.5rem;
   background: var(--surface);
@@ -435,14 +417,6 @@ const handleKeydown = (e: KeyboardEvent) => {
   display: flex;
   align-items: center;
   gap: 1rem;
-}
-
-.toolbar h1 {
-  font-size: 1.125rem;
-  font-weight: 600;
-  background: linear-gradient(90deg, var(--primary), var(--accent));
-  -webkit-background-clip: text;
-  -webkit-text-fill-color: transparent;
 }
 
 .session-id {
@@ -489,7 +463,7 @@ const handleKeydown = (e: KeyboardEvent) => {
 }
 
 .tool-btn.active {
-  background: var(--primary-dim);
+  background: var(--primary-dim); /* Ensure this variable exists or fallback */
   border-color: var(--primary);
 }
 
@@ -510,7 +484,7 @@ const handleKeydown = (e: KeyboardEvent) => {
   color: var(--text);
 }
 
-/* 对话区域容器 - 充满剩余空间 */
+/* Chat Area */
 .chat-container-wrapper {
   flex: 1;
   width: 100%;
@@ -531,19 +505,11 @@ const handleKeydown = (e: KeyboardEvent) => {
   width: 100%;
 }
 
-
 .message-row {
   display: flex;
   flex-direction: column;
   width: 100%;
 }
-
-.typing {
-  animation: blink 1s infinite;
-  color: var(--primary);
-}
-
-
 
 .loading-dots {
   display: flex;
@@ -563,9 +529,7 @@ const handleKeydown = (e: KeyboardEvent) => {
 .loading-dots span:nth-child(2) { animation-delay: 0.2s; }
 .loading-dots span:nth-child(3) { animation-delay: 0.4s; }
 
-
-
-/* 输入区域全屏宽度适配 */
+/* Input Area */
 .input-area-wrapper {
   width: 100%;
   background: linear-gradient(to top, var(--bg) 80%, transparent);
@@ -581,7 +545,7 @@ const handleKeydown = (e: KeyboardEvent) => {
   z-index: 10;
 }
 
-/* 弹窗 */
+/* Modal */
 .modal-overlay {
   position: fixed;
   inset: 0;
@@ -630,7 +594,7 @@ const handleKeydown = (e: KeyboardEvent) => {
   border-bottom: 1px solid var(--border);
 }
 
-/* 滚动条 */
+/* Scrollbar */
 ::-webkit-scrollbar {
   width: 6px;
 }
@@ -646,5 +610,10 @@ const handleKeydown = (e: KeyboardEvent) => {
 
 ::-webkit-scrollbar-thumb:hover {
   background: var(--text-dim);
+}
+
+@keyframes bounce {
+  0%, 80%, 100% { transform: scale(0); }
+  40% { transform: scale(1); }
 }
 </style>
