@@ -49,35 +49,52 @@
 
 ---
 
+---
+
 ## 3. 流程路由分析 (Routing Flow)
+
+项目的核心逻辑基于“调度 -> 执行 -> 回传”的闭环设计。
+
+### 3.1 总体流程图
 
 ```mermaid
 graph TD
     START((开始)) --> Supervisor[Supervisor 调度员]
     
-    Supervisor --"意图:日志诊断"--> LogAnalyst[LogAnalyst 日志专家]
-    Supervisor --"意图:通用任务/数据库"--> ToolExecutor[ToolExecutor 工具执行器]
-    Supervisor --"意图:闲聊/直接总结"--> END((结束))
+    %% 初始调度路由
+    Supervisor --"next: log_analyst"--> LogAnalyst[LogAnalyst 日志专家]
+    Supervisor --"next: tool_executor"--> ToolExecutor[ToolExecutor 工具执行器]
+    Supervisor --"next: end"--> END((结束))
     
-    LogAnalyst --"生成工具调用"--> Tools[Tools 工具节点]
-    LogAnalyst --"直接回复"--> END
+    %% 专家处理与工具调用
+    LogAnalyst --"next: tools"--> Tools[Tools 动态工具节点]
+    LogAnalyst --"next: end"--> END
     
-    ToolExecutor --"生成工具调用"--> Tools
-    ToolExecutor --"已包含预格式化结果"--> END
-    ToolExecutor --"生成总结回复"--> END
+    ToolExecutor --"next: tools"--> Tools
+    ToolExecutor --"next: end"--> END
     
-    Tools --"回流"--> RouteJudge{路由判断}
+    %% 工具回流循环 (核心逻辑)
+    Tools --"Conditional Edge: routeAfterTools"--> RouteJudge{判断 source 字段}
     RouteJudge --"source: log_analyst"--> LogAnalyst
     RouteJudge --"source: tool_executor"--> ToolExecutor
-    RouteJudge --"其他"--> Supervisor
+    RouteJudge --"未识别/默认"--> Supervisor
 ```
 
-### 3.1 关键路由规则：
-- **条件路由 (Conditional Edges)**：
-    - 从 `supervisor` 出发，根据 `next` 字段的值动态跳转。
-    - 从 `tools` 回流时，会读取状态中的 `source` 字段：
-        - 如果 `source` 为 `log_analyst`，则跳回日志专家进行结果分析。
-        - 如果 `source` 为 `tool_executor`，则跳回工具执行器进行结果展示。
+### 3.2 路由机制详解
+
+1. **初始调度 (routeNext)**:
+   - 由 `supervisorNode` 通过分析用户意图，设置状态中的 `next` 字段。
+   - `StateGraph` 的条件边根据 `next` 值将工作流分发到对应的专家节点。
+
+2. **工具调用循环**:
+   - 当专家节点（`LogAnalyst` 或 `ToolExecutor`）决定调用工具时，它会将 `next` 设为 `"tools"`，并将自己的标识放入 `source` 字段。
+   - `Tools` 节点执行完毕后，触发 `routeAfterTools` 逻辑。
+   - **闭环路由**：该逻辑会根据 `source` 的内容（如 `log_analyst`），将控制权**精准回传**给发起调用的专家，让专家对工具执行结果进行二次分析或总结。
+
+3. **直接展示与补偿机制**:
+   - `ToolExecutor` 在接收到回传的工具结果时，会检查内容。
+   - 如果结果已格式化（如部门列表表格），它会直接设置 `next: "end"` 以终止流程，避免 LLM 二次总结破坏格式。
+   - 后端通过监听 `on_chain_end` 确保这些非流式的 AIMessage 最终能正确推送到 Web 界面。
 
 ---
 
