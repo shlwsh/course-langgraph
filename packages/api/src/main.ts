@@ -88,7 +88,15 @@ api.post('/chat/stream', async (c: Context) => {
                     const eventType = event.event;
                     const eventData = event.data;
 
-                    if (eventType === "on_chat_model_stream") {
+                    if (eventType === "on_chat_model_start") {
+                        // LLM 调用开始
+                        await streamWriter.writeln(`data: ${JSON.stringify({
+                            type: 'llm_call',
+                            status: 'running',
+                            model: eventData.input?.model || 'unknown',
+                            timestamp: getLocalISOTime()
+                        })}`)
+                    } else if (eventType === "on_chat_model_stream") {
                         if (eventData.chunk?.content) {
                             finalReply += eventData.chunk.content;
                             await streamWriter.writeln(`data: ${JSON.stringify({
@@ -98,8 +106,18 @@ api.post('/chat/stream', async (c: Context) => {
                                 timestamp: getLocalISOTime()
                             })}`);
                         }
-                    } else if (eventType === "on_chain_start") {
-                        // Optional: Track chain starts if needed, but 'on_node_start' usually suffices for graph
+                    } else if (eventType === "on_chat_model_end") {
+                        // LLM 调用结束
+                        const llmDuration = eventData.output?.response_metadata?.total_duration || 0
+                        const tokens = eventData.output?.response_metadata?.token_usage?.total_tokens || 0
+                        await streamWriter.writeln(`data: ${JSON.stringify({
+                            type: 'llm_call',
+                            status: 'completed',
+                            model: eventData.output?.response_metadata?.model_name || 'unknown',
+                            tokens: tokens,
+                            duration: llmDuration,
+                            timestamp: getLocalISOTime()
+                        })}`)
                     } else if (eventType === "on_tool_start") {
                         await streamWriter.writeln(`data: ${JSON.stringify({
                             type: 'tool_start',
@@ -108,10 +126,12 @@ api.post('/chat/stream', async (c: Context) => {
                             timestamp: getLocalISOTime()
                         })}`);
                     } else if (eventType === "on_tool_end") {
+                        const toolDuration = Date.now() - (event.metadata?.start_time || Date.now())
                         await streamWriter.writeln(`data: ${JSON.stringify({
                             type: 'tool_end',
                             name: event.name,
                             output: eventData.output,
+                            duration: toolDuration,
                             timestamp: getLocalISOTime()
                         })}`);
                     } else if (eventType === "on_custom_event") {

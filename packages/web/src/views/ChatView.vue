@@ -108,13 +108,39 @@ const sendMessageStream = async (userMsg: string) => {
   showAgentPanel.value = true
   abortController = new AbortController()
   
+  // 添加 HTTP 请求事件
+  traceEvents.value.push({
+    id: `http-req-${Date.now()}`,
+    type: 'http_request',
+    name: 'POST /api/chat/stream',
+    status: 'running',
+    timestamp: new Date().toISOString(),
+    metadata: {
+      method: 'POST',
+      url: '/api/chat/stream'
+    },
+    input: { message: userMsg, sessionId: sessionId.value }
+  })
+  
   try {
+    const requestStartTime = Date.now()
     const response = await fetch('/api/chat/stream', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ message: userMsg, sessionId: sessionId.value }),
       signal: abortController.signal
     })
+
+    // 更新 HTTP 请求完成
+    const httpReqEvent = traceEvents.value.find(e => e.type === 'http_request' && e.status === 'running')
+    if (httpReqEvent) {
+      httpReqEvent.status = 'completed'
+      httpReqEvent.duration = Date.now() - requestStartTime
+      httpReqEvent.metadata = {
+        ...httpReqEvent.metadata,
+        statusCode: response.status
+      }
+    }
 
     if (!response.body) throw new Error('流式响应不可用')
 
@@ -141,10 +167,58 @@ const sendMessageStream = async (userMsg: string) => {
             switch (data.type) {
               case 'session':
                 sessionId.value = data.sessionId
+                traceEvents.value.push({
+                  id: `session-${Date.now()}`,
+                  type: 'custom_event',
+                  name: '会话初始化',
+                  status: 'completed',
+                  timestamp: new Date().toISOString(),
+                  data: { sessionId: data.sessionId }
+                })
                 break
-              // V2 Events
+              
+              case 'node_start':
+                updateNodeStatus(data.node, 'running', undefined, data)
+                traceEvents.value.push({
+                  id: `node-${data.node}-${Date.now()}`,
+                  type: 'node',
+                  name: `节点: ${data.node}`,
+                  status: 'running',
+                  timestamp: new Date().toISOString(),
+                  input: data.input
+                })
+                break
+              
+              case 'node_complete':
+                updateNodeStatus(data.node, 'completed', data.duration, data)
+                const nodeEvent = [...traceEvents.value].reverse().find(
+                  e => e.name === `节点: ${data.node}` && e.status === 'running'
+                )
+                if (nodeEvent) {
+                  nodeEvent.status = 'completed'
+                  nodeEvent.duration = data.duration
+                  nodeEvent.output = data.output
+                }
+                break
+              
+              case 'llm_call':
+                traceEvents.value.push({
+                  id: `llm-${Date.now()}`,
+                  type: 'llm_call',
+                  name: 'LLM 调用',
+                  status: data.status || 'completed',
+                  timestamp: data.timestamp || new Date().toISOString(),
+                  duration: data.duration,
+                  metadata: {
+                    model: data.model,
+                    tokens: data.tokens
+                  },
+                  input: data.input,
+                  output: data.output
+                })
+                break
+              
               case 'tool_start':
-                 // Create a new event for tool start
                  traceEvents.value.push({
                     id: `tool-${Date.now()}`,
                     type: 'tool_start',
@@ -154,16 +228,19 @@ const sendMessageStream = async (userMsg: string) => {
                     input: data.input
                  })
                  break
+              
               case 'tool_end':
-                 // Find the last running tool event with the same name and update it
-                 const runningTool = [...traceEvents.value].reverse().find(e => e.type === 'tool_start' && e.name === data.name && e.status === 'running')
+                 const runningTool = [...traceEvents.value].reverse().find(
+                   e => e.type === 'tool_start' && e.name === data.name && e.status === 'running'
+                 )
                  if (runningTool) {
                     runningTool.status = 'completed'
                     runningTool.output = data.output
-                    // Change type to generic 'tool' for display if needed, or keep 'tool_start' but marked complete
-                    runningTool.type = 'tool' 
+                    runningTool.type = 'tool'
+                    runningTool.duration = data.duration
                  }
                  break
+              
               case 'custom_event':
                   traceEvents.value.push({
                       id: `custom-${Date.now()}`,
@@ -171,23 +248,16 @@ const sendMessageStream = async (userMsg: string) => {
                       name: data.name,
                       status: 'completed',
                       timestamp: data.timestamp,
-                      data: data.data
+                      data: data.data,
+                      metadata: data.metadata
                   })
                   break
               
-              // Legacy/Node Events (still compatible)
-              case 'node_start':
-                updateNodeStatus(data.node, 'running', undefined, data)
-                break
-              case 'node_complete':
-                updateNodeStatus(data.node, 'completed', data.duration, data)
-                break
               case 'message':
                 if (data.role === 'ai' || data.role === 'assistant') {
                   const content = data.content
-                  messages.value[streamingMessageIndex].content = messages.value[streamingMessageIndex].content + content // Append for streamEvents chunking
+                  messages.value[streamingMessageIndex].content = messages.value[streamingMessageIndex].content + content
                   
-                  // Update message in trace or add if not present
                   const existingMsg = traceEvents.value.find(e => e.type === 'message' && e.status === 'running')
                   if (existingMsg) {
                     existingMsg.output = messages.value[streamingMessageIndex].content
@@ -204,16 +274,28 @@ const sendMessageStream = async (userMsg: string) => {
                   scrollToBottom()
                 }
                 break
+              
               case 'done':
                 messages.value[streamingMessageIndex].isStreaming = false
                 totalDuration.value = data.totalDuration
-                // Mark last message as completed in trace
                 const lastMsg = [...traceEvents.value].reverse().find(e => e.type === 'message' && e.status === 'running')
-                if (lastMsg) lastMsg.status = 'completed'
+                if (lastMsg) {
+                  lastMsg.status = 'completed'
+                  lastMsg.duration = data.totalDuration
+                }
                 break
+              
               case 'error':
                 messages.value[streamingMessageIndex].content = `错误: ${data.message}`
                 messages.value[streamingMessageIndex].isStreaming = false
+                traceEvents.value.push({
+                  id: `error-${Date.now()}`,
+                  type: 'custom_event',
+                  name: '错误',
+                  status: 'error',
+                  timestamp: new Date().toISOString(),
+                  data: { message: data.message }
+                })
                 break
             }
           } catch (e) {
@@ -225,6 +307,14 @@ const sendMessageStream = async (userMsg: string) => {
   } catch (error: any) {
     if (error.name !== 'AbortError') {
       messages.value.push({ role: 'assistant', content: '网络错误，请检查后端服务。' })
+      traceEvents.value.push({
+        id: `error-${Date.now()}`,
+        type: 'custom_event',
+        name: '网络错误',
+        status: 'error',
+        timestamp: new Date().toISOString(),
+        data: { error: error.message }
+      })
     }
   } finally {
     loading.value = false

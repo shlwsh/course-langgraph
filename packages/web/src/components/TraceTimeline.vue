@@ -21,14 +21,23 @@ import {
 
 export interface TraceEvent {
   id: string
-  type: 'node' | 'tool' | 'message' | 'tool_start' | 'tool_end' | 'custom_event'
+  type: 'node' | 'tool' | 'message' | 'tool_start' | 'tool_end' | 'custom_event' | 'http_request' | 'http_response' | 'llm_call' | 'db_query'
   name: string
-  status: 'running' | 'completed' | 'error'
+  status: 'running' | 'completed' | 'error' | 'pending'
   timestamp: string
   duration?: number
   input?: any
   output?: any
   data?: any
+  metadata?: {
+    method?: string
+    url?: string
+    statusCode?: number
+    model?: string
+    tokens?: number
+    sql?: string
+    [key: string]: any
+  }
 }
 
 const props = defineProps<{
@@ -38,7 +47,7 @@ const props = defineProps<{
   pinned?: boolean
 }>()
 
-const activeTab = ref<'flow' | 'trace'>('flow')
+const activeTab = ref<'flow' | 'trace'>('trace') // 默认显示链路追踪
 const expandedEvents = ref<Set<string>>(new Set())
 
 const emit = defineEmits<{
@@ -71,6 +80,11 @@ const getEventIcon = (type: TraceEvent['type']) => {
         return Wrench
     case 'message': return MessageSquare
     case 'custom_event': return Database
+    case 'http_request':
+    case 'http_response':
+        return Box
+    case 'llm_call': return MessageSquare
+    case 'db_query': return Database
     default: return Box
   }
 }
@@ -179,6 +193,35 @@ const getStatusColor = (status: TraceEvent['status']) => {
 
         <transition name="fade">
           <div v-if="expandedEvents.has(event.id)" class="event-details">
+            <div v-if="event.metadata" class="detail-section">
+              <label>元数据</label>
+              <div class="metadata-grid">
+                <div v-if="event.metadata.method" class="metadata-item">
+                  <span class="meta-key">Method:</span>
+                  <span class="meta-value">{{ event.metadata.method }}</span>
+                </div>
+                <div v-if="event.metadata.url" class="metadata-item">
+                  <span class="meta-key">URL:</span>
+                  <span class="meta-value">{{ event.metadata.url }}</span>
+                </div>
+                <div v-if="event.metadata.statusCode" class="metadata-item">
+                  <span class="meta-key">Status:</span>
+                  <span class="meta-value">{{ event.metadata.statusCode }}</span>
+                </div>
+                <div v-if="event.metadata.model" class="metadata-item">
+                  <span class="meta-key">Model:</span>
+                  <span class="meta-value">{{ event.metadata.model }}</span>
+                </div>
+                <div v-if="event.metadata.tokens" class="metadata-item">
+                  <span class="meta-key">Tokens:</span>
+                  <span class="meta-value">{{ event.metadata.tokens }}</span>
+                </div>
+                <div v-if="event.metadata.sql" class="metadata-item full-width">
+                  <span class="meta-key">SQL:</span>
+                  <pre class="sql-code">{{ event.metadata.sql }}</pre>
+                </div>
+              </div>
+            </div>
             <div v-if="event.input" class="detail-section">
               <label>输入 / 参数</label>
               <pre>{{ typeof event.input === 'string' ? event.input : JSON.stringify(event.input, null, 2) }}</pre>
@@ -520,6 +563,47 @@ const getStatusColor = (status: TraceEvent['status']) => {
   word-break: break-all;
   max-height: 150px;
   overflow-y: auto;
+}
+
+.metadata-grid {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 0.5rem;
+}
+
+.metadata-item {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.5rem;
+  font-size: 0.75rem;
+}
+
+.metadata-item.full-width {
+  grid-column: 1 / -1;
+  flex-direction: column;
+}
+
+.meta-key {
+  font-weight: 600;
+  color: var(--text-secondary);
+  min-width: 60px;
+}
+
+.meta-value {
+  color: var(--text-primary);
+  word-break: break-all;
+}
+
+.sql-code {
+  margin-top: 0.25rem;
+  padding: 0.5rem;
+  background: var(--bg-primary);
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  font-size: 0.7rem;
+  font-family: 'SF Mono', monospace;
+  white-space: pre-wrap;
+  word-break: break-all;
 }
 
 .spin {
