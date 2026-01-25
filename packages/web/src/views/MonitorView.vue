@@ -11,6 +11,21 @@ let pollTimer: any = null
 
 const activeTab = ref('traces')
 
+// Track expanded nodes
+const expandedNodes = ref<Set<string>>(new Set())
+
+const toggleNode = (nodeId: string) => {
+  if (expandedNodes.value.has(nodeId)) {
+    expandedNodes.value.delete(nodeId)
+  } else {
+    expandedNodes.value.add(nodeId)
+  }
+}
+
+const isNodeExpanded = (nodeId: string) => {
+  return expandedNodes.value.has(nodeId)
+}
+
 // Fetch data logic
 const fetchData = async () => {
   try {
@@ -100,7 +115,13 @@ const maxTokens = computed(() => {
             <!-- Trace List -->
             <ul v-if="activeTab === 'traces'" class="trace-list">
               <li v-for="trace in traces" :key="trace.id" class="trace-group">
-                <TraceNode :node="trace" :is-root="true" :expanded="false" @toggle="() => {}" />
+                <TraceNode 
+                  :node="trace" 
+                  :is-root="true" 
+                  :expanded="isNodeExpanded(trace.id)" 
+                  :expanded-nodes="expandedNodes"
+                  @toggle="toggleNode" 
+                />
               </li>
               <div v-if="traces.length === 0" class="empty-state">No traces found</div>
             </ul>
@@ -144,11 +165,18 @@ const maxTokens = computed(() => {
 
 .header {
   padding: 1rem 1.5rem;
-  background: var(--bg-secondary); /* surface */
+  background: var(--bg-secondary);
   border-bottom: 1px solid var(--border);
   display: flex;
   justify-content: space-between;
   align-items: center;
+}
+
+.header h1 {
+  color: var(--text-primary);
+  font-size: 1.25rem;
+  font-weight: 600;
+  margin: 0;
 }
 
 .header-left {
@@ -187,11 +215,13 @@ const maxTokens = computed(() => {
   text-transform: uppercase;
   letter-spacing: 0.05em;
   margin-bottom: 0.5rem;
+  font-weight: 500;
 }
 
 .stat-card .value {
   font-size: 1.75rem;
   font-weight: 600;
+  color: var(--text-primary);
 }
 
 .stat-card .value.error { color: var(--accent-red); }
@@ -214,6 +244,12 @@ const maxTokens = computed(() => {
   align-items: center;
 }
 
+.panel-header h2 {
+  color: var(--text-primary);
+  font-size: 1.1rem;
+  font-weight: 600;
+}
+
 .tabs button {
   background: none;
   border: none;
@@ -221,10 +257,16 @@ const maxTokens = computed(() => {
   padding: 0.5rem 1rem;
   cursor: pointer;
   border-radius: 6px;
+  font-weight: 500;
+  transition: all 0.2s;
 }
 .tabs button.active {
-  background: var(--bg-tertiary); /* surface-2 */
+  background: var(--bg-tertiary);
   color: var(--text-primary);
+}
+.tabs button:hover:not(.active) {
+  color: var(--text-primary);
+  background: rgba(255, 255, 255, 0.05);
 }
 
 .panel-content {
@@ -298,6 +340,7 @@ const maxTokens = computed(() => {
     overflow: hidden;
     white-space: nowrap;
     text-overflow: ellipsis;
+    color: var(--text-primary);
 }
 
 :deep(.node-meta) {
@@ -350,9 +393,12 @@ const maxTokens = computed(() => {
     border-radius: 4px 4px 0 0;
     min-height: 4px;
     transition: height 0.3s;
-    opacity: 0.8;
+    opacity: 0.7;
 }
-.chart-bar:hover { opacity: 1; }
+.chart-bar:hover { 
+    opacity: 1;
+    background: var(--accent-blue);
+}
 
 .loading-state {
     display: flex;
@@ -360,5 +406,15 @@ const maxTokens = computed(() => {
     justify-content: center;
     height: 100%;
     color: var(--text-secondary);
+    font-size: 1rem;
+}
+
+.empty-state {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 2rem;
+    color: var(--text-secondary);
+    font-size: 0.9rem;
 }
 </style>

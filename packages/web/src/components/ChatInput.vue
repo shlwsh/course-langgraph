@@ -102,7 +102,7 @@ const autoResize = (e: Event) => {
 }
 
 .input-card {
-  background: var(--surface);
+  background: var(--bg-secondary);
   border: 1px solid var(--border);
   border-radius: 16px;
   box-shadow: var(--shadow-sm);
@@ -116,7 +116,7 @@ const autoResize = (e: Event) => {
 .input-card:focus-within {
   border-color: var(--primary);
   box-shadow: var(--shadow);
-  background: white;
+  background: var(--bg-primary);
 }
 
 .input-header {
@@ -131,15 +131,15 @@ const autoResize = (e: Event) => {
   border: none;
   cursor: pointer;
   font-size: 1.2rem;
-  color: var(--text-dim);
+  color: var(--text-secondary);
   padding: 4px;
   border-radius: 4px;
   transition: color 0.2s;
 }
 
 .tool-icon:hover {
-  color: var(--text);
-  background: var(--surface-2);
+  color: var(--text-primary);
+  background: var(--bg-tertiary);
 }
 
 .deep-think-toggle {
@@ -149,9 +149,9 @@ const autoResize = (e: Event) => {
   cursor: pointer;
   padding: 4px 8px;
   border-radius: 20px;
-  background: var(--surface-2);
+  background: var(--bg-tertiary);
   font-size: 0.8rem;
-  color: var(--text-dim);
+  color: var(--text-secondary);
   transition: all 0.2s;
   user-select: none;
 }
@@ -161,8 +161,8 @@ const autoResize = (e: Event) => {
 }
 
 .deep-think-toggle.active {
-  background: var(--primary-dim);
-  color: var(--primary);
+  background: rgba(56, 189, 248, 0.15);
+  color: var(--accent-blue);
   font-weight: 500;
 }
 
@@ -175,12 +175,12 @@ textarea {
   font-family: inherit;
   font-size: 1rem;
   line-height: 1.5;
-  color: var(--text);
+  color: var(--text-primary);
   max-height: 200px;
 }
 
 textarea::placeholder {
-  color: var(--text-dim);
+  color: var(--text-secondary);
 }
 
 .input-footer {
@@ -201,23 +201,24 @@ textarea::placeholder {
 }
 
 .send-btn {
-  background: var(--primary);
+  background: var(--accent-blue);
   color: white;
 }
 
 .send-btn:disabled {
-  background: var(--surface-2);
-  color: var(--text-dim);
+  background: var(--bg-tertiary);
+  color: var(--text-secondary);
   cursor: default;
 }
 
 .send-btn:hover:not(:disabled) {
-  background: var(--primary-hover);
+  background: var(--accent-blue);
+  opacity: 0.9;
 }
 
 .stop-btn {
-  background: var(--text);
-  color: var(--bg);
+  background: var(--text-primary);
+  color: var(--bg-primary);
 }
 
 .stop-btn:hover {
@@ -234,18 +235,18 @@ textarea::placeholder {
 
 .tag {
   padding: 6px 12px;
-  background: var(--surface);
+  background: var(--bg-secondary);
   border: 1px solid var(--border);
   border-radius: 20px;
   font-size: 0.8rem;
-  color: var(--text);
+  color: var(--text-primary);
   cursor: pointer;
   transition: all 0.2s;
   white-space: nowrap;
 }
 
 .tag:hover {
-  background: var(--surface-2);
-  border-color: var(--text-dim);
+  background: var(--bg-tertiary);
+  border-color: var(--text-secondary);
 }
 </style>

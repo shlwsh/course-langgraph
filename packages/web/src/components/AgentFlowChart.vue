@@ -1,3 +1,10 @@
+<script setup lang="ts">
+interface NodeStatus {
+  name: string
+  status: 'pending' | 'running' | 'completed'
+  duration?: number
+}
+
 defineProps<{
   nodes: NodeStatus[]
 }>()
