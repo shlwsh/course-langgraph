@@ -202,20 +202,54 @@ const sendMessageStream = async (userMsg: string) => {
                 break
               
               case 'llm_call':
-                traceEvents.value.push({
-                  id: `llm-${Date.now()}`,
-                  type: 'llm_call',
-                  name: 'LLM 调用',
-                  status: data.status || 'completed',
-                  timestamp: data.timestamp || new Date().toISOString(),
-                  duration: data.duration,
-                  metadata: {
-                    model: data.model,
-                    tokens: data.tokens
-                  },
-                  input: data.input,
-                  output: data.output
-                })
+                if (data.status === 'running') {
+                  // LLM 调用开始
+                  traceEvents.value.push({
+                    id: `llm-${Date.now()}`,
+                    type: 'llm_call',
+                    name: `LLM 调用 (${data.model})`,
+                    status: 'running',
+                    timestamp: data.timestamp || new Date().toISOString(),
+                    metadata: {
+                      model: data.model
+                    },
+                    input: data.input
+                  })
+                } else if (data.status === 'completed') {
+                  // LLM 调用完成，更新最后一个运行中的 LLM 事件
+                  const runningLLM = [...traceEvents.value].reverse().find(
+                    e => e.type === 'llm_call' && e.status === 'running'
+                  )
+                  if (runningLLM) {
+                    runningLLM.status = 'completed'
+                    runningLLM.duration = data.duration
+                    runningLLM.name = `LLM 调用 (${data.model})`
+                    runningLLM.metadata = {
+                      model: data.model,
+                      tokens: data.tokens,
+                      promptTokens: data.promptTokens,
+                      completionTokens: data.completionTokens
+                    }
+                    runningLLM.output = data.output
+                  } else {
+                    // 如果没有找到运行中的事件，创建一个新的已完成事件
+                    traceEvents.value.push({
+                      id: `llm-${Date.now()}`,
+                      type: 'llm_call',
+                      name: `LLM 调用 (${data.model})`,
+                      status: 'completed',
+                      timestamp: data.timestamp || new Date().toISOString(),
+                      duration: data.duration,
+                      metadata: {
+                        model: data.model,
+                        tokens: data.tokens,
+                        promptTokens: data.promptTokens,
+                        completionTokens: data.completionTokens
+                      },
+                      output: data.output
+                    })
+                  }
+                }
                 break
               
               case 'tool_start':

@@ -88,12 +88,27 @@ api.post('/chat/stream', async (c: Context) => {
                     const eventType = event.event;
                     const eventData = event.data;
 
+                    // 调试日志
+                    if (eventType.includes('chat_model')) {
+                        logger.debug('LLM Event', { 
+                            eventType, 
+                            name: event.name,
+                            metadata: event.metadata,
+                            data: eventData 
+                        })
+                    }
+
                     if (eventType === "on_chat_model_start") {
                         // LLM 调用开始
+                        const modelName = event.metadata?.ls_model_name || 
+                                         eventData.input?.kwargs?.model || 
+                                         'deepseek-v3'
+                        
                         await streamWriter.writeln(`data: ${JSON.stringify({
                             type: 'llm_call',
                             status: 'running',
-                            model: eventData.input?.model || 'unknown',
+                            model: modelName,
+                            input: eventData.input?.messages || eventData.input,
                             timestamp: getLocalISOTime()
                         })}`)
                     } else if (eventType === "on_chat_model_stream") {
@@ -108,14 +123,30 @@ api.post('/chat/stream', async (c: Context) => {
                         }
                     } else if (eventType === "on_chat_model_end") {
                         // LLM 调用结束
-                        const llmDuration = eventData.output?.response_metadata?.total_duration || 0
-                        const tokens = eventData.output?.response_metadata?.token_usage?.total_tokens || 0
+                        const output = eventData.output
+                        const responseMetadata = output?.response_metadata || output?.additional_kwargs || {}
+                        
+                        const modelName = event.metadata?.ls_model_name || 
+                                         responseMetadata.model_name || 
+                                         responseMetadata.model ||
+                                         'deepseek-v3'
+                        
+                        const tokenUsage = output?.usage_metadata || responseMetadata.token_usage || {}
+                        const totalTokens = tokenUsage.total_tokens || 
+                                          tokenUsage.input_tokens + tokenUsage.output_tokens ||
+                                          0
+                        
+                        const promptTokens = tokenUsage.input_tokens || tokenUsage.prompt_tokens || 0
+                        const completionTokens = tokenUsage.output_tokens || tokenUsage.completion_tokens || 0
+                        
                         await streamWriter.writeln(`data: ${JSON.stringify({
                             type: 'llm_call',
                             status: 'completed',
-                            model: eventData.output?.response_metadata?.model_name || 'unknown',
-                            tokens: tokens,
-                            duration: llmDuration,
+                            model: modelName,
+                            tokens: totalTokens,
+                            promptTokens: promptTokens,
+                            completionTokens: completionTokens,
+                            output: output?.content || output,
                             timestamp: getLocalISOTime()
                         })}`)
                     } else if (eventType === "on_tool_start") {

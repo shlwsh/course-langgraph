@@ -174,6 +174,9 @@ const getStatusColor = (status: TraceEvent['status']) => {
               <div class="event-name-row">
                 <component :is="getEventIcon(event.type)" :size="14" class="type-icon" />
                 <span class="event-name">{{ event.name }}</span>
+                <span v-if="event.metadata?.tokens" class="token-badge">
+                  {{ event.metadata.tokens }} tokens
+                </span>
                 <span v-if="event.duration" class="event-duration">{{ event.duration }}ms</span>
               </div>
               <div class="event-meta">
@@ -209,12 +212,20 @@ const getStatusColor = (status: TraceEvent['status']) => {
                   <span class="meta-value">{{ event.metadata.statusCode }}</span>
                 </div>
                 <div v-if="event.metadata.model" class="metadata-item">
-                  <span class="meta-key">Model:</span>
+                  <span class="meta-key">模型:</span>
                   <span class="meta-value">{{ event.metadata.model }}</span>
                 </div>
                 <div v-if="event.metadata.tokens" class="metadata-item">
-                  <span class="meta-key">Tokens:</span>
+                  <span class="meta-key">总 Tokens:</span>
                   <span class="meta-value">{{ event.metadata.tokens }}</span>
+                </div>
+                <div v-if="event.metadata.promptTokens" class="metadata-item">
+                  <span class="meta-key">输入 Tokens:</span>
+                  <span class="meta-value">{{ event.metadata.promptTokens }}</span>
+                </div>
+                <div v-if="event.metadata.completionTokens" class="metadata-item">
+                  <span class="meta-key">输出 Tokens:</span>
+                  <span class="meta-value">{{ event.metadata.completionTokens }}</span>
                 </div>
                 <div v-if="event.metadata.sql" class="metadata-item full-width">
                   <span class="meta-key">SQL:</span>
@@ -510,6 +521,16 @@ const getStatusColor = (status: TraceEvent['status']) => {
   padding: 0 0.3rem;
   border-radius: 3px;
   font-family: monospace;
+}
+
+.token-badge {
+  font-size: 0.7rem;
+  color: var(--accent-blue);
+  background: rgba(59, 130, 246, 0.1);
+  padding: 0 0.4rem;
+  border-radius: 3px;
+  font-family: monospace;
+  font-weight: 500;
 }
 
 .event-meta {
