@@ -100,7 +100,7 @@ const maxTokens = computed(() => {
             <!-- Trace List -->
             <ul v-if="activeTab === 'traces'" class="trace-list">
               <li v-for="trace in traces" :key="trace.id" class="trace-group">
-                <TraceNode :node="trace" :is-root="true" />
+                <TraceNode :node="trace" :is-root="true" :expanded="false" @toggle="() => {}" />
               </li>
               <div v-if="traces.length === 0" class="empty-state">No traces found</div>
             </ul>

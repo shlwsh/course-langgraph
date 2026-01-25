@@ -1,14 +1,26 @@
 <script setup lang="ts">
-import { ref, computed } from 'vue'
-import { Box, Bot, Wrench, ChevronRight } from 'lucide-vue-next'
+import { computed } from 'vue'
+import { ChevronRight } from 'lucide-vue-next'
 
 const props = defineProps<{
-  node: any
-  isRoot: boolean
+  node: {
+    id: string
+    name: string
+    type: string
+    status?: 'running' | 'completed' | 'error'
+    duration?: number
+    children?: any[]
+    tokenUsage?: { totalTokens: number }
+    startTime: string
+    input?: any
+    output?: any
+    error?: string
+  }
+  expanded: boolean
+  isRoot?: boolean
 }>()
 
-const expanded = ref(props.isRoot)
-const toggle = () => expanded.value = !expanded.value
+const emit = defineEmits(['toggle']) // Define emit for toggle event
 
 const typeClass = computed(() => {
   if (props.node.type.includes('llm')) return 'type-llm'
@@ -21,9 +33,16 @@ const hasChildren = computed(() => props.node.children && props.node.children.le
 
 <template>
   <div class="tree-wrapper">
-    <div class="tree-node-content" :class="[{ 'has-error': node.status === 'error' }]" @click="toggle">
-      <div class="node-toggle" :class="{ expanded }">
-        <ChevronRight size="14" v-if="hasChildren" />
+    <div 
+      class="tree-node-content" 
+      :class="{ 'has-error': node.status === 'error' }"
+      @click="emit('toggle', node.id)"
+    >
+      <div 
+        class="node-toggle" 
+        :class="{ expanded: expanded }"
+      >
+        <ChevronRight :size="14" v-if="hasChildren" />
         <div v-else style="width:14px"></div>
       </div>
       
@@ -71,7 +90,7 @@ const hasChildren = computed(() => props.node.children && props.node.children.le
         v-for="child in node.children" 
         :key="child.id" 
         :node="child" 
-        :is-root="false"
+        :expanded="false"
       />
     </div>
   </div>
