@@ -2,6 +2,10 @@
 import { computed } from 'vue'
 import { ChevronRight } from 'lucide-vue-next'
 
+defineOptions({
+  name: 'TraceNode'
+})
+
 const props = defineProps<{
   node: {
     id: string
@@ -96,11 +100,7 @@ const hasChildren = computed(() => props.node.children && props.node.children.le
   </div>
 </template>
 
-<script lang="ts">
-export default {
-    name: 'TraceNode', // Necessary for recursion
-}
-</script>
+
 
 <style scoped>
 .tree-wrapper {
