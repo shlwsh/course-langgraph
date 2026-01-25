@@ -160,11 +160,24 @@ async function toolExecutorNode(state: typeof AgentState.State) {
         // 已有工具结果，生成用户回复
         logger.debug("工具执行完成，生成用户回复");
 
+        // 检查工具结果是否已经是代码块格式（树形结构）
+        const toolResultContent = lastMsg.content?.toString() || '';
+        const isAlreadyFormatted = toolResultContent.trim().startsWith('```');
+
+        if (isAlreadyFormatted) {
+            // 如果已经格式化为代码块，直接返回，不需要 LLM 再处理
+            logger.debug("工具结果已格式化，直接返回");
+            return {
+                messages: [new AIMessage(toolResultContent)],
+                next: "end"
+            };
+        }
+
         const response = await llm.invoke([
             new SystemMessage(`根据工具执行结果，用简洁明了的中文回复用户。
-如果是目录结构，直接展示树形结构。
 如果是文件列表，用列表形式呈现。
-如果是部门列表，请用列表形式呈现。`),
+如果是部门列表，请用列表形式呈现。
+直接展示结果，不要添加多余的解释。`),
             ...messages
         ]);
 

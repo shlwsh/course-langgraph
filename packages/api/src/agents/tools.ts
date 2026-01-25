@@ -92,9 +92,24 @@ export async function loadSkillTools() {
                     if (result.success) {
                         // 如果返回的是对象，格式化输出
                         if (typeof result.output === 'object' && result.output !== null) {
+                            // 检查是否有 data 字段且包含树形结构
+                            if (result.output.data && typeof result.output.data === 'string') {
+                                const dataStr = result.output.data;
+                                // 检测树形结构特征
+                                if (dataStr.includes('├──') || dataStr.includes('└──')) {
+                                    // 包装在代码块中以保持格式
+                                    return '```\n' + dataStr + '\n```';
+                                }
+                                return dataStr;
+                            }
                             return JSON.stringify(result.output, null, 2);
                         }
-                        return String(result.output);
+                        // 如果是字符串且包含树形结构，包装在代码块中
+                        const outputStr = String(result.output);
+                        if (outputStr.includes('├──') || outputStr.includes('└──')) {
+                            return '```\n' + outputStr + '\n```';
+                        }
+                        return outputStr;
                     } else {
                         return `技能执行失败: ${result.error}`;
                     }

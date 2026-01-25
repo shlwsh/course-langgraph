@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { ref, computed } from 'vue'
+import { ref, computed, onMounted, nextTick } from 'vue'
 import MarkdownIt from 'markdown-it'
 import hljs from 'highlight.js'
 import 'highlight.js/styles/github-dark.css'
@@ -33,6 +33,7 @@ const renderedContent = computed(() => {
 
 const copied = ref(false)
 const liked = ref<boolean | null>(null)
+const messageContentRef = ref<HTMLElement | null>(null)
 
 const copyToClipboard = async () => {
   try {
@@ -65,6 +66,106 @@ const handleLike = (isLike: boolean) => {
     liked.value = isLike
   }
 }
+
+// 代码块增强功能
+const setupCodeBlocks = () => {
+  if (!messageContentRef.value) return
+  
+  const codeBlocks = messageContentRef.value.querySelectorAll('pre')
+  
+  codeBlocks.forEach((pre, index) => {
+    // 避免重复添加
+    if (pre.querySelector('.code-block-header')) return
+    
+    const code = pre.querySelector('code')
+    if (!code) return
+    
+    const codeText = code.textContent || ''
+    
+    // 创建头部容器
+    const header = document.createElement('div')
+    header.className = 'code-block-header'
+    
+    // 折叠/展开按钮
+    const collapseBtn = document.createElement('button')
+    collapseBtn.className = 'code-block-btn collapse-btn'
+    collapseBtn.innerHTML = '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="6 9 12 15 18 9"></polyline></svg>'
+    collapseBtn.title = '折叠/展开'
+    
+    let isCollapsed = false
+    collapseBtn.onclick = () => {
+      isCollapsed = !isCollapsed
+      if (isCollapsed) {
+        code.style.display = 'none'
+        collapseBtn.innerHTML = '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="9 18 15 12 9 6"></polyline></svg>'
+      } else {
+        code.style.display = 'block'
+        collapseBtn.innerHTML = '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="6 9 12 15 18 9"></polyline></svg>'
+      }
+    }
+    
+    // 复制按钮
+    const copyBtn = document.createElement('button')
+    copyBtn.className = 'code-block-btn copy-btn'
+    copyBtn.innerHTML = '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"></rect><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"></path></svg>'
+    copyBtn.title = '复制代码'
+    
+    copyBtn.onclick = async () => {
+      try {
+        await navigator.clipboard.writeText(codeText)
+        copyBtn.innerHTML = '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="20 6 9 17 4 12"></polyline></svg>'
+        copyBtn.classList.add('copied')
+        setTimeout(() => {
+          copyBtn.innerHTML = '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"></rect><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"></path></svg>'
+          copyBtn.classList.remove('copied')
+        }, 2000)
+      } catch (err) {
+        console.error('复制失败:', err)
+      }
+    }
+    
+    // 语言标签（如果有）
+    const langMatch = code.className.match(/language-(\w+)/)
+    if (langMatch) {
+      const langLabel = document.createElement('span')
+      langLabel.className = 'code-lang-label'
+      langLabel.textContent = langMatch[1]
+      header.appendChild(langLabel)
+    }
+    
+    // 添加按钮到头部
+    const btnGroup = document.createElement('div')
+    btnGroup.className = 'code-block-btn-group'
+    btnGroup.appendChild(collapseBtn)
+    btnGroup.appendChild(copyBtn)
+    header.appendChild(btnGroup)
+    
+    // 将头部插入到 pre 元素前面
+    pre.style.position = 'relative'
+    pre.insertBefore(header, pre.firstChild)
+  })
+}
+
+onMounted(() => {
+  nextTick(() => {
+    setupCodeBlocks()
+  })
+})
+
+// 监听内容变化，重新设置代码块
+const contentObserver = ref<MutationObserver | null>(null)
+
+onMounted(() => {
+  if (messageContentRef.value) {
+    contentObserver.value = new MutationObserver(() => {
+      setupCodeBlocks()
+    })
+    contentObserver.value.observe(messageContentRef.value, {
+      childList: true,
+      subtree: true
+    })
+  }
+})
 </script>
 
 <template>
@@ -74,7 +175,7 @@ const handleLike = (isLike: boolean) => {
     </div>
     
     <div class="message-wrapper">
-      <div class="message-content">
+      <div class="message-content" ref="messageContentRef">
         <div v-if="role === 'user'" class="message-text user-text">
           {{ content }}
         </div>
@@ -217,25 +318,32 @@ const handleLike = (isLike: boolean) => {
 }
 
 .markdown-body :deep(pre) {
-  background: var(--bg);
+  background: var(--bg-primary);
   border-radius: 8px;
-  padding: 12px;
+  padding: 0;
   margin: 12px 0;
-  overflow-x: auto;
+  overflow: hidden;
   border: 1px solid var(--border);
+  font-family: 'Fira Code', 'Cascadia Code', 'SF Mono', monospace;
+  line-height: 1.5;
+  position: relative;
 }
 
 .markdown-body :deep(code) {
-  font-family: 'Fira Code', 'Cascadia Code', monospace;
+  font-family: 'Fira Code', 'Cascadia Code', 'SF Mono', monospace;
   font-size: 0.85em;
   padding: 0.2em 0.4em;
-  background: var(--surface-2);
+  background: var(--bg-tertiary);
   border-radius: 4px;
+  white-space: pre-wrap;
 }
 
 .markdown-body :deep(pre code) {
   background: none;
-  padding: 0;
+  padding: 12px;
+  white-space: pre;
+  display: block;
+  overflow-x: auto;
 }
 
 .markdown-body :deep(h1, h2, h3, h4) {
@@ -326,5 +434,57 @@ const handleLike = (isLike: boolean) => {
   height: 12px;
   background: var(--border);
   margin: 0 4px;
+}
+
+/* 代码块头部样式 */
+.markdown-body :deep(.code-block-header) {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 8px 12px;
+  background: var(--bg-secondary);
+  border-bottom: 1px solid var(--border);
+}
+
+.markdown-body :deep(.code-lang-label) {
+  font-size: 0.75rem;
+  color: var(--text-secondary);
+  font-weight: 500;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+}
+
+.markdown-body :deep(.code-block-btn-group) {
+  display: flex;
+  gap: 4px;
+}
+
+.markdown-body :deep(.code-block-btn) {
+  width: 28px;
+  height: 28px;
+  border-radius: 6px;
+  border: none;
+  background: transparent;
+  color: var(--text-secondary);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  transition: all 0.15s;
+  padding: 0;
+}
+
+.markdown-body :deep(.code-block-btn:hover) {
+  background: var(--bg-tertiary);
+  color: var(--text-primary);
+}
+
+.markdown-body :deep(.code-block-btn.copied) {
+  color: var(--accent-green);
+}
+
+.markdown-body :deep(.code-block-btn svg) {
+  width: 14px;
+  height: 14px;
 }
 </style>
