@@ -2,6 +2,7 @@
   --bg: #ffffff;
   --surface: #f7f7f8;
   --surface-2: #eeeeef;
+  --surface-3: #e5e5e7;
   --border: #e4e4e7;
   --text: #1a1a1a;
   --text-dim: #86868b;
@@ -27,14 +28,20 @@
   -moz-osx-font-smoothing: grayscale;
 }
 
-body {
+html,
+body,
+#app {
   margin: 0;
-  display: flex;
-  place-items: flex-start;
-  /* Changed from center */
-  min-width: 320px;
-  min-height: 100vh;
+  padding: 0;
+  width: 100%;
+  height: 100%;
   overflow: hidden;
+}
+
+body {
+  display: flex;
+  flex-direction: column;
+  min-width: 320px;
 }
 
 * {

@@ -4,6 +4,7 @@ import AgentFlowChart from '../components/AgentFlowChart.vue' // Keep for now if
 import Sidebar from '../components/Sidebar.vue'
 import WelcomeArea from '../components/WelcomeArea.vue'
 import ChatInput from '../components/ChatInput.vue'
+import ChatMessage from '../components/ChatMessage.vue'
 import TraceTimeline, { type TraceEvent } from '../components/TraceTimeline.vue'
 import { Activity } from 'lucide-vue-next'
 
@@ -41,8 +42,8 @@ const nodeStatuses = ref<NodeStatus[]>([
 const toolCalls = ref<ToolCall[]>([])
 const totalDuration = ref(0)
 const traceEvents = ref<TraceEvent[]>([])
-const showTrace = ref(false)
-const tracePinned = ref(false)
+const showTrace = ref(true)
+const tracePinned = ref(true)
 
 let abortController: AbortController | null = null
 
@@ -143,33 +144,55 @@ const sendMessageStream = async (userMsg: string) => {
               case 'session':
                 sessionId.value = data.sessionId
                 break
+              // V2 Events
+              case 'tool_start':
+                 // Create a new event for tool start
+                 traceEvents.value.push({
+                    id: `tool-${Date.now()}`,
+                    type: 'tool_start',
+                    name: data.name,
+                    status: 'running',
+                    timestamp: data.timestamp,
+                    input: data.input
+                 })
+                 break
+              case 'tool_end':
+                 // Find the last running tool event with the same name and update it
+                 const runningTool = [...traceEvents.value].reverse().find(e => e.type === 'tool_start' && e.name === data.name && e.status === 'running')
+                 if (runningTool) {
+                    runningTool.status = 'completed'
+                    runningTool.output = data.output
+                    // Change type to generic 'tool' for display if needed, or keep 'tool_start' but marked complete
+                    runningTool.type = 'tool' 
+                 }
+                 break
+              case 'custom_event':
+                  traceEvents.value.push({
+                      id: `custom-${Date.now()}`,
+                      type: 'custom_event',
+                      name: data.name,
+                      status: 'completed',
+                      timestamp: data.timestamp,
+                      data: data.data
+                  })
+                  break
+              
+              // Legacy/Node Events (still compatible)
               case 'node_start':
                 updateNodeStatus(data.node, 'running', undefined, data)
                 break
               case 'node_complete':
                 updateNodeStatus(data.node, 'completed', data.duration, data)
                 break
-              case 'tool_call':
-                toolCalls.value.push({ name: data.name, timestamp: data.timestamp })
-                traceEvents.value.push({
-                  id: `tool-${Date.now()}`,
-                  type: 'tool',
-                  name: data.name,
-                  status: 'completed',
-                  timestamp: data.timestamp,
-                  input: data.args,
-                  output: data.output
-                })
-                break
               case 'message':
                 if (data.role === 'ai' || data.role === 'assistant') {
                   const content = data.content
-                  messages.value[streamingMessageIndex].content = content
+                  messages.value[streamingMessageIndex].content = messages.value[streamingMessageIndex].content + content // Append for streamEvents chunking
                   
                   // Update message in trace or add if not present
                   const existingMsg = traceEvents.value.find(e => e.type === 'message' && e.status === 'running')
                   if (existingMsg) {
-                    existingMsg.output = content
+                    existingMsg.output = messages.value[streamingMessageIndex].content
                   } else {
                     traceEvents.value.push({
                       id: `msg-${Date.now()}`,
@@ -317,12 +340,12 @@ const handleKeydown = (e: KeyboardEvent) => {
         <div class="chat-area" ref="chatContainer">
           <WelcomeArea v-if="messages.length === 0" />
           
-          <div v-for="(msg, index) in messages" :key="index" :class="['message', msg.role]">
-            <div class="message-content">
-              <pre v-if="msg.content.includes('```')">{{ msg.content }}</pre>
-              <div v-else class="message-text">{{ msg.content }}</div>
-              <span v-if="msg.isStreaming" class="typing">▋</span>
-            </div>
+          <div v-for="(msg, index) in messages" :key="index" class="message-row">
+            <ChatMessage 
+              :role="msg.role" 
+              :content="msg.content" 
+              :is-streaming="msg.isStreaming"
+            />
           </div>
           
           <div v-if="loading && !useStream" class="message assistant">
@@ -487,12 +510,10 @@ const handleKeydown = (e: KeyboardEvent) => {
   color: var(--text);
 }
 
-/* 对话区域容器 - 限制宽度并居中 */
+/* 对话区域容器 - 充满剩余空间 */
 .chat-container-wrapper {
   flex: 1;
   width: 100%;
-  max-width: 900px;
-  margin: 0 auto;
   display: flex;
   flex-direction: column;
   overflow: hidden;
@@ -505,61 +526,16 @@ const handleKeydown = (e: KeyboardEvent) => {
   display: flex;
   flex-direction: column;
   gap: 1.5rem;
+  max-width: 1000px;
+  margin: 0 auto;
+  width: 100%;
 }
 
 
-.message {
+.message-row {
   display: flex;
-  max-width: 80%;
-  animation: slideIn 0.3s ease-out;
-}
-
-@keyframes slideIn {
-  from { opacity: 0; transform: translateY(10px); }
-  to { opacity: 1; transform: translateY(0); }
-}
-
-.message.user {
-  align-self: flex-end;
-}
-
-.message.assistant {
-  align-self: flex-start;
-}
-
-.message-content {
-  padding: 0.875rem 1.125rem;
-  border-radius: 12px;
-  line-height: 1.6;
-  position: relative;
-  box-shadow: 0 1px 2px rgba(0,0,0,0.05);
-}
-
-.message.user .message-content {
-  background: var(--primary);
-  color: white;
-  border-bottom-right-radius: 2px;
-}
-
-.message.assistant .message-content {
-  background: var(--surface);
-  border: 1px solid var(--border);
-  border-bottom-left-radius: 2px;
-}
-
-.message-text {
-  white-space: pre-wrap;
-}
-
-pre {
-  white-space: pre-wrap;
-  font-family: 'SF Mono', Monaco, monospace;
-  font-size: 0.85rem;
-  background: var(--bg);
-  padding: 1rem;
-  border-radius: 8px;
-  margin: 0.5rem 0;
-  overflow-x: auto;
+  flex-direction: column;
+  width: 100%;
 }
 
 .typing {
@@ -597,7 +573,8 @@ pre {
 }
 
 .input-area {
-  max-width: 900px;
+  width: 100%;
+  max-width: 1000px;
   margin: 0 auto;
   padding: 0 1.5rem 1.5rem;
   position: relative;

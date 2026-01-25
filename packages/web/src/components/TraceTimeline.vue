@@ -15,18 +15,20 @@ import {
   PinOff,
   X,
   Workflow,
-  History
+  History,
+  Database
 } from 'lucide-vue-next'
 
 export interface TraceEvent {
   id: string
-  type: 'node' | 'tool' | 'message'
+  type: 'node' | 'tool' | 'message' | 'tool_start' | 'tool_end' | 'custom_event'
   name: string
   status: 'running' | 'completed' | 'error'
   timestamp: string
   duration?: number
   input?: any
   output?: any
+  data?: any
 }
 
 const props = defineProps<{
@@ -63,8 +65,12 @@ const formatTime = (isoString: string) => {
 
 const getEventIcon = (type: TraceEvent['type']) => {
   switch (type) {
-    case 'tool': return Wrench
+    case 'tool': 
+    case 'tool_start':
+    case 'tool_end':
+        return Wrench
     case 'message': return MessageSquare
+    case 'custom_event': return Database
     default: return Box
   }
 }
@@ -143,6 +149,7 @@ const getStatusColor = (status: TraceEvent['status']) => {
             <div class="event-dot" :style="{ background: getStatusColor(event.status) }">
               <Loader2 v-if="event.status === 'running'" :size="12" class="spin" />
               <CheckCircle2 v-else-if="event.status === 'completed'" :size="12" />
+              <Database v-else-if="event.type === 'custom_event'" :size="12" />
               <Circle v-else :size="12" />
             </div>
             <div v-if="index < events.length - 1" class="event-line"></div>
@@ -173,12 +180,16 @@ const getStatusColor = (status: TraceEvent['status']) => {
         <transition name="fade">
           <div v-if="expandedEvents.has(event.id)" class="event-details">
             <div v-if="event.input" class="detail-section">
-              <label>输入</label>
+              <label>输入 / 参数</label>
               <pre>{{ typeof event.input === 'string' ? event.input : JSON.stringify(event.input, null, 2) }}</pre>
             </div>
             <div v-if="event.output" class="detail-section">
-              <label>输出</label>
+              <label>输出 / 结果</label>
               <pre>{{ typeof event.output === 'string' ? event.output : JSON.stringify(event.output, null, 2) }}</pre>
+            </div>
+            <div v-if="event.type === 'custom_event' && event.data" class="detail-section">
+                <label>详细信息</label>
+                <pre>{{ typeof event.data === 'string' ? event.data : JSON.stringify(event.data, null, 2) }}</pre>
             </div>
           </div>
         </transition>
@@ -196,7 +207,7 @@ const getStatusColor = (status: TraceEvent['status']) => {
   background: rgba(255, 255, 255, 0.9);
   backdrop-filter: blur(12px);
   border: 1px solid var(--border);
-  width: 360px;
+  width: 400px;
   position: fixed;
   right: 20px;
   top: 20px;
@@ -207,10 +218,10 @@ const getStatusColor = (status: TraceEvent['status']) => {
 }
 
 .trace-timeline.is-pinned {
-  position: relative;
-  right: 0;
-  top: 0;
+  position: static;
   height: 100%;
+  width: 450px;
+  flex-shrink: 0;
   border-radius: 0;
   border-top: none;
   border-bottom: none;

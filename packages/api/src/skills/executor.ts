@@ -3,6 +3,8 @@
  * 负责动态导入并执行技能脚本
  */
 
+import { dispatchCustomEvent } from "@langchain/core/callbacks/dispatch";
+import type { RunnableConfig } from "@langchain/core/runnables";
 import { logger } from "../config/index";
 import type { Skill } from "./loader";
 
@@ -17,7 +19,8 @@ export interface ExecutionResult {
  */
 export async function executeSkill(
     skill: Skill,
-    params: any
+    params: any,
+    config?: RunnableConfig
 ): Promise<ExecutionResult> {
     try {
         if (!skill.scriptPath) {
@@ -36,8 +39,14 @@ export async function executeSkill(
             throw new Error("技能脚本缺少 execute 导出函数");
         }
 
-        // 执行技能
-        const result = await module.execute(params);
+        // 尝试分发自定义事件（如果支持）
+        if (config) {
+            // 可以在这里分发通用的技能开始事件，或者在 module.execute 内部传递 config 让技能自己分发
+            // 目前仅仅传递 config 给 execute 函数（如果它接受的话）
+        }
+
+        // 执行技能 - 尝试传递 config
+        const result = await module.execute(params, config);
 
         logger.info("技能执行完成", {
             name: skill.metadata.name,

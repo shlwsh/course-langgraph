@@ -103,10 +103,13 @@ function buildCommand(params: DepartmentParams): string {
     return cmd;
 }
 
+import { dispatchCustomEvent } from "@langchain/core/callbacks/dispatch";
+import type { RunnableConfig } from "@langchain/core/runnables";
+
 /**
  * 执行技能
  */
-export async function execute(params: DepartmentParams): Promise<DepartmentResult> {
+export async function execute(params: DepartmentParams, config?: RunnableConfig): Promise<DepartmentResult> {
     try {
         // 解析 input 参数（兼容技能系统）
         if (params.input && typeof params.input === 'object') {
@@ -115,6 +118,10 @@ export async function execute(params: DepartmentParams): Promise<DepartmentResul
 
         const command = buildCommand(params);
 
+        // Log the exact command and tool path
+        const toolPath = getDbToolPath();
+        console.error("[db-departments] Resolved Tool Path:", toolPath);
+        console.error("[db-departments] Tool Exists:", fs.existsSync(toolPath));
         console.log("[db-departments] 执行命令:", command);
 
         // 设置环境变量
@@ -130,6 +137,21 @@ export async function execute(params: DepartmentParams): Promise<DepartmentResul
 
         if (stderr) {
             console.error("[db-departments] stderr:", stderr);
+
+            // 尝试解析 SQL 并通过自定义事件发送
+            if (config) {
+                const lines = stderr.split('\n');
+                const sqlLines = lines.filter(line => line.trim().startsWith('SQL:'));
+
+                for (const sqlLine of sqlLines) {
+                    const sql = sqlLine.replace('SQL:', '').trim();
+                    await dispatchCustomEvent("sql_query", {
+                        sql: sql,
+                        tool: "db_departments",
+                        timestamp: new Date().toISOString()
+                    }, config);
+                }
+            }
         }
 
         console.log("[db-departments] 输出:", stdout);

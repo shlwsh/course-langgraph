@@ -35,18 +35,20 @@ pub struct UpdateDepartment {
 
 /// 查询所有部门
 pub async fn list_departments(pool: &PgPool) -> Result<Vec<Department>, sqlx::Error> {
-    sqlx::query_as::<_, Department>(
-        "SELECT id, name, code, description, parent_id, created_at FROM departments ORDER BY id"
-    )
+    let sql = "SELECT id, name, code, description, parent_id, created_at FROM departments ORDER BY id";
+    eprintln!("SQL: {}", sql);
+    
+    sqlx::query_as::<_, Department>(sql)
     .fetch_all(pool)
     .await
 }
 
 /// 根据 ID 查询部门
 pub async fn get_department(pool: &PgPool, id: i32) -> Result<Option<Department>, sqlx::Error> {
-    sqlx::query_as::<_, Department>(
-        "SELECT id, name, code, description, parent_id, created_at FROM departments WHERE id = $1"
-    )
+    let sql = "SELECT id, name, code, description, parent_id, created_at FROM departments WHERE id = $1";
+    eprintln!("SQL: {} [id={}]", sql, id);
+
+    sqlx::query_as::<_, Department>(sql)
     .bind(id)
     .fetch_optional(pool)
     .await
@@ -54,13 +56,15 @@ pub async fn get_department(pool: &PgPool, id: i32) -> Result<Option<Department>
 
 /// 创建部门
 pub async fn create_department(pool: &PgPool, data: CreateDepartment) -> Result<Department, sqlx::Error> {
-    sqlx::query_as::<_, Department>(
-        r#"
+    let sql = r#"
         INSERT INTO departments (name, code, description, parent_id)
         VALUES ($1, $2, $3, $4)
         RETURNING id, name, code, description, parent_id, created_at
-        "#
-    )
+        "#;
+    eprintln!("SQL: {} [name={}, code={:?}, description={:?}, parent_id={:?}]", 
+        sql.trim(), data.name, data.code, data.description, data.parent_id);
+
+    sqlx::query_as::<_, Department>(sql)
     .bind(&data.name)
     .bind(&data.code)
     .bind(&data.description)
@@ -84,14 +88,16 @@ pub async fn update_department(
         let description = data.description.or(dept.description);
         let parent_id = data.parent_id.or(dept.parent_id);
 
-        let updated = sqlx::query_as::<_, Department>(
-            r#"
+        let sql = r#"
             UPDATE departments 
             SET name = $1, code = $2, description = $3, parent_id = $4
             WHERE id = $5
             RETURNING id, name, code, description, parent_id, created_at
-            "#
-        )
+            "#;
+        eprintln!("SQL: {} [name={}, code={:?}, description={:?}, parent_id={:?}, id={}]", 
+            sql.trim(), name, code, description, parent_id, id);
+
+        let updated = sqlx::query_as::<_, Department>(sql)
         .bind(&name)
         .bind(&code)
         .bind(&description)
@@ -108,7 +114,10 @@ pub async fn update_department(
 
 /// 删除部门
 pub async fn delete_department(pool: &PgPool, id: i32) -> Result<bool, sqlx::Error> {
-    let result = sqlx::query("DELETE FROM departments WHERE id = $1")
+    let sql = "DELETE FROM departments WHERE id = $1";
+    eprintln!("SQL: {} [id={}]", sql, id);
+
+    let result = sqlx::query(sql)
         .bind(id)
         .execute(pool)
         .await?;

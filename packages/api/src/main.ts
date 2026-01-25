@@ -63,9 +63,8 @@ api.post('/chat/stream', async (c: Context) => {
 
         if (!message) return c.json({ status: 'error', message: '消息内容不能为空' }, 400)
 
-        logger.info('收到用户消息（流式）', { message, sessionId })
+        logger.info('收到用户消息（流式 - V2）', { message, sessionId })
 
-        // 获取历史消息
         const historyMessages = getSessionMessages(sessionId)
         const newMessage = new HumanMessage(message)
         const allMessages = [...historyMessages, newMessage]
@@ -73,73 +72,64 @@ api.post('/chat/stream', async (c: Context) => {
         return stream(c, async (streamWriter: any) => {
             try {
                 const startTime = Date.now()
-                let lastNodeName = ''
-                let nodeStartTime = startTime
                 let finalReply = ''
 
-                // 发送会话 ID
                 await streamWriter.writeln(`data: ${JSON.stringify({ type: 'session', sessionId })}`)
 
-                // 流式执行 LangGraph（带追踪）
-                for await (const event of await streamWithTracing(allMessages, { sessionId })) {
-                    const { messages, next } = event
-                    const lastMessage = messages[messages.length - 1]
-                    const currentTime = Date.now()
-
-                    // 检测节点切换
-                    const currentNode = next || 'unknown'
-                    if (currentNode !== lastNodeName && lastNodeName) {
-                        // 发送上一个节点的完成事件（含耗时）
-                        await streamWriter.writeln(`data: ${JSON.stringify({
-                            type: 'node_complete',
-                            node: lastNodeName,
-                            duration: currentTime - nodeStartTime
-                        })}`)
+                const eventStream = await graph.streamEvents(
+                    { messages: allMessages },
+                    {
+                        version: "v2",
+                        metadata: { sessionId, timestamp: getLocalISOTime() }
                     }
+                );
 
-                    if (currentNode !== lastNodeName) {
-                        lastNodeName = currentNode
-                        nodeStartTime = currentTime
-                        // 发送新节点开始事件
-                        await streamWriter.writeln(`data: ${JSON.stringify({
-                            type: 'node_start',
-                            node: currentNode,
-                            timestamp: getLocalISOTime()
-                        })}`)
-                    }
+                for await (const event of eventStream) {
+                    const eventType = event.event;
+                    const eventData = event.data;
 
-                    // 检测工具调用
-                    if (lastMessage.additional_kwargs?.tool_calls) {
-                        const toolCalls = lastMessage.additional_kwargs.tool_calls
-                        for (const toolCall of toolCalls) {
+                    if (eventType === "on_chat_model_stream") {
+                        if (eventData.chunk?.content) {
+                            finalReply += eventData.chunk.content;
                             await streamWriter.writeln(`data: ${JSON.stringify({
-                                type: 'tool_call',
-                                name: toolCall.function?.name || 'unknown',
-                                args: toolCall.function?.arguments || '{}',
+                                type: 'message',
+                                role: 'assistant',
+                                content: eventData.chunk.content,
                                 timestamp: getLocalISOTime()
-                            })}`)
+                            })}`);
                         }
-                    }
-
-                    // 发送消息更新
-                    const content = lastMessage.content.toString()
-                    if (content) {
-                        finalReply = content
+                    } else if (eventType === "on_chain_start") {
+                        // Optional: Track chain starts if needed, but 'on_node_start' usually suffices for graph
+                    } else if (eventType === "on_tool_start") {
                         await streamWriter.writeln(`data: ${JSON.stringify({
-                            type: 'message',
-                            role: lastMessage._getType(),
-                            content: content,
+                            type: 'tool_start',
+                            name: event.name,
+                            input: eventData.input,
                             timestamp: getLocalISOTime()
-                        })}`)
+                        })}`);
+                    } else if (eventType === "on_tool_end") {
+                        await streamWriter.writeln(`data: ${JSON.stringify({
+                            type: 'tool_end',
+                            name: event.name,
+                            output: eventData.output,
+                            timestamp: getLocalISOTime()
+                        })}`);
+                    } else if (eventType === "on_custom_event") {
+                        // Forward custom events (like SQL logs) to frontend
+                        await streamWriter.writeln(`data: ${JSON.stringify({
+                            type: 'custom_event',
+                            name: event.name,
+                            data: eventData,
+                            timestamp: getLocalISOTime()
+                        })}`);
                     }
                 }
 
-                // 保存到会话
+                // Save to session
                 if (finalReply) {
                     appendToSession(sessionId, [newMessage, new AIMessage(finalReply)])
                 }
 
-                // 发送完成事件
                 const totalDuration = Date.now() - startTime
                 await streamWriter.writeln(`data: ${JSON.stringify({
                     type: 'done',
@@ -147,7 +137,7 @@ api.post('/chat/stream', async (c: Context) => {
                     sessionId
                 })}`)
 
-                logger.info('流式响应完成', { totalDuration, sessionId })
+                logger.info('流式响应完成 (V2)', { totalDuration, sessionId })
             } catch (error: any) {
                 logger.error('流式处理出错', { error: error.message })
                 await streamWriter.writeln(`data: ${JSON.stringify({ type: 'error', message: error.message })}`)

@@ -1,0 +1,330 @@
+<script setup lang="ts">
+import { ref, computed } from 'vue'
+import MarkdownIt from 'markdown-it'
+import hljs from 'highlight.js'
+import 'highlight.js/styles/github-dark.css'
+import { Copy, Download, ThumbsUp, ThumbsDown, Check } from 'lucide-vue-next'
+
+const props = defineProps<{
+  role: 'user' | 'assistant' | 'system'
+  content: string
+  isStreaming?: boolean
+}>()
+
+const md = new MarkdownIt({
+  html: true,
+  linkify: true,
+  typographer: true,
+  highlight: function (str, lang) {
+    if (lang && hljs.getLanguage(lang)) {
+      try {
+        return '<pre class="hljs"><code>' +
+               hljs.highlight(str, { language: lang, ignoreIllegals: true }).value +
+               '</code></pre>';
+      } catch (__) {}
+    }
+    return '<pre class="hljs"><code>' + md.utils.escapeHtml(str) + '</code></pre>';
+  }
+})
+
+const renderedContent = computed(() => {
+  return md.render(props.content)
+})
+
+const copied = ref(false)
+const liked = ref<boolean | null>(null)
+
+const copyToClipboard = async () => {
+  try {
+    await navigator.clipboard.writeText(props.content)
+    copied.value = true
+    setTimeout(() => {
+      copied.value = false
+    }, 2000)
+  } catch (err) {
+    console.error('复制失败:', err)
+  }
+}
+
+const exportMarkdown = () => {
+  const blob = new Blob([props.content], { type: 'text/markdown' })
+  const url = URL.createObjectURL(blob)
+  const a = document.createElement('a')
+  a.href = url
+  a.download = `message-${Date.now()}.md`
+  document.body.appendChild(a)
+  a.click()
+  document.body.removeChild(a)
+  URL.revokeObjectURL(url)
+}
+
+const handleLike = (isLike: boolean) => {
+  if (liked.value === isLike) {
+    liked.value = null
+  } else {
+    liked.value = isLike
+  }
+}
+</script>
+
+<template>
+  <div :class="['message', role, { 'is-streaming': isStreaming }]">
+    <div class="avatar" v-if="role === 'assistant'">
+      <div class="avatar-inner">AI</div>
+    </div>
+    
+    <div class="message-wrapper">
+      <div class="message-content">
+        <div v-if="role === 'user'" class="message-text user-text">
+          {{ content }}
+        </div>
+        <div v-else class="markdown-body" v-html="renderedContent"></div>
+        <span v-if="isStreaming" class="typing-cursor">▋</span>
+      </div>
+
+      <!-- Action Buttons -->
+      <div class="message-actions" v-if="!isStreaming && role === 'assistant'">
+        <button class="action-btn" @click="copyToClipboard" :title="copied ? '已复制' : '复制内容'">
+          <Check v-if="copied" :size="14" class="success-icon" />
+          <Copy v-else :size="14" />
+        </button>
+        <button class="action-btn" @click="exportMarkdown" title="导出 Markdown">
+          <Download :size="14" />
+        </button>
+        <div class="divider"></div>
+        <button 
+          class="action-btn" 
+          :class="{ 'active like': liked === true }" 
+          @click="handleLike(true)" 
+          title="点赞"
+        >
+          <ThumbsUp :size="14" />
+        </button>
+        <button 
+          class="action-btn" 
+          :class="{ 'active dislike': liked === false }" 
+          @click="handleLike(false)" 
+          title="踩"
+        >
+          <ThumbsDown :size="14" />
+        </button>
+      </div>
+    </div>
+
+    <div class="avatar user-avatar" v-if="role === 'user'">
+      <div class="avatar-inner">ME</div>
+    </div>
+  </div>
+</template>
+
+<style scoped>
+.message {
+  display: flex;
+  gap: 12px;
+  max-width: 85%;
+  margin-bottom: 8px;
+  animation: messageIn 0.3s cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+
+@keyframes messageIn {
+  from { opacity: 0; transform: translateY(16px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+.message.user {
+  align-self: flex-end;
+  flex-direction: row;
+}
+
+.message.assistant {
+  align-self: flex-start;
+}
+
+.avatar {
+  flex-shrink: 0;
+  width: 32px;
+  height: 32px;
+  margin-top: 4px;
+}
+
+.avatar-inner {
+  width: 100%;
+  height: 100%;
+  border-radius: 8px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-weight: 600;
+  font-size: 10px;
+  color: white;
+}
+
+.assistant .avatar-inner {
+  background: linear-gradient(135deg, var(--primary), var(--accent));
+  box-shadow: 0 2px 8px var(--primary-dim);
+}
+
+.user .avatar-inner {
+  background: var(--surface-3);
+  color: var(--text);
+  border: 1px solid var(--border);
+}
+
+.message-wrapper {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+}
+
+.message-content {
+  padding: 12px 16px;
+  border-radius: 16px;
+  position: relative;
+  transition: all 0.2s;
+}
+
+.assistant .message-content {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-top-left-radius: 4px;
+  color: var(--text);
+  box-shadow: 0 1px 3px rgba(0,0,0,0.05);
+}
+
+.user .message-content {
+  background: var(--primary);
+  color: white;
+  border-top-right-radius: 4px;
+  box-shadow: 0 4px 12px var(--primary-dim);
+}
+
+.user-text {
+  white-space: pre-wrap;
+  word-break: break-word;
+  line-height: 1.6;
+}
+
+/* Markdown Styles */
+.markdown-body {
+  font-size: 0.95rem;
+  line-height: 1.6;
+  word-break: break-word;
+}
+
+.markdown-body :deep(p) {
+  margin: 0.5em 0;
+}
+
+.markdown-body :deep(pre) {
+  background: var(--bg);
+  border-radius: 8px;
+  padding: 12px;
+  margin: 12px 0;
+  overflow-x: auto;
+  border: 1px solid var(--border);
+}
+
+.markdown-body :deep(code) {
+  font-family: 'Fira Code', 'Cascadia Code', monospace;
+  font-size: 0.85em;
+  padding: 0.2em 0.4em;
+  background: var(--surface-2);
+  border-radius: 4px;
+}
+
+.markdown-body :deep(pre code) {
+  background: none;
+  padding: 0;
+}
+
+.markdown-body :deep(h1, h2, h3, h4) {
+  margin-top: 1.25em;
+  margin-bottom: 0.75em;
+  font-weight: 600;
+  line-height: 1.25;
+}
+
+.markdown-body :deep(ul, ol) {
+  padding-left: 1.5em;
+  margin: 0.75em 0;
+}
+
+.markdown-body :deep(blockquote) {
+  padding: 0 1em;
+  color: var(--text-dim);
+  border-left: 0.25em solid var(--border);
+  margin: 1em 0;
+}
+
+.typing-cursor {
+  display: inline-block;
+  width: 2px;
+  height: 1em;
+  background: var(--primary);
+  margin-left: 2px;
+  animation: blink 1s step-end infinite;
+  vertical-align: middle;
+}
+
+@keyframes blink {
+  50% { opacity: 0; }
+}
+
+/* Actions */
+.message-actions {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  opacity: 0;
+  transform: translateY(-4px);
+  transition: all 0.2s ease-out;
+  margin-top: 2px;
+  padding-left: 4px;
+}
+
+.message:hover .message-actions {
+  opacity: 1;
+  transform: translateY(0);
+}
+
+.action-btn {
+  width: 28px;
+  height: 28px;
+  border-radius: 6px;
+  border: none;
+  background: transparent;
+  color: var(--text-dim);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  transition: all 0.15s;
+}
+
+.action-btn:hover {
+  background: var(--surface-2);
+  color: var(--text);
+}
+
+.action-btn.active.like {
+  color: #10b981;
+  background: rgba(16, 185, 129, 0.1);
+}
+
+.action-btn.active.dislike {
+  color: #ef4444;
+  background: rgba(239, 68, 68, 0.1);
+}
+
+.success-icon {
+  color: #10b981;
+}
+
+.divider {
+  width: 1px;
+  height: 12px;
+  background: var(--border);
+  margin: 0 4px;
+}
+</style>

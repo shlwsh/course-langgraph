@@ -51,13 +51,13 @@ export async function loadSkillTools() {
 
         const skillTools = skills.map((skill) => {
             return tool(
-                async (params: any) => {
+                async (params: any, config: any) => {
                     logger.debug("调用技能", {
                         name: skill.metadata.name,
                         params
                     });
 
-                    const result = await executeSkill(skill, params);
+                    const result = await executeSkill(skill, params, config);
 
                     if (result.success) {
                         return JSON.stringify(result.output, null, 2);

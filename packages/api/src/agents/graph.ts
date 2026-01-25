@@ -93,7 +93,8 @@ async function supervisorNode(state: typeof AgentState.State) {
 
 1. **日志相关**：系统日志、报错信息、运行状态 → 回复 "ROUTE:log_analyst"
 2. **部门管理**：查询部门、新增部门、修改部门、删除部门 → 回复 "ROUTE:tool_executor"  
-3. **普通对话**：问候、闲聊、汇总信息给用户 → 直接回复用户内容，加上 "ROUTE:end"
+3. **系统与文件**：文件操作(ls, cat, mkdir)、系统监控(ping, ps) → 回复 "ROUTE:tool_executor"
+4. **普通对话**：问候、闲聊、汇总信息给用户 → 直接回复用户内容，加上 "ROUTE:end"
 
 请做出准确判断。`;
 
