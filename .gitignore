@@ -47,3 +47,4 @@ bun.lockb
 
 # tools
 tools/db-tool/target
+mcp-server-personnel/target

@@ -41,6 +41,7 @@ my-langgraph-app/
 │   └── db-departments/        # 业务：PostgreSQL 部门管理（调用 Rust 工具）
 ├── tools/                      # 核心 CLI 工具链
 │   └── db-tool/               # Rust 实现：高性能数据库操作命令行
+├── mcp-server-personnel/       # [新增] MCP 服务：Rust + Axum 人员信息服务
 ├── scripts/                    # 自动化脚本：运维、提交、清理
 └── docs/                       # 系统详细设计与操作手册
 ```
@@ -135,6 +136,7 @@ description: "技能描述"
 - [Skills 技能系统指南](./docs/skills-guide.md)
 - [流式输出与会话管理](./docs/streaming-and-session.md)
 - [日志系统实现](./docs/log-system-implementation.md)
+- [MCP 服务技术架构](./docs/MCP_SERVER_ARCH.md)
 
 ---
 
