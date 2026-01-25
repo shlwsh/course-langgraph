@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { ref } from 'vue'
+import { ref, onMounted } from 'vue'
 import { useRoute } from 'vue-router'
 import mermaid from 'mermaid'
 import svgPanZoom from 'svg-pan-zoom'
@@ -9,7 +9,6 @@ import {
   Plus, 
   Minus, 
   Maximize,
-  X,
   Box,
   Bot,
   Wrench
