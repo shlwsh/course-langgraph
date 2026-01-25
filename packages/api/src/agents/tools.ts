@@ -3,8 +3,40 @@ import { z } from "zod";
 import * as fs from "fs";
 import * as path from "path";
 import { logger } from "../config/index";
-import { loadSkills } from "../skills/loader";
+import { loadSkills, loadFullSkill } from "../skills/loader";
 import { executeSkill } from "../skills/executor";
+
+/**
+ * 获取技能完整手册的助手工具
+ */
+export const getSkillManualTool = tool(
+    async ({ skill_id }) => {
+        logger.debug("按需加载技能手册", { skill_id });
+        try {
+            let skill = await loadFullSkill(skill_id);
+            // 尝试将下划线替换回中驱线（兼容逻辑）
+            if (!skill && skill_id.includes('_')) {
+                const hyphenatedId = skill_id.replace(/_/g, '-');
+                skill = await loadFullSkill(hyphenatedId);
+            }
+
+            if (!skill) {
+                return `错误：未找到 ID 为 "${skill_id}" 的技能。`;
+            }
+            return `[技能手册: ${skill.metadata.name}]\n\n${skill.content}`;
+        } catch (error: any) {
+            logger.error("加载技能手册失败", { skill_id, error: error.message });
+            return `加载手册失败: ${error.message}`;
+        }
+    },
+    {
+        name: "get_skill_manual",
+        description: "获取特定技能的完整使用说明手册。当你从元数据列表中找到了相关技能，但不确定具体参数或逻辑细节时，请调用此工具查看完整文档。输入参数为技能的 ID（即 ID 列表中的 key）。",
+        schema: z.object({
+            skill_id: z.string().describe("技能的唯一标识 ID"),
+        }),
+    }
+);
 
 /**
  * 读取日志文件的最后 N 行
@@ -52,7 +84,7 @@ export async function loadSkillTools() {
         const skillTools = skills.map((skill) => {
             // 根据技能 ID 定义不同的 schema
             let schema: z.ZodObject<any>;
-            
+
             if (skill.id === 'file-manager') {
                 schema = z.object({
                     action: z.enum(['ls', 'read', 'create', 'delete', 'mkdir', 'find', 'tree'])
@@ -168,7 +200,7 @@ export async function loadSkillTools() {
         });
 
         logger.info("技能工具加载完成", { count: skillTools.length });
-        return skillTools;
+        return [getSkillManualTool, ...skillTools];
     } catch (error: any) {
         logger.error("加载技能工具失败", { error: error.message });
         return [];
