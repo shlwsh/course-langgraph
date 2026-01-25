@@ -36,20 +36,14 @@ graph TD
 
     subgraph Tools [外部工具库 - Rust/CLI]
         DBTool[db-tool CLI]
+        MCP[mcp-server-personnel]
     end
 
     subgraph Storage [存储层]
         Session[Session 会话存储]
         Logger[日志系统]
         Traces[(traces.jsonl)]
-    end
-
-    subgraph Observability [监控与观测性]
-        Tracer[Tracer Factory]
-        LocalTracer[LocalFileTracer]
-        Langfuse[Langfuse Tracer]
-        MonitorAPI[/api/monitor]
-        Dashboard[Monitor Dashboard]
+        DB[(PostgreSQL)]
     end
 
     UI --> Stream
@@ -64,8 +58,13 @@ graph TD
     ToolNode --> Skills
     Skills --> Loader --> Parser --> Executor
     Executor --> DBTool
+    Executor -->|HTTP/RPC| MCP
+    DBTool --> DB
+    MCP --> DB
     Session --> Stream
     Logger --> Logs
+    API -..->|Startup Check| DBTool
+    API -..->|Startup Check| MCP
 ```
 
 ---
@@ -104,9 +103,11 @@ graph TD
 - **TraceAnalyzer**：分析追踪日志，计算 Token、延迟和错误率
 - **Monitor Dashboard**：内置仪表盘，实时展示系统各项指标
 
-### 2.6 外部工具库 (Tools)
-存放非 Node.js 编写的底层工具：
-- **db-tool**：使用 Rust 编写，封装 PostgreSQL 核心操作，提供 JSON 格式的 CLI 输出，由 `db-departments` 技能调用。
+### 2.6 外部工具库与 MCP 服务
+系统支持调用非 Node.js 编写的底层工具和遵循 MCP 标准的服务：
+- **db-tool**: Rust CLI 工具，直接操作数据库。
+- **mcp-server-personnel**: 基于 MCP 标准的人事服务，提供统一的职员查询接口。
+- **自检规范**: 所有外部工具必须实现标准 `check` 接口（CLI 参数或端点），由 API 服务在启动时进行自动化健康校验。
 
 ### 2.7 配置模型 (Config)
 `packages/api/src/config` 负责全局状态管理：
@@ -168,14 +169,15 @@ packages/
 ## 5. 配置说明
 
 环境变量 (`.env`)：
-| 变量 | 说明 | 默认值 |
-|------|------|--------|
-| `API_PORT` | API 端口 | 3000 |
-| `WEB_PORT` | 前端端口 | 5173 |
-| `SKILLS_ENABLED` | 启用技能 | true |
-| `SKILLS_DIR` | 技能目录 | ../../skills |
-| `NODE_ENV` | 运行环境 | development |
-| `TRACES_FILE_PATH` | 追踪文件路径 | ./logs/traces.jsonl |
-| `LANGFUSE_PUBLIC_KEY` | Langfuse 公钥 | - |
-| `LANGFUSE_SECRET_KEY` | Langfuse 私钥 | - |
-| `LANGFUSE_HOST` | Langfuse 地址 | https://cloud.langfuse.com |
+| 变量                 | 说明               | 默认值                |
+| -------------------- | ------------------ | --------------------- |
+| `DATABASE_URL`       | 数据库连接字符串   | -                     |
+| `DB_TOOL_PATH`       | db-tool 二进制路径 | -                     |
+| `MCP_PERSONNEL_PATH` | MCP 服务二进制路径 | -                     |
+| `MCP_PERSONNEL_URL`  | MCP 服务访问地址   | http://localhost:3001 |
+| `API_PORT`           | API 端口           | 3000                  |
+| `WEB_PORT`           | 前端端口           | 5173                  |
+| `SKILLS_ENABLED`     | 启用技能           | true                  |
+| `SKILLS_DIR`         | 技能目录           | ../../skills          |
+| `NODE_ENV`           | 运行环境           | development           |
+| `TRACES_FILE_PATH`   | 追踪文件路径       | ./logs/traces.jsonl   |

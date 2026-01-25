@@ -21,18 +21,33 @@ pub async fn run_sync(pool: &PgPool) -> Result<()> {
     .await?;
     info!("Synced table: employees");
 
-    // 2. Departments Table (New requirement mentioned "personnel, departments etc.")
+    // 2. Departments Table (Unify with db-tool)
     sqlx::query(
         r#"
         CREATE TABLE IF NOT EXISTS departments (
             id SERIAL PRIMARY KEY, 
-            name TEXT NOT NULL UNIQUE,
-            location TEXT
+            name VARCHAR(100) NOT NULL UNIQUE,
+            code VARCHAR(50) UNIQUE,
+            location TEXT,
+            description TEXT,
+            parent_id INTEGER REFERENCES departments(id),
+            created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
         )
         "#
     )
     .execute(pool)
     .await?;
+
+    // Ensure 'location' column exists if the table was created by db-tool previously
+    sqlx::query("ALTER TABLE departments ADD COLUMN IF NOT EXISTS location TEXT")
+        .execute(pool)
+        .await?;
+
+    // Ensure 'name' has a unique index for ON CONFLICT to work
+    sqlx::query("CREATE UNIQUE INDEX IF NOT EXISTS idx_departments_name ON departments(name)")
+        .execute(pool)
+        .await?;
+
     info!("Synced table: departments");
 
     // 3. Seed Data - Employees

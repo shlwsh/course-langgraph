@@ -19,7 +19,7 @@ const AgentState = Annotation.Root({
 });
 
 // 2. 工具管理
-let tools = [readLogsTool];
+let tools: any[] = [readLogsTool];
 let toolsInitialized = false;
 
 // 获取当前工具（确保已初始化）
@@ -89,13 +89,16 @@ async function supervisorNode(state: typeof AgentState.State) {
 
 可用工具: ${skillNames}
 
-你的职责是分析用户需求并决定如何处理：
+你的职责是分析用户需求并决定如何处理。
 
-1. **日志相关**：系统日志、报错信息、运行状态 → 回复 "ROUTE:log_analyst"
-2. **文件和目录操作**：查看目录结构、列出文件、读取文件、创建文件、删除文件 → 回复 "ROUTE:tool_executor"
-3. **部门管理**：查询部门、新增部门、修改部门、删除部门 → 回复 "ROUTE:tool_executor"  
-4. **系统监控**：系统状态、资源使用、进程监控 → 回复 "ROUTE:tool_executor"
-5. **普通对话**：问候、闲聊、汇总信息给用户 → 直接回复用户内容，加上 "ROUTE:end"
+你必须在回复的最开始使用以下格式之一指定路由（仅选其一）：
+- ROUTE:log_analyst (用于日志、报错分析)
+- ROUTE:tool_executor (用于文件操作、部门管理、监控)
+- ROUTE:end (用于直接回复用户)
+
+重要规则：
+1. 如果选择 ROUTE:log_analyst 或 ROUTE:tool_executor，则回复中**仅包含**该标签。
+2. 如果选择 ROUTE:end，请在标签后的**下一行**提供给用户的自然语言回复，且回复正文中**严禁**再次出现任何 "ROUTE:" 标记。
 
 请做出准确判断。`;
 
@@ -162,9 +165,9 @@ async function toolExecutorNode(state: typeof AgentState.State) {
 
         // 检查工具结果是否已经是格式化的内容（代码块、表格等）
         const toolResultContent = lastMsg.content?.toString() || '';
-        const isAlreadyFormatted = toolResultContent.trim().startsWith('```') || 
-                                   toolResultContent.includes('|---|') || // Markdown 表格
-                                   toolResultContent.includes('共找到'); // 预格式化的列表
+        const isAlreadyFormatted = toolResultContent.trim().startsWith('```') ||
+            toolResultContent.includes('|---|') || // Markdown 表格
+            toolResultContent.includes('共找到'); // 预格式化的列表
 
         if (isAlreadyFormatted) {
             // 如果已经格式化，直接返回，不需要 LLM 再处理
@@ -193,11 +196,11 @@ async function toolExecutorNode(state: typeof AgentState.State) {
     });
 
     const modelWithTools = llm.bindTools(getTools());
-    
+
     // 获取用户的最后一条消息
     const userMessage = messages.filter(m => m._getType?.() === 'human').slice(-1)[0];
     const userContent = userMessage?.content?.toString() || '';
-    
+
     // 根据用户请求构建更具体的提示
     let specificPrompt = `你是工具执行专家。请根据用户需求调用合适的工具。
 
@@ -222,7 +225,7 @@ async function toolExecutorNode(state: typeof AgentState.State) {
 
     const hasToolCalls = response.tool_calls && response.tool_calls.length > 0;
 
-    if (hasToolCalls) {
+    if (hasToolCalls && response.tool_calls) {
         logger.debug("工具执行器调用工具", {
             tools: response.tool_calls.map((t: any) => ({ name: t.name, args: t.args }))
         });

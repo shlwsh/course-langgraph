@@ -26,6 +26,7 @@ impl<T: Serialize> Response<T> {
         }
     }
 
+    #[allow(dead_code)]
     fn error(msg: String) -> Response<()> {
         Response {
             success: false,
@@ -48,6 +49,8 @@ struct Cli {
 enum Commands {
     /// 初始化数据库表
     Init,
+    /// 检查工具状态和版本
+    Check,
     /// 部门管理
     Departments {
         #[command(subcommand)]
@@ -125,6 +128,13 @@ async fn main() {
                 Ok(()) => output_json(&Response::success("数据库表初始化成功")),
                 Err(e) => output_error(&format!("初始化失败: {}", e)),
             }
+        }
+        Commands::Check => {
+            output_json(&Response::success(serde_json::json!({
+                "version": env!("CARGO_PKG_VERSION"),
+                "status": "ok",
+                "database": "connected"
+            })));
         }
         Commands::Departments { action } => {
             match action {

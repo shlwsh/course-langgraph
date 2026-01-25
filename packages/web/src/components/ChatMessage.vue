@@ -313,8 +313,39 @@ onMounted(() => {
   word-break: break-word;
 }
 
-.markdown-body :deep(p) {
-  margin: 0.5em 0;
+.markdown-body :deep(table) {
+  width: 100%;
+  border-collapse: collapse;
+  margin: 1rem 0;
+  font-size: 0.9em;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  overflow: hidden;
+  display: block;
+  overflow-x: auto;
+}
+
+.markdown-body :deep(th),
+.markdown-body :deep(td) {
+  padding: 10px 14px;
+  border: 1px solid var(--border);
+  text-align: left;
+  min-width: 100px;
+}
+
+.markdown-body :deep(th) {
+  background: var(--surface-2);
+  font-weight: 600;
+  color: var(--text-primary);
+  border-bottom: 2px solid var(--border);
+}
+
+.markdown-body :deep(tr:nth-child(even)) {
+  background: rgba(var(--primary-rgb, 255, 107, 53), 0.03);
+}
+
+.markdown-body :deep(tr:hover) {
+  background: rgba(var(--primary-rgb, 255, 107, 53), 0.06);
 }
 
 .markdown-body :deep(pre) {

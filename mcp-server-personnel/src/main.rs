@@ -7,16 +7,52 @@ use axum::{
 use serde_json::{json, Value};
 use std::net::SocketAddr;
 use std::sync::Arc;
-use tokio::sync::Mutex;
 use tower_http::cors::CorsLayer;
 
 mod db;
 mod sync;
 use db::DbState;
+use clap::Parser;
+
+#[derive(Parser)]
+#[command(author, version, about, long_about = None)]
+struct Cli {
+    /// 检查服务状态
+    #[arg(long)]
+    check: bool,
+}
 
 #[tokio::main]
 async fn main() -> anyhow::Result<()> {
     dotenv::dotenv().ok();
+    
+    let cli = Cli::parse();
+    
+    if cli.check {
+        match DbState::new().await {
+            Ok(_) => {
+                println!("{}", serde_json::json!({
+                    "success": true,
+                    "data": {
+                        "version": env!("CARGO_PKG_VERSION"),
+                        "status": "ok",
+                        "database": "connected"
+                    },
+                    "error": null
+                }));
+                std::process::exit(0);
+            }
+            Err(e) => {
+                println!("{}", serde_json::json!({
+                    "success": false,
+                    "data": null,
+                    "error": e.to_string()
+                }));
+                std::process::exit(1);
+            }
+        }
+    }
+
     tracing_subscriber::fmt::init();
 
     let db_state = DbState::new().await?;
@@ -79,12 +115,13 @@ async fn message_handler(
             if let Some(params) = payload.get("params") {
                 if let Some(name) = params.get("name").and_then(|n| n.as_str()) {
                     if name == "query_employees" {
-                        let args = params.get("arguments").unwrap_or(&json!({}));
+                        let default_args = serde_json::json!({});
+                        let args = params.get("arguments").unwrap_or(&default_args);
                         let query = args.get("query").and_then(|q| q.as_str()).unwrap_or("");
                         
                         match state.db.find_employees(query).await {
                             Ok(employees) => {
-                                return Json(json!({
+                                return Json(serde_json::json!({
                                     "jsonrpc": "2.0",
                                     "id": payload.get("id"),
                                     "result": {
@@ -96,7 +133,7 @@ async fn message_handler(
                                 }));
                             }
                             Err(e) => {
-                                return Json(json!({
+                                return Json(serde_json::json!({
                                     "jsonrpc": "2.0",
                                     "id": payload.get("id"),
                                     "error": {
@@ -135,7 +172,7 @@ async fn message_handler(
         }
     }
 
-    Json(json!({
+    Json(serde_json::json!({
         "jsonrpc": "2.0",
         "id": payload.get("id"),
         "error": {
@@ -147,8 +184,10 @@ async fn message_handler(
 
 async fn sse_handler() -> Sse<impl tokio_stream::Stream<Item = Result<axum::response::sse::Event, axum::Error>>> {
     // Return an endless stream to keep connection open (required for MCP SSE transport)
-    let stream = tokio_stream::wrappers::IntervalStream::new(tokio::time::interval(std::time::Duration::from_secs(30)))
-        .map(|_| Ok(axum::response::sse::Event::default().comment("keep-alive")));
+    let stream = tokio_stream::StreamExt::map(
+        tokio_stream::wrappers::IntervalStream::new(tokio::time::interval(std::time::Duration::from_secs(30))),
+        |_| Ok(axum::response::sse::Event::default().comment("keep-alive"))
+    );
     
     Sse::new(stream).keep_alive(axum::response::sse::KeepAlive::default())
 }
