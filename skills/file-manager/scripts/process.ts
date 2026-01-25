@@ -28,7 +28,9 @@ interface FileInfo {
 
 // 简单的安全检查：确保路径在项目根目录下
 function resolvePath(p: string): string {
-    return path.resolve(process.cwd(), p);
+    // 从 packages/api 向上两级到达项目根目录
+    const projectRoot = path.resolve(process.cwd(), '../..');
+    return path.resolve(projectRoot, p);
 }
 
 // 格式化文件大小

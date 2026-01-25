@@ -50,6 +50,36 @@ export async function loadSkillTools() {
         const skills = await loadSkills();
 
         const skillTools = skills.map((skill) => {
+            // 根据技能 ID 定义不同的 schema
+            let schema: z.ZodObject<any>;
+            
+            if (skill.id === 'file-manager') {
+                schema = z.object({
+                    action: z.enum(['ls', 'read', 'create', 'delete', 'mkdir', 'find', 'tree'])
+                        .describe("操作类型: ls(列出目录), tree(树形展示), read(读取文件), create(创建文件), delete(删除), mkdir(创建目录), find(查找文件)"),
+                    path: z.string().describe("目标路径，相对于项目根目录"),
+                    content: z.string().optional().describe("文件内容（仅 create 操作需要）"),
+                    recursive: z.boolean().optional().describe("是否递归（用于 ls 和 find）"),
+                    detailed: z.boolean().optional().describe("是否显示详细信息（用于 ls）"),
+                    maxDepth: z.number().optional().describe("最大递归深度，默认 3"),
+                });
+            } else if (skill.id === 'log-viewer') {
+                schema = z.object({
+                    lines: z.number().optional().describe("要读取的日志行数，默认 50"),
+                    filter: z.string().optional().describe("过滤关键词"),
+                });
+            } else if (skill.id === 'system-monitor') {
+                schema = z.object({
+                    metric: z.enum(['cpu', 'memory', 'disk', 'all']).optional()
+                        .describe("要查询的指标类型"),
+                });
+            } else {
+                // 默认 schema
+                schema = z.object({
+                    input: z.any().optional().describe("输入参数"),
+                });
+            }
+
             return tool(
                 async (params: any, config: any) => {
                     logger.debug("调用技能", {
@@ -60,7 +90,11 @@ export async function loadSkillTools() {
                     const result = await executeSkill(skill, params, config);
 
                     if (result.success) {
-                        return JSON.stringify(result.output, null, 2);
+                        // 如果返回的是对象，格式化输出
+                        if (typeof result.output === 'object' && result.output !== null) {
+                            return JSON.stringify(result.output, null, 2);
+                        }
+                        return String(result.output);
                     } else {
                         return `技能执行失败: ${result.error}`;
                     }
@@ -68,9 +102,7 @@ export async function loadSkillTools() {
                 {
                     name: skill.id.replace(/-/g, "_"),
                     description: skill.metadata.description,
-                    schema: z.object({
-                        input: z.any().optional().describe("输入参数"),
-                    }),
+                    schema,
                 }
             );
         });

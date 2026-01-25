@@ -92,9 +92,10 @@ async function supervisorNode(state: typeof AgentState.State) {
 你的职责是分析用户需求并决定如何处理：
 
 1. **日志相关**：系统日志、报错信息、运行状态 → 回复 "ROUTE:log_analyst"
-2. **部门管理**：查询部门、新增部门、修改部门、删除部门 → 回复 "ROUTE:tool_executor"  
-3. **系统与文件**：文件操作(ls, cat, mkdir)、系统监控(ping, ps) → 回复 "ROUTE:tool_executor"
-4. **普通对话**：问候、闲聊、汇总信息给用户 → 直接回复用户内容，加上 "ROUTE:end"
+2. **文件和目录操作**：查看目录结构、列出文件、读取文件、创建文件、删除文件 → 回复 "ROUTE:tool_executor"
+3. **部门管理**：查询部门、新增部门、修改部门、删除部门 → 回复 "ROUTE:tool_executor"  
+4. **系统监控**：系统状态、资源使用、进程监控 → 回复 "ROUTE:tool_executor"
+5. **普通对话**：问候、闲聊、汇总信息给用户 → 直接回复用户内容，加上 "ROUTE:end"
 
 请做出准确判断。`;
 
@@ -160,7 +161,10 @@ async function toolExecutorNode(state: typeof AgentState.State) {
         logger.debug("工具执行完成，生成用户回复");
 
         const response = await llm.invoke([
-            new SystemMessage(`根据工具执行结果，用简洁明了的中文回复用户。如果是部门列表，请用列表形式呈现。`),
+            new SystemMessage(`根据工具执行结果，用简洁明了的中文回复用户。
+如果是目录结构，直接展示树形结构。
+如果是文件列表，用列表形式呈现。
+如果是部门列表，请用列表形式呈现。`),
             ...messages
         ]);
 
@@ -176,9 +180,30 @@ async function toolExecutorNode(state: typeof AgentState.State) {
     });
 
     const modelWithTools = llm.bindTools(getTools());
+    
+    // 获取用户的最后一条消息
+    const userMessage = messages.filter(m => m._getType?.() === 'human').slice(-1)[0];
+    const userContent = userMessage?.content?.toString() || '';
+    
+    // 根据用户请求构建更具体的提示
+    let specificPrompt = `你是工具执行专家。请根据用户需求调用合适的工具。
+
+可用工具说明：
+- file_manager: 文件和目录操作
+  * action="tree", path="." → 查看项目目录树形结构
+  * action="ls", path=".", detailed=true → 列出目录详细信息
+  * action="read", path="文件路径" → 读取文件内容
+- db_departments: 部门管理
+  * action="list" → 查询所有部门
+- system_monitor: 系统监控
+  * metric="all" → 查看系统状态
+
+用户请求: ${userContent}
+
+请选择合适的工具并正确传递参数。`;
+
     const response = await modelWithTools.invoke([
-        new SystemMessage(`你是工具执行专家。请调用 db_departments 工具查询部门信息。
-调用示例: db_departments({ "input": { "action": "list" } }) 查询所有部门`),
+        new SystemMessage(specificPrompt),
         ...messages
     ]);
 
@@ -186,10 +211,10 @@ async function toolExecutorNode(state: typeof AgentState.State) {
 
     if (hasToolCalls) {
         logger.debug("工具执行器调用工具", {
-            tools: response.tool_calls.map((t: any) => t.name)
+            tools: response.tool_calls.map((t: any) => ({ name: t.name, args: t.args }))
         });
     } else {
-        logger.warn("工具执行器未调用任何工具");
+        logger.warn("工具执行器未调用任何工具，直接回复");
     }
 
     return {
