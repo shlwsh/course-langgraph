@@ -1,10 +1,10 @@
 <script setup lang="ts">
-import { ref, onMounted, onUnmounted } from 'vue'
+import { ref } from 'vue'
 import { useRoute } from 'vue-router'
 import mermaid from 'mermaid'
 import svgPanZoom from 'svg-pan-zoom'
 import { 
-  ArrowLeft, 
+  X, 
   List, 
   Plus, 
   Minus, 

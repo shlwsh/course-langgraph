@@ -1,9 +1,9 @@
 <script setup lang="ts">
 import { ref, onMounted, onUnmounted, computed } from 'vue'
-import { useRouter } from 'vue-router'
+
 import TraceNode from '../components/TraceNode.vue'
 
-const router = useRouter()
+
 const stats = ref<any>(null)
 const traces = ref<any[]>([])
 const loading = ref(true)
