@@ -1,18 +1,7 @@
 <script setup lang="ts">
 import { ref, onMounted, onUnmounted, computed } from 'vue'
 import { useRouter } from 'vue-router'
-import { 
-  Activity, 
-  Clock, 
-  AlertCircle, 
-  Database,
-  Search,
-  ChevronRight,
-  ChevronDown,
-  Box,
-  Bot,
-  Wrench
-} from 'lucide-vue-next'
+import TraceNode from '../components/TraceNode.vue'
 
 const router = useRouter()
 const stats = ref<any>(null)
@@ -55,122 +44,9 @@ onUnmounted(() => {
   if (pollTimer) clearInterval(pollTimer)
 })
 
-const formatDate = (ts: string) => new Date(ts).toLocaleString()
-const formatTime = (ts: string) => new Date(ts).toLocaleTimeString()
-
-// Recursive Tree Node Component
-const TraceNode = {
-  name: 'TraceNode',
-  props: ['node', 'isRoot'],
-  setup(props: any) {
-    const expanded = ref(props.isRoot)
-    const toggle = () => expanded.value = !expanded.value
-    
-    const typeClass = computed(() => {
-      if (props.node.type.includes('llm')) return 'type-llm'
-      if (props.node.type.includes('tool')) return 'type-tool'
-      return 'type-graph'
-    })
-
-    const icon = computed(() => {
-      if (props.node.type.includes('llm')) return Bot
-      if (props.node.type.includes('tool')) return Wrench
-      return Box
-    })
-
-    const hasChildren = computed(() => props.node.children && props.node.children.length > 0)
-
-    return { expanded, toggle, typeClass, icon, hasChildren }
-  },
-  template: `
-    <div class="tree-wrapper">
-      <div class="tree-node-content" :class="[{ 'has-error': node.status === 'error' }]" @click="toggle">
-        <div class="node-toggle" :class="{ expanded }">
-          <component :is="hasChildren ? 'ChevronRight' : 'Box'" size="14" v-if="hasChildren" />
-          <div v-else style="width:14px"></div>
-        </div>
-        
-        <div class="node-type" :class="typeClass">{{ node.type }}</div>
-        
-        <div class="node-name" :title="node.id">
-          {{ node.name || 'unknown' }}
-        </div>
-        
-        <div class="node-meta">
-          <span v-if="node.tokenUsage" class="meta-item tokens">
-            💎 {{ node.tokenUsage.totalTokens }}
-          </span>
-          <span class="meta-item">⏱ {{ node.duration || '-' }}ms</span>
-          <span class="meta-item">{{ new Date(node.startTime).toLocaleTimeString() }}</span>
-          
-          <router-link 
-            v-if="isRoot" 
-            :to="'/monitor/trace/' + node.id" 
-            class="detail-link"
-            @click.stop
-          >
-            🔍 详情
-          </router-link>
-        </div>
-      </div>
-
-      <!-- Details (Input/Output/Error) -->
-      <div v-if="expanded && (node.input || node.output || node.error)" class="node-details">
-        <div v-if="node.error" class="error-msg">❌ {{ node.error }}</div>
-        <div v-if="node.input">
-          <strong>Input:</strong>
-          <pre>{{ JSON.stringify(node.input, null, 2) }}</pre>
-        </div>
-        <div v-if="node.output" style="margin-top:8px">
-          <strong>Output:</strong>
-          <pre>{{ JSON.stringify(node.output, null, 2) }}</pre>
-        </div>
-      </div>
-
-      <!-- Children -->
-      <div v-if="expanded && hasChildren" class="tree-children">
-        <params-recursive-node 
-          v-for="child in node.children" 
-          :key="child.id" 
-          :node="child" 
-        />
-      </div>
-    </div>
-  `
-}
-
-// Token Chart Bar Component
-const TokenBar = (props: { data: any, max: number }) => {
-    const height = (props.data.tokens / props.max * 150) + 20
-    return `<div class="chart-bar" style="height:${height}px" title="${props.data.date}: ${props.data.tokens}"></div>`
-}
-
 const maxTokens = computed(() => {
     if (!stats.value?.tokens?.dailyTrend.length) return 1
     return Math.max(...stats.value.tokens.dailyTrend.map((d: any) => d.tokens)) || 1
-})
-</script>
-
-<script lang="ts">
-// Need to register recursive component for self-reference
-import { defineComponent } from 'vue'
-export default defineComponent({
-  components: {
-    ParamsRecursiveNode: {
-      props: ['node'],
-      template: `
-        <div class="tree-node">
-            <!-- Re-use the setup logic by composition or duplicate slightly for simplicity in this inline demo -->
-            <!-- For proper recursive components in SFC, we usually use a separate file. 
-                 Since we are putting everything in one file for quick migration, 
-                 let's use a simpler recursive approach: simple v-if/v-for loop won't work easily for infinite depth without component recursion.
-                 Let's assume we use the logical component above called TraceNode.
-            -->
-            <TraceNode :node="node" :is-root="false" />
-        </div>
-      `
-    }
-  }
 })
 </script>
 
@@ -178,7 +54,6 @@ export default defineComponent({
   <div class="monitor-container">
     <header class="header">
       <div class="header-left">
-        <router-link to="/" class="back-link">← Chat</router-link>
         <h1>🔍 Monitor Dashboard</h1>
       </div>
       <div class="status-dot"></div>
@@ -259,17 +134,17 @@ export default defineComponent({
 
 <style scoped>
 .monitor-container {
-  height: 100vh;
+  height: 100%; /* Changed from 100vh to 100% to fit in TabLayout */
   display: flex;
   flex-direction: column;
-  background: var(--bg);
-  color: var(--text);
+  background: var(--bg-primary);
+  color: var(--text-primary);
   overflow: hidden;
 }
 
 .header {
   padding: 1rem 1.5rem;
-  background: var(--surface);
+  background: var(--bg-secondary); /* surface */
   border-bottom: 1px solid var(--border);
   display: flex;
   justify-content: space-between;
@@ -282,12 +157,7 @@ export default defineComponent({
   gap: 1rem;
 }
 
-.back-link {
-  color: var(--text-dim);
-  text-decoration: none;
-  font-size: 0.9rem;
-}
-.back-link:hover { color: var(--primary); }
+/* Remove back link styles as it will be removed */
 
 .content {
   flex: 1;
@@ -305,7 +175,7 @@ export default defineComponent({
 }
 
 .stat-card {
-  background: var(--surface);
+  background: var(--bg-secondary);
   padding: 1.25rem;
   border-radius: 8px;
   border: 1px solid var(--border);
@@ -313,7 +183,7 @@ export default defineComponent({
 
 .stat-card .label {
   font-size: 0.8rem;
-  color: var(--text-dim);
+  color: var(--text-secondary);
   text-transform: uppercase;
   letter-spacing: 0.05em;
   margin-bottom: 0.5rem;
@@ -327,7 +197,7 @@ export default defineComponent({
 .stat-card .value.error { color: var(--accent-red); }
 
 .panel {
-  background: var(--surface);
+  background: var(--bg-secondary);
   border: 1px solid var(--border);
   border-radius: 8px;
   flex: 1;
@@ -347,14 +217,14 @@ export default defineComponent({
 .tabs button {
   background: none;
   border: none;
-  color: var(--text-dim);
+  color: var(--text-secondary);
   padding: 0.5rem 1rem;
   cursor: pointer;
   border-radius: 6px;
 }
 .tabs button.active {
-  background: var(--surface-2);
-  color: var(--text);
+  background: var(--bg-tertiary); /* surface-2 */
+  color: var(--text-primary);
 }
 
 .panel-content {
@@ -371,7 +241,7 @@ export default defineComponent({
 }
 
 .trace-group {
-    background: var(--bg);
+    background: var(--bg-primary);
     border: 1px solid var(--border);
     border-radius: 6px;
     overflow: hidden;
@@ -392,7 +262,7 @@ export default defineComponent({
 }
 
 :deep(.tree-node-content:hover) {
-    background: var(--surface-2);
+    background: var(--bg-tertiary);
 }
 
 :deep(.tree-node-content.has-error) {
@@ -403,7 +273,7 @@ export default defineComponent({
     display: flex;
     align-items: center;
     width: 20px;
-    color: var(--text-dim);
+    color: var(--text-secondary);
     transition: transform 0.2s;
 }
 :deep(.node-toggle.expanded) {
@@ -433,23 +303,23 @@ export default defineComponent({
 :deep(.node-meta) {
     display: flex;
     gap: 12px;
-    color: var(--text-dim);
+    color: var(--text-secondary);
     font-size: 11px;
     align-items: center;
 }
 
 :deep(.detail-link) {
-    color: var(--primary);
+    color: var(--accent-blue);
     text-decoration: none;
     padding: 2px 6px;
-    border: 1px solid var(--primary);
+    border: 1px solid var(--accent-blue);
     border-radius: 4px;
     font-size: 10px;
 }
 
 :deep(.node-details) {
     padding: 12px;
-    background: #0d1117;
+    background: var(--bg-primary);
     border-top: 1px solid var(--border);
     border-bottom: 1px solid var(--border);
 }
@@ -476,7 +346,7 @@ export default defineComponent({
     height: 100%;
 }
 .chart-bar {
-    background: var(--primary);
+    background: var(--accent-blue);
     border-radius: 4px 4px 0 0;
     min-height: 4px;
     transition: height 0.3s;
@@ -488,7 +358,7 @@ export default defineComponent({
     display: flex;
     align-items: center;
     justify-content: center;
-    height: 100vh;
-    color: var(--text-dim);
+    height: 100%;
+    color: var(--text-secondary);
 }
 </style>

@@ -143,10 +143,6 @@ onMounted(() => {
       </button>
       
       <div class="header-glass">
-        <router-link to="/monitor" class="back-link">
-          <ArrowLeft size="16" /> Back
-        </router-link>
-        <span class="divider">|</span>
         <span class="run-id">Trace: {{ runId.slice(0, 8) }}</span>
       </div>
       
@@ -258,8 +254,8 @@ function flatten(node: any, level = 0, res: any[] = []) {
 
 <style scoped>
 .trace-detail-view {
-    height: 100vh;
-    width: 100vw;
+    height: 100%;
+    width: 100%;
     background: #0d1117; /* Dark bg */
     position: relative;
     overflow: hidden;
@@ -298,16 +294,7 @@ function flatten(node: any, level = 0, res: any[] = []) {
     gap: 12px;
 }
 
-.back-link {
-    color: #8b949e;
-    text-decoration: none;
-    display: flex;
-    align-items: center;
-    gap: 4px;
-    font-size: 14px;
-}
-.back-link:hover { color: #fff; }
-
+/* Back link removed */
 .run-id {
     font-family: monospace;
     color: #58a6ff;
