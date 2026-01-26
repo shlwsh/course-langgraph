@@ -5,11 +5,59 @@
       "majorVersion": 10,
       "date": "20260126",
       "sequence": 1,
-      "timestamp": "2026-01-26T10:30:00.000Z",
+      "timestamp": "2026-01-26T06:19:17.323Z",
       "description": "系统初始版本"
+    },
+    {
+      "version": "10.20260126.002",
+      "majorVersion": 10,
+      "date": "20260126",
+      "sequence": 2,
+      "timestamp": "2026-01-26T06:20:37.978Z",
+      "description": "??????"
+    },
+    {
+      "version": "10.20260126.003",
+      "majorVersion": 10,
+      "date": "20260126",
+      "sequence": 3,
+      "timestamp": "2026-01-26T07:18:45.602Z",
+      "description": "版本更新"
+    },
+    {
+      "version": "10.20260126.004",
+      "majorVersion": 10,
+      "date": "20260126",
+      "sequence": 4,
+      "timestamp": "2026-01-26T07:23:07.803Z",
+      "description": "第一次版本升级测试"
+    },
+    {
+      "version": "10.20260126.005",
+      "majorVersion": 10,
+      "date": "20260126",
+      "sequence": 5,
+      "timestamp": "2026-01-26T07:29:05.095Z",
+      "description": "测试根目录版本同步修复"
+    },
+    {
+      "version": "10.20260126.006",
+      "majorVersion": 10,
+      "date": "20260126",
+      "sequence": 6,
+      "timestamp": "2026-01-26T07:29:20.861Z",
+      "description": "最终测试"
+    },
+    {
+      "version": "10.20260126.007",
+      "majorVersion": 10,
+      "date": "20260126",
+      "sequence": 7,
+      "timestamp": "2026-01-26T07:32:36.551Z",
+      "description": "修复bug"
     }
   ],
-  "currentVersion": "10.20260126.001",
-  "lastUpdated": "2026-01-26T10:30:00.000Z",
-  "totalCount": 1
+  "currentVersion": "10.20260126.007",
+  "lastUpdated": "2026-01-26T07:32:36.553Z",
+  "totalCount": 7
 }

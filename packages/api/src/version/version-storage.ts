@@ -18,7 +18,18 @@ export class VersionStorage {
   private rootPath: string;
   private backupPath: string;
 
-  constructor(rootPath: string = process.cwd()) {
+  constructor(rootPath?: string) {
+    // 如果没有指定路径，使用项目根目录（向上两级目录）
+    if (!rootPath) {
+      const currentDir = process.cwd();
+      // 如果当前目录以 packages/api 结尾，则向上两级到项目根目录
+      if (currentDir.endsWith('packages\\api') || currentDir.endsWith('packages/api')) {
+        rootPath = path.resolve(currentDir, '../..');
+      } else {
+        rootPath = currentDir;
+      }
+    }
+    
     this.rootPath = rootPath;
     this.backupPath = path.join(rootPath, VERSION_FILES.BACKUP_DIR);
     this.ensureDirectories();
