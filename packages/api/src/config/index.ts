@@ -1,5 +1,9 @@
-
 import { z } from "zod";
+import * as dotenv from "dotenv";
+import * as path from "path";
+
+// 加载根目录 .env
+dotenv.config({ path: path.join(__dirname, "../../../../.env") });
 import { AVAILABLE_MODELS, isValidModel } from "../utils/helpers";
 import { LogLevel, configureLogger } from "../utils/logger";
 
@@ -10,12 +14,12 @@ const configSchema = z.object({
         (model) => isValidModel(model),
         (model) => ({ message: `模型 "${model}" 不在可用列表中。可用模型: ${AVAILABLE_MODELS.join(", ")}` })
     ),
-    LLM_TEMPERATURE: z.string().transform((val) => parseFloat(val)).default("0.7"),
-    REQUEST_TIMEOUT: z.string().transform((val) => parseInt(val)).default("60000"),
+    LLM_TEMPERATURE: z.string().default("0.7").transform((val) => parseFloat(val)),
+    REQUEST_TIMEOUT: z.string().default("60000").transform((val) => parseInt(val)),
     LOG_LEVEL: z.enum(["DEBUG", "INFO", "WARN", "ERROR"]).default("INFO"),
-    LOG_TO_FILE: z.string().transform((val) => val === "true").default("true"),
-    API_PORT: z.string().transform((val) => parseInt(val)).default("3000"),
-    WEB_PORT: z.string().transform((val) => parseInt(val)).default("5173"),
+    LOG_TO_FILE: z.string().default("true").transform((val) => val === "true"),
+    API_PORT: z.string().default("3000").transform((val) => parseInt(val)),
+    WEB_PORT: z.string().default("5173").transform((val) => parseInt(val)),
     // 追踪系统配置
     NODE_ENV: z.enum(["development", "production", "test"]).default("development"),
     TRACES_FILE_PATH: z.string().default("./logs/traces.jsonl"),
@@ -23,9 +27,14 @@ const configSchema = z.object({
     LANGFUSE_PUBLIC_KEY: z.string().optional(),
     LANGFUSE_SECRET_KEY: z.string().optional(),
     LANGFUSE_HOST: z.string().url().default("https://cloud.langfuse.com"),
+    // 工具和 MCP 服务
+    DB_TOOL_PATH: z.string().optional(),
+    MCP_PERSONNEL_URL: z.string().url().default("http://localhost:3001"),
+    MCP_PERSONNEL_PATH: z.string().optional(),
 });
 
-export const config = configSchema.parse(process.env);
+const rawEnv = process.env;
+export const config = configSchema.parse(rawEnv);
 
 // 配置日志系统
 const logLevelMap: Record<string, LogLevel> = {

@@ -1,4 +1,4 @@
-import { Hono, Context } from 'hono'
+import { Hono, type Context } from 'hono'
 import { cors } from 'hono/cors'
 import { serveStatic } from 'hono/bun'
 import { stream } from 'hono/streaming'
@@ -10,6 +10,7 @@ import { monitor } from './monitor'
 import { getLocalISOTime } from './utils/helpers'
 import * as fs from 'fs'
 import * as path from 'path'
+import { validateAllTools } from './utils/tool-validator'
 
 const app = new Hono()
 
@@ -88,18 +89,72 @@ api.post('/chat/stream', async (c: Context) => {
                     const eventType = event.event;
                     const eventData = event.data;
 
-                    if (eventType === "on_chat_model_stream") {
+                    // 调试日志
+                    if (eventType.includes('chat_model')) {
+                        logger.debug('LLM Event', {
+                            eventType,
+                            name: event.name,
+                            metadata: event.metadata,
+                            data: eventData
+                        })
+                    }
+
+                    if (eventType === "on_chat_model_start") {
+                        // LLM 调用开始
+                        const modelName = event.metadata?.ls_model_name ||
+                            eventData.input?.kwargs?.model ||
+                            'deepseek-v3'
+
+                        await streamWriter.writeln(`data: ${JSON.stringify({
+                            type: 'llm_call',
+                            status: 'running',
+                            model: modelName,
+                            input: eventData.input?.messages || eventData.input,
+                            timestamp: getLocalISOTime()
+                        })}`)
+                    } else if (eventType === "on_chat_model_stream") {
                         if (eventData.chunk?.content) {
-                            finalReply += eventData.chunk.content;
-                            await streamWriter.writeln(`data: ${JSON.stringify({
-                                type: 'message',
-                                role: 'assistant',
-                                content: eventData.chunk.content,
-                                timestamp: getLocalISOTime()
-                            })}`);
+                            let content = eventData.chunk.content;
+                            // 过滤掉内部路由标记
+                            const filtered = content.replace(/ROUTE:(log_analyst|tool_executor|end)\n?/g, "");
+                            if (filtered) {
+                                finalReply += filtered;
+                                await streamWriter.writeln(`data: ${JSON.stringify({
+                                    type: 'message',
+                                    role: 'assistant',
+                                    content: filtered,
+                                    timestamp: getLocalISOTime()
+                                })}`);
+                            }
                         }
-                    } else if (eventType === "on_chain_start") {
-                        // Optional: Track chain starts if needed, but 'on_node_start' usually suffices for graph
+                    } else if (eventType === "on_chat_model_end") {
+                        // LLM 调用结束
+                        const output = eventData.output
+                        const responseMetadata = output?.response_metadata || output?.additional_kwargs || {}
+
+                        const modelName = event.metadata?.ls_model_name ||
+                            responseMetadata.model_name ||
+                            responseMetadata.model ||
+                            'deepseek-v3'
+
+                        const tokenUsage = output?.usage_metadata || responseMetadata.token_usage || {}
+                        const totalTokens = tokenUsage.total_tokens ||
+                            tokenUsage.input_tokens + tokenUsage.output_tokens ||
+                            0
+
+                        const promptTokens = tokenUsage.input_tokens || tokenUsage.prompt_tokens || 0
+                        const completionTokens = tokenUsage.output_tokens || tokenUsage.completion_tokens || 0
+
+                        await streamWriter.writeln(`data: ${JSON.stringify({
+                            type: 'llm_call',
+                            status: 'completed',
+                            model: modelName,
+                            tokens: totalTokens,
+                            promptTokens: promptTokens,
+                            completionTokens: completionTokens,
+                            output: output?.content || output,
+                            timestamp: getLocalISOTime()
+                        })}`)
                     } else if (eventType === "on_tool_start") {
                         await streamWriter.writeln(`data: ${JSON.stringify({
                             type: 'tool_start',
@@ -108,10 +163,12 @@ api.post('/chat/stream', async (c: Context) => {
                             timestamp: getLocalISOTime()
                         })}`);
                     } else if (eventType === "on_tool_end") {
+                        const toolDuration = Date.now() - (event.metadata?.start_time || Date.now())
                         await streamWriter.writeln(`data: ${JSON.stringify({
                             type: 'tool_end',
                             name: event.name,
                             output: eventData.output,
+                            duration: toolDuration,
                             timestamp: getLocalISOTime()
                         })}`);
                     } else if (eventType === "on_custom_event") {
@@ -122,6 +179,25 @@ api.post('/chat/stream', async (c: Context) => {
                             data: eventData,
                             timestamp: getLocalISOTime()
                         })}`);
+                    } else if (eventType === "on_chain_end") {
+                        // 检查节点输出是否包含直接返回的消息（未经过 LLM 流式输出的）
+                        const output = eventData.output;
+                        if (output && output.messages && Array.isArray(output.messages)) {
+                            const lastMsg = output.messages[output.messages.length - 1];
+                            if (lastMsg && (lastMsg._getType?.() === "ai" || lastMsg.constructor?.name === "AIMessage")) {
+                                const content = lastMsg.content?.toString() || "";
+                                // 如果这条消息还没有被流式输出过，则输出它
+                                if (content && !finalReply.includes(content)) {
+                                    finalReply += content;
+                                    await streamWriter.writeln(`data: ${JSON.stringify({
+                                        type: 'message',
+                                        role: 'assistant',
+                                        content: content,
+                                        timestamp: getLocalISOTime()
+                                    })}`);
+                                }
+                            }
+                        }
                     }
                 }
 
@@ -228,6 +304,24 @@ app.get('/monitor/trace/:id', async (c: Context) => {
 
 // 4. SPA 路由支持
 app.get('*', serveStatic({ path: '../../packages/web/dist/index.html' }))
+
+// 启动前效验工具
+await validateAllTools([
+    {
+        name: 'db-tool',
+        path: config.DB_TOOL_PATH,
+        checkCommand: 'check'
+    },
+    {
+        name: 'mcp-server-personnel',
+        path: config.MCP_PERSONNEL_PATH,
+        checkCommand: '--check',
+        url: config.MCP_PERSONNEL_URL
+    }
+]).catch(err => {
+    logger.error('启动效验未通过，进程退出', { error: err.message });
+    process.exit(1);
+});
 
 // 启动服务
 const port = config.API_PORT;

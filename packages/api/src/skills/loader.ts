@@ -6,11 +6,18 @@
 import * as fs from "fs";
 import * as path from "path";
 import { logger } from "../config/index";
-import { parseSkillDefinition, ParsedSkill } from "./parser";
+import { parseSkillDefinition, parseSkillMetadata } from "./parser";
+import type { ParsedSkill, SkillMetadata } from "./parser";
 
 export interface Skill extends ParsedSkill {
     id: string;
     path: string;
+}
+
+export interface SkillBrief {
+    id: string;
+    name: string;
+    description: string;
 }
 
 /**
@@ -60,7 +67,63 @@ function scanSkillsDirectory(skillsDir: string): string[] {
 }
 
 /**
- * 加载所有技能
+ * 仅加载所有技能的元数据（极速模式）
+ */
+export async function loadSkillsMetadata(): Promise<SkillBrief[]> {
+    try {
+        const skillsDir = getSkillsDirectory();
+        const skillPaths = scanSkillsDirectory(skillsDir);
+        const briefs: SkillBrief[] = [];
+
+        for (const skillPath of skillPaths) {
+            try {
+                const metadata = parseSkillMetadata(skillPath);
+                briefs.push({
+                    id: path.basename(skillPath),
+                    name: metadata.name,
+                    description: metadata.description
+                });
+            } catch (error: any) {
+                logger.debug("跳过无效技能目录", { skillPath, error: error.message });
+            }
+        }
+        return briefs;
+    } catch (error: any) {
+        logger.error("加载技能元数据失败", { error: error.message });
+        return [];
+    }
+}
+
+/**
+ * 加载特定技能的详细信息
+ */
+export async function loadFullSkill(skillId: string): Promise<Skill | null> {
+    try {
+        const skillsDir = getSkillsDirectory();
+        const skillPath = path.join(skillsDir, skillId);
+
+        if (!fs.existsSync(skillPath)) {
+            logger.warn("请求的技能不存在", { skillId });
+            return null;
+        }
+
+        const parsed = parseSkillDefinition(skillPath);
+        const absoluteScriptPath = parsed.scriptPath ? path.resolve(parsed.scriptPath) : undefined;
+
+        return {
+            id: skillId,
+            path: skillPath,
+            ...parsed,
+            scriptPath: absoluteScriptPath,
+        };
+    } catch (error: any) {
+        logger.error("加载完整技能失败", { skillId, error: error.message });
+        return null;
+    }
+}
+
+/**
+ * 加载所有技能 (全量加载 - 保持兼容)
  */
 export async function loadSkills(): Promise<Skill[]> {
     try {

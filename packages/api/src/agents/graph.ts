@@ -19,7 +19,7 @@ const AgentState = Annotation.Root({
 });
 
 // 2. 工具管理
-let tools = [readLogsTool];
+let tools: any[] = [readLogsTool];
 let toolsInitialized = false;
 
 // 获取当前工具（确保已初始化）
@@ -73,6 +73,9 @@ async function dynamicToolNode(state: typeof AgentState.State) {
     return result;
 }
 
+import { loadSkillsMetadata } from "../skills/loader";
+import type { SkillBrief } from "../skills/loader";
+
 // 4. 调度员节点
 async function supervisorNode(state: typeof AgentState.State) {
     const { messages } = state;
@@ -83,32 +86,43 @@ async function supervisorNode(state: typeof AgentState.State) {
         await initializeTools();
     }
 
+    // 获取技能简要列表（元数据）用于注入提示词
+    const skillBriefs = await loadSkillsMetadata();
+    const formattedSkills = skillBriefs
+        .map(s => `- ${s.id}: ${s.description}`)
+        .join("\n");
+
     const skillNames = getTools().map(t => t.name).join(", ");
 
-    const systemPrompt = `你是一个智能项目管理调度员。
+    const systemPrompt = `你是一个智能项目管理调度员。你具备通过调用各种工具（Skills）来解决复杂任务的能力。
 
-可用工具: ${skillNames}
+可用工具列表 (API Name): ${skillNames}
 
-你的职责是分析用户需求并决定如何处理：
+可加载技能手册列表 (ID: Description):
+${formattedSkills}
 
-1. **日志相关**：系统日志、报错信息、运行状态 → 回复 "ROUTE:log_analyst"
-2. **部门管理**：查询部门、新增部门、修改部门、删除部门 → 回复 "ROUTE:tool_executor"  
-3. **系统与文件**：文件操作(ls, cat, mkdir)、系统监控(ping, ps) → 回复 "ROUTE:tool_executor"
-4. **普通对话**：问候、闲聊、汇总信息给用户 → 直接回复用户内容，加上 "ROUTE:end"
+你的职责是分析用户需求并决定如何处理。
+
+路由规则：
+1. 如果用户请求与上述某个技能相关，请回复 "ROUTE:tool_executor"。
+2. 如果你不确定某个技能的具体用法（如参数格式），你可以先路由到工具执行器并建议调用 "get_skill_manual" 来查看手册。
+3. 如果是普通对话，请回复 "ROUTE:end"。
+
+你必须在回复的最开始使用以下格式之一指定路由（仅选其一）：
+- ROUTE:tool_executor (用于所有涉及工具调用或技能执行的任务)
+- ROUTE:end (用于直接回复用户)
+
+重要规则：
+1. 如果选择 ROUTE:tool_executor，则回复中**仅包含**该标签。
+2. 如果选择 ROUTE:end，请在标签后的**下一行**提供给用户的自然语言回复，且回复正文中**严禁**再次出现任何 "ROUTE:" 标记。
 
 请做出准确判断。`;
-
     const response = await llm.invoke([
         new SystemMessage(systemPrompt),
         ...messages
     ]);
 
     const content = response.content.toString();
-
-    if (content.includes("ROUTE:log_analyst")) {
-        logger.info("调度员决策：分发任务给 [日志专家]");
-        return { next: "log_analyst", source: "supervisor" };
-    }
 
     if (content.includes("ROUTE:tool_executor")) {
         logger.info("调度员决策：分发任务给 [工具执行器]");
@@ -123,27 +137,7 @@ async function supervisorNode(state: typeof AgentState.State) {
     };
 }
 
-// 5. 日志专家节点
-async function logAnalystNode(state: typeof AgentState.State) {
-    const { messages } = state;
-    logger.debug("--- 日志专家 (LogAnalyst) 开始执行 ---");
-
-    const modelWithTools = llm.bindTools(getTools());
-    const response = await modelWithTools.invoke([
-        new SystemMessage(`你是运维监控专家。请调用 read_project_logs 或 log_viewer 工具读取日志并分析。`),
-        ...messages
-    ]);
-
-    const hasToolCalls = response.tool_calls && response.tool_calls.length > 0;
-
-    return {
-        messages: [response],
-        next: hasToolCalls ? "tools" : "end",
-        source: "log_analyst"
-    };
-}
-
-// 6. 工具执行器节点
+// 5. 工具执行器节点
 async function toolExecutorNode(state: typeof AgentState.State) {
     const { messages } = state;
     logger.debug("--- 工具执行器 (ToolExecutor) 开始执行 ---");
@@ -159,8 +153,24 @@ async function toolExecutorNode(state: typeof AgentState.State) {
         // 已有工具结果，生成用户回复
         logger.debug("工具执行完成，生成用户回复");
 
+        // 检查工具结果是否已经是格式化的内容（代码块、表格等）
+        const toolResultContent = lastMsg.content?.toString() || '';
+        const isAlreadyFormatted = toolResultContent.trim().startsWith('```') ||
+            toolResultContent.includes('|---|') || // Markdown 表格
+            toolResultContent.includes('共找到'); // 预格式化的列表
+
+        if (isAlreadyFormatted) {
+            // 如果已经格式化，直接返回，不需要 LLM 再处理
+            logger.debug("工具结果已格式化，直接返回");
+            return {
+                messages: [new AIMessage(toolResultContent)],
+                next: "end"
+            };
+        }
+
+        // 对于未格式化的结果，让 LLM 简单包装一下
         const response = await llm.invoke([
-            new SystemMessage(`根据工具执行结果，用简洁明了的中文回复用户。如果是部门列表，请用列表形式呈现。`),
+            new SystemMessage(`根据工具执行结果，用简洁的中文回复用户。直接展示结果，不要重复或重新格式化已有的表格和列表。`),
             ...messages
         ]);
 
@@ -176,20 +186,42 @@ async function toolExecutorNode(state: typeof AgentState.State) {
     });
 
     const modelWithTools = llm.bindTools(getTools());
+
+    // 获取用户的最后一条消息
+    const userMessage = messages.filter(m => m._getType?.() === 'human').slice(-1)[0];
+    const userContent = userMessage?.content?.toString() || '';
+
+    // 根据用户请求构建更具体的提示
+    let specificPrompt = `你是工具执行专家。请根据用户需求调用合适的工具。
+
+可用的工具说明：
+- read_project_logs / log_viewer: 读取和分析项目日志及系统状态
+- file_manager: 文件和目录操作
+  * action="tree", path="." → 查看项目目录树形结构
+  * action="ls", path=".", detailed=true → 列出目录详细信息
+  * action="read", path="文件路径" → 读取文件内容
+- db_departments: 部门管理
+  * action="list" → 查询所有部门
+- system_monitor: 系统监控
+  * metric="all" → 查看系统状态
+
+用户请求: ${userContent}
+
+请选择合适的工具并正确传递参数。`;
+
     const response = await modelWithTools.invoke([
-        new SystemMessage(`你是工具执行专家。请调用 db_departments 工具查询部门信息。
-调用示例: db_departments({ "input": { "action": "list" } }) 查询所有部门`),
+        new SystemMessage(specificPrompt),
         ...messages
     ]);
 
     const hasToolCalls = response.tool_calls && response.tool_calls.length > 0;
 
-    if (hasToolCalls) {
+    if (hasToolCalls && response.tool_calls) {
         logger.debug("工具执行器调用工具", {
-            tools: response.tool_calls.map((t: any) => t.name)
+            tools: response.tool_calls.map((t: any) => ({ name: t.name, args: t.args }))
         });
     } else {
-        logger.warn("工具执行器未调用任何工具");
+        logger.warn("工具执行器未调用任何工具，直接回复");
     }
 
     return {
@@ -207,31 +239,21 @@ function routeNext(state: typeof AgentState.State) {
 }
 
 function routeAfterTools(state: typeof AgentState.State) {
-    const { source } = state;
-    if (source === "log_analyst") return "log_analyst";
-    if (source === "tool_executor") return "tool_executor";
-    return "supervisor";
+    return "tool_executor";
 }
 
 // 8. 构建状态图
-logger.debug("构建多智能体协同状态图 (Supervisor + LogAnalyst + ToolExecutor)");
+logger.debug("构建多智能体协同状态图 (Supervisor + ToolExecutor)");
 
 export const graph = new StateGraph(AgentState)
     .addNode("supervisor", supervisorNode)
-    .addNode("log_analyst", logAnalystNode)
     .addNode("tool_executor", toolExecutorNode)
     .addNode("tools", dynamicToolNode)
 
     .addEdge(START, "supervisor")
 
     .addConditionalEdges("supervisor", routeNext, {
-        "log_analyst": "log_analyst",
         "tool_executor": "tool_executor",
-        [END]: END
-    })
-
-    .addConditionalEdges("log_analyst", routeNext, {
-        "tools": "tools",
         [END]: END
     })
 
@@ -241,9 +263,7 @@ export const graph = new StateGraph(AgentState)
     })
 
     .addConditionalEdges("tools", routeAfterTools, {
-        "log_analyst": "log_analyst",
-        "tool_executor": "tool_executor",
-        "supervisor": "supervisor"
+        "tool_executor": "tool_executor"
     })
 
     .compile();

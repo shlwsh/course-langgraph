@@ -46,6 +46,49 @@ function parseFrontmatter(content: string): { metadata: any; body: string } {
 }
 
 /**
+ * 仅解析技能的元数据（轻量化加载）
+ */
+export function parseSkillMetadata(skillPath: string): SkillMetadata {
+    const skillFilePath = `${skillPath}/SKILL.md`;
+    if (!fs.existsSync(skillFilePath)) {
+        throw new Error(`技能定义文件不存在: ${skillFilePath}`);
+    }
+
+    // 仅读取文件开头的一部分，通常前 1000 字符足够包含 frontmatter
+    const stream = fs.openSync(skillFilePath, 'r');
+    const buffer = Buffer.alloc(1000);
+    const bytesRead = fs.readSync(stream, buffer, 0, 1000, 0);
+    fs.closeSync(stream);
+
+    const content = buffer.toString('utf8', 0, bytesRead);
+    const frontmatterRegex = /^---\n([\s\S]*?)\n---\n/;
+    const match = content.match(frontmatterRegex);
+
+    if (!match) {
+        // 如果截取部分没匹配到，尝试读取全文解析（容错）
+        const fullContent = fs.readFileSync(skillFilePath, "utf-8");
+        const { metadata } = parseFrontmatter(fullContent);
+        return metadata;
+    }
+
+    const yamlContent = match[1];
+    const metadata: any = {};
+    yamlContent.split("\n").forEach((line) => {
+        const [key, ...valueParts] = line.split(":");
+        if (key && valueParts.length > 0) {
+            const value = valueParts.join(":").trim().replace(/^["']|["']$/g, "");
+            metadata[key.trim()] = value;
+        }
+    });
+
+    if (!metadata.name || !metadata.description) {
+        throw new Error("技能元数据缺少必需字段: name, description");
+    }
+
+    return metadata as SkillMetadata;
+}
+
+/**
  * 解析技能定义文件
  */
 export function parseSkillDefinition(skillPath: string): ParsedSkill {

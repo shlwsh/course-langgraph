@@ -1,7 +1,5 @@
 <script setup lang="ts">
-import { ref, onMounted, nextTick, computed } from 'vue'
-import AgentFlowChart from '../components/AgentFlowChart.vue' // Keep for now if we need to restore
-import Sidebar from '../components/Sidebar.vue'
+import { ref, nextTick } from 'vue'
 import WelcomeArea from '../components/WelcomeArea.vue'
 import ChatInput from '../components/ChatInput.vue'
 import ChatMessage from '../components/ChatMessage.vue'
@@ -110,13 +108,39 @@ const sendMessageStream = async (userMsg: string) => {
   showAgentPanel.value = true
   abortController = new AbortController()
   
+  // 添加 HTTP 请求事件
+  traceEvents.value.push({
+    id: `http-req-${Date.now()}`,
+    type: 'http_request',
+    name: 'POST /api/chat/stream',
+    status: 'running',
+    timestamp: new Date().toISOString(),
+    metadata: {
+      method: 'POST',
+      url: '/api/chat/stream'
+    },
+    input: { message: userMsg, sessionId: sessionId.value }
+  })
+  
   try {
+    const requestStartTime = Date.now()
     const response = await fetch('/api/chat/stream', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ message: userMsg, sessionId: sessionId.value }),
       signal: abortController.signal
     })
+
+    // 更新 HTTP 请求完成
+    const httpReqEvent = traceEvents.value.find(e => e.type === 'http_request' && e.status === 'running')
+    if (httpReqEvent) {
+      httpReqEvent.status = 'completed'
+      httpReqEvent.duration = Date.now() - requestStartTime
+      httpReqEvent.metadata = {
+        ...httpReqEvent.metadata,
+        statusCode: response.status
+      }
+    }
 
     if (!response.body) throw new Error('流式响应不可用')
 
@@ -143,10 +167,92 @@ const sendMessageStream = async (userMsg: string) => {
             switch (data.type) {
               case 'session':
                 sessionId.value = data.sessionId
+                traceEvents.value.push({
+                  id: `session-${Date.now()}`,
+                  type: 'custom_event',
+                  name: '会话初始化',
+                  status: 'completed',
+                  timestamp: new Date().toISOString(),
+                  data: { sessionId: data.sessionId }
+                })
                 break
-              // V2 Events
+              
+              case 'node_start':
+                updateNodeStatus(data.node, 'running', undefined, data)
+                traceEvents.value.push({
+                  id: `node-${data.node}-${Date.now()}`,
+                  type: 'node',
+                  name: `节点: ${data.node}`,
+                  status: 'running',
+                  timestamp: new Date().toISOString(),
+                  input: data.input
+                })
+                break
+              
+              case 'node_complete':
+                updateNodeStatus(data.node, 'completed', data.duration, data)
+                const nodeEvent = [...traceEvents.value].reverse().find(
+                  e => e.name === `节点: ${data.node}` && e.status === 'running'
+                )
+                if (nodeEvent) {
+                  nodeEvent.status = 'completed'
+                  nodeEvent.duration = data.duration
+                  nodeEvent.output = data.output
+                }
+                break
+              
+              case 'llm_call':
+                if (data.status === 'running') {
+                  // LLM 调用开始
+                  traceEvents.value.push({
+                    id: `llm-${Date.now()}`,
+                    type: 'llm_call',
+                    name: `LLM 调用 (${data.model})`,
+                    status: 'running',
+                    timestamp: data.timestamp || new Date().toISOString(),
+                    metadata: {
+                      model: data.model
+                    },
+                    input: data.input
+                  })
+                } else if (data.status === 'completed') {
+                  // LLM 调用完成，更新最后一个运行中的 LLM 事件
+                  const runningLLM = [...traceEvents.value].reverse().find(
+                    e => e.type === 'llm_call' && e.status === 'running'
+                  )
+                  if (runningLLM) {
+                    runningLLM.status = 'completed'
+                    runningLLM.duration = data.duration
+                    runningLLM.name = `LLM 调用 (${data.model})`
+                    runningLLM.metadata = {
+                      model: data.model,
+                      tokens: data.tokens,
+                      promptTokens: data.promptTokens,
+                      completionTokens: data.completionTokens
+                    }
+                    runningLLM.output = data.output
+                  } else {
+                    // 如果没有找到运行中的事件，创建一个新的已完成事件
+                    traceEvents.value.push({
+                      id: `llm-${Date.now()}`,
+                      type: 'llm_call',
+                      name: `LLM 调用 (${data.model})`,
+                      status: 'completed',
+                      timestamp: data.timestamp || new Date().toISOString(),
+                      duration: data.duration,
+                      metadata: {
+                        model: data.model,
+                        tokens: data.tokens,
+                        promptTokens: data.promptTokens,
+                        completionTokens: data.completionTokens
+                      },
+                      output: data.output
+                    })
+                  }
+                }
+                break
+              
               case 'tool_start':
-                 // Create a new event for tool start
                  traceEvents.value.push({
                     id: `tool-${Date.now()}`,
                     type: 'tool_start',
@@ -156,16 +262,19 @@ const sendMessageStream = async (userMsg: string) => {
                     input: data.input
                  })
                  break
+              
               case 'tool_end':
-                 // Find the last running tool event with the same name and update it
-                 const runningTool = [...traceEvents.value].reverse().find(e => e.type === 'tool_start' && e.name === data.name && e.status === 'running')
+                 const runningTool = [...traceEvents.value].reverse().find(
+                   e => e.type === 'tool_start' && e.name === data.name && e.status === 'running'
+                 )
                  if (runningTool) {
                     runningTool.status = 'completed'
                     runningTool.output = data.output
-                    // Change type to generic 'tool' for display if needed, or keep 'tool_start' but marked complete
-                    runningTool.type = 'tool' 
+                    runningTool.type = 'tool'
+                    runningTool.duration = data.duration
                  }
                  break
+              
               case 'custom_event':
                   traceEvents.value.push({
                       id: `custom-${Date.now()}`,
@@ -173,23 +282,16 @@ const sendMessageStream = async (userMsg: string) => {
                       name: data.name,
                       status: 'completed',
                       timestamp: data.timestamp,
-                      data: data.data
+                      data: data.data,
+                      metadata: data.metadata
                   })
                   break
               
-              // Legacy/Node Events (still compatible)
-              case 'node_start':
-                updateNodeStatus(data.node, 'running', undefined, data)
-                break
-              case 'node_complete':
-                updateNodeStatus(data.node, 'completed', data.duration, data)
-                break
               case 'message':
                 if (data.role === 'ai' || data.role === 'assistant') {
                   const content = data.content
-                  messages.value[streamingMessageIndex].content = messages.value[streamingMessageIndex].content + content // Append for streamEvents chunking
+                  messages.value[streamingMessageIndex].content = messages.value[streamingMessageIndex].content + content
                   
-                  // Update message in trace or add if not present
                   const existingMsg = traceEvents.value.find(e => e.type === 'message' && e.status === 'running')
                   if (existingMsg) {
                     existingMsg.output = messages.value[streamingMessageIndex].content
@@ -206,16 +308,28 @@ const sendMessageStream = async (userMsg: string) => {
                   scrollToBottom()
                 }
                 break
+              
               case 'done':
                 messages.value[streamingMessageIndex].isStreaming = false
                 totalDuration.value = data.totalDuration
-                // Mark last message as completed in trace
                 const lastMsg = [...traceEvents.value].reverse().find(e => e.type === 'message' && e.status === 'running')
-                if (lastMsg) lastMsg.status = 'completed'
+                if (lastMsg) {
+                  lastMsg.status = 'completed'
+                  lastMsg.duration = data.totalDuration
+                }
                 break
+              
               case 'error':
                 messages.value[streamingMessageIndex].content = `错误: ${data.message}`
                 messages.value[streamingMessageIndex].isStreaming = false
+                traceEvents.value.push({
+                  id: `error-${Date.now()}`,
+                  type: 'custom_event',
+                  name: '错误',
+                  status: 'error',
+                  timestamp: new Date().toISOString(),
+                  data: { message: data.message }
+                })
                 break
             }
           } catch (e) {
@@ -227,6 +341,14 @@ const sendMessageStream = async (userMsg: string) => {
   } catch (error: any) {
     if (error.name !== 'AbortError') {
       messages.value.push({ role: 'assistant', content: '网络错误，请检查后端服务。' })
+      traceEvents.value.push({
+        id: `error-${Date.now()}`,
+        type: 'custom_event',
+        name: '网络错误',
+        status: 'error',
+        timestamp: new Date().toISOString(),
+        data: { error: error.message }
+      })
     }
   } finally {
     loading.value = false
@@ -295,25 +417,16 @@ const clearSession = () => {
   showAgentPanel.value = false
 }
 
-const handleKeydown = (e: KeyboardEvent) => {
-  if (e.key === 'Enter' && !e.shiftKey) {
-    e.preventDefault()
-    sendMessage()
-  }
-}
+
 </script>
 
 <template>
   <div class="chat-view">
-    <!-- 左侧导航 -->
-    <Sidebar />
-
-    <!-- 主区域 -->
+    <!-- Main Content -->
     <main class="main">
-      <!-- 顶部工具栏 (Simplifying for now, keeping functional buttons) -->
+      <!-- Toolbar -->
       <header class="toolbar">
         <div class="toolbar-left">
-           <!-- Title moved to sidebar or just hidden -->
            <span class="session-id" v-if="sessionId">Session: {{ sessionId.slice(-6) }}</span>
         </div>
         <div class="toolbar-right">
@@ -335,7 +448,7 @@ const handleKeydown = (e: KeyboardEvent) => {
         </div>
       </header>
 
-      <!-- 对话区域 -->
+      <!-- Chat Container -->
       <div class="chat-container-wrapper">
         <div class="chat-area" ref="chatContainer">
           <WelcomeArea v-if="messages.length === 0" />
@@ -356,7 +469,7 @@ const handleKeydown = (e: KeyboardEvent) => {
         </div>
       </div>
 
-      <!-- 输入区域 (居中) -->
+      <!-- Input Area -->
       <div class="input-area-wrapper">
         <div class="input-area">
           <ChatInput 
@@ -369,7 +482,7 @@ const handleKeydown = (e: KeyboardEvent) => {
       </div>
     </main>
 
-    <!-- 右侧追踪面板 (悬浮或固定) -->
+    <!-- Trace Timeline -->
     <TraceTimeline 
       v-if="showTrace" 
       :events="traceEvents" 
@@ -379,7 +492,7 @@ const handleKeydown = (e: KeyboardEvent) => {
       @close="showTrace = false"
     />
 
-    <!-- 日志弹窗 -->
+    <!-- Logs Modal -->
     <Teleport to="body">
       <div v-if="showLogs" class="modal-overlay" @click.self="showLogs = false">
         <div class="modal">
@@ -399,21 +512,10 @@ const handleKeydown = (e: KeyboardEvent) => {
 <style scoped>
 .chat-view {
   display: flex;
-  height: 100vh;
+  height: 100%;
   width: 100%;
 }
 
-.flex-center {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  text-decoration: none;
-  color: inherit;
-}
-
-
-
-/* 主区域 */
 .main {
   flex: 1;
   display: flex;
@@ -421,7 +523,6 @@ const handleKeydown = (e: KeyboardEvent) => {
   min-width: 0;
 }
 
-/* 工具栏 */
 .toolbar {
   padding: 0.75rem 1.5rem;
   background: var(--surface);
@@ -435,14 +536,6 @@ const handleKeydown = (e: KeyboardEvent) => {
   display: flex;
   align-items: center;
   gap: 1rem;
-}
-
-.toolbar h1 {
-  font-size: 1.125rem;
-  font-weight: 600;
-  background: linear-gradient(90deg, var(--primary), var(--accent));
-  -webkit-background-clip: text;
-  -webkit-text-fill-color: transparent;
 }
 
 .session-id {
@@ -489,7 +582,7 @@ const handleKeydown = (e: KeyboardEvent) => {
 }
 
 .tool-btn.active {
-  background: var(--primary-dim);
+  background: var(--primary-dim); /* Ensure this variable exists or fallback */
   border-color: var(--primary);
 }
 
@@ -510,7 +603,7 @@ const handleKeydown = (e: KeyboardEvent) => {
   color: var(--text);
 }
 
-/* 对话区域容器 - 充满剩余空间 */
+/* Chat Area */
 .chat-container-wrapper {
   flex: 1;
   width: 100%;
@@ -531,19 +624,11 @@ const handleKeydown = (e: KeyboardEvent) => {
   width: 100%;
 }
 
-
 .message-row {
   display: flex;
   flex-direction: column;
   width: 100%;
 }
-
-.typing {
-  animation: blink 1s infinite;
-  color: var(--primary);
-}
-
-
 
 .loading-dots {
   display: flex;
@@ -563,9 +648,7 @@ const handleKeydown = (e: KeyboardEvent) => {
 .loading-dots span:nth-child(2) { animation-delay: 0.2s; }
 .loading-dots span:nth-child(3) { animation-delay: 0.4s; }
 
-
-
-/* 输入区域全屏宽度适配 */
+/* Input Area */
 .input-area-wrapper {
   width: 100%;
   background: linear-gradient(to top, var(--bg) 80%, transparent);
@@ -581,7 +664,7 @@ const handleKeydown = (e: KeyboardEvent) => {
   z-index: 10;
 }
 
-/* 弹窗 */
+/* Modal */
 .modal-overlay {
   position: fixed;
   inset: 0;
@@ -630,7 +713,7 @@ const handleKeydown = (e: KeyboardEvent) => {
   border-bottom: 1px solid var(--border);
 }
 
-/* 滚动条 */
+/* Scrollbar */
 ::-webkit-scrollbar {
   width: 6px;
 }
@@ -646,5 +729,10 @@ const handleKeydown = (e: KeyboardEvent) => {
 
 ::-webkit-scrollbar-thumb:hover {
   background: var(--text-dim);
+}
+
+@keyframes bounce {
+  0%, 80%, 100% { transform: scale(0); }
+  40% { transform: scale(1); }
 }
 </style>

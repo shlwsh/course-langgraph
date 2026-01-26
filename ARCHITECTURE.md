@@ -24,8 +24,7 @@ graph TD
     subgraph Engine [多智能体决策层]
         Graph[LangGraph StateGraph]
         Supervisor[Supervisor 调度员]
-        LogAnalyst[LogAnalyst 日志专家]
-        ToolNode[ToolNode 执行器]
+        ToolNode[ToolExecutor 执行器]
     end
 
     subgraph Skills [技能系统]
@@ -36,20 +35,14 @@ graph TD
 
     subgraph Tools [外部工具库 - Rust/CLI]
         DBTool[db-tool CLI]
+        MCP[mcp-server-personnel]
     end
 
     subgraph Storage [存储层]
         Session[Session 会话存储]
         Logger[日志系统]
         Traces[(traces.jsonl)]
-    end
-
-    subgraph Observability [监控与观测性]
-        Tracer[Tracer Factory]
-        LocalTracer[LocalFileTracer]
-        Langfuse[Langfuse Tracer]
-        MonitorAPI[/api/monitor]
-        Dashboard[Monitor Dashboard]
+        DB[(PostgreSQL)]
     end
 
     UI --> Stream
@@ -64,8 +57,13 @@ graph TD
     ToolNode --> Skills
     Skills --> Loader --> Parser --> Executor
     Executor --> DBTool
+    Executor -->|HTTP/RPC| MCP
+    DBTool --> DB
+    MCP --> DB
     Session --> Stream
     Logger --> Logs
+    API -..->|Startup Check| DBTool
+    API -..->|Startup Check| MCP
 ```
 
 ---
@@ -75,8 +73,7 @@ graph TD
 ### 2.1 多智能体系统
 采用 **Supervisor-Worker** 模式：
 - **Supervisor**：意图识别与任务分发
-- **LogAnalyst**：日志分析专家
-- **ToolNode**：工具执行节点
+- **ToolExecutor**：万能工具执行节点，处理日志、文件、数据库等所有技术任务
 
 ### 2.2 Skills 技能系统
 动态加载外部技能模块：
@@ -91,11 +88,11 @@ graph TD
 - 会话 ID 追踪
 - **持久化方案**：通过脚本支持将会话历史与 AI 总结导出至 `sessions/` 目录，并支持从历史总结中恢复上下文。
 
-### 2.4 流式输出
-`/api/chat/stream` 端点支持：
-- 节点状态事件 (`node_start`/`node_complete`)
-- 工具调用事件 (`tool_call`)
-- 执行耗时统计
+### 2.4 流式输出与安全过滤
+`/api/chat/stream` 端点支持基于 SSE 的实时传输：
+- **节点状态事件** (`node_start`/`node_complete`)。
+- **执行安全过滤**：自动识别并剥离 `ROUTE:` 打头的内部调度标签，确保用户界面只出现自然语言，防止 Agent 内部思考逻辑泄漏。
+- **非流式补偿机制**：监听 `on_chain_end` 事件。对于工具执行器直接返回的预格式化 `AIMessage`（非 LLM 生成），系统会自动捕获并追加推送到 SSE 流，解决“结果不可见”问题。
 
 ### 2.5 监控与观测性 (Observability)
 集成 **Langfuse** 和本地追踪：
@@ -104,9 +101,14 @@ graph TD
 - **TraceAnalyzer**：分析追踪日志，计算 Token、延迟和错误率
 - **Monitor Dashboard**：内置仪表盘，实时展示系统各项指标
 
-### 2.6 外部工具库 (Tools)
-存放非 Node.js 编写的底层工具：
-- **db-tool**：使用 Rust 编写，封装 PostgreSQL 核心操作，提供 JSON 格式的 CLI 输出，由 `db-departments` 技能调用。
+### 2.6 外部工具库与 MCP 服务
+系统支持调用非 Node.js 编写的底层工具和遵循 MCP 标准的服务：
+- **db-tool**: Rust CLI 工具，直接操作数据库。
+- **mcp-server-personnel**: 基于 MCP 标准的人事服务，提供统一的职员查询接口。
+- **自检规范**: 所有外部工具必须实现标准 `check` 接口。API 服务在启动时执行流水线效验：
+    1. **二进制可用性**：检查文件路径及执行权限。
+    2. **服务就绪性**：对网络型工具（如 MCP），执行带指数退避或固定重试的 HTTP 探测，确保上层 Agent 逻辑开始前，下游服务已完全就绪。
+- **数据库同步策略**：MCP 服务在启动时会自动补全缺失的 Schema（如 `location` 字段或唯一索引），确保跨工具调用的 Schema 一致性。
 
 ### 2.7 配置模型 (Config)
 `packages/api/src/config` 负责全局状态管理：
@@ -168,14 +170,15 @@ packages/
 ## 5. 配置说明
 
 环境变量 (`.env`)：
-| 变量 | 说明 | 默认值 |
-|------|------|--------|
-| `API_PORT` | API 端口 | 3000 |
-| `WEB_PORT` | 前端端口 | 5173 |
-| `SKILLS_ENABLED` | 启用技能 | true |
-| `SKILLS_DIR` | 技能目录 | ../../skills |
-| `NODE_ENV` | 运行环境 | development |
-| `TRACES_FILE_PATH` | 追踪文件路径 | ./logs/traces.jsonl |
-| `LANGFUSE_PUBLIC_KEY` | Langfuse 公钥 | - |
-| `LANGFUSE_SECRET_KEY` | Langfuse 私钥 | - |
-| `LANGFUSE_HOST` | Langfuse 地址 | https://cloud.langfuse.com |
+| 变量                 | 说明               | 默认值                |
+| -------------------- | ------------------ | --------------------- |
+| `DATABASE_URL`       | 数据库连接字符串   | -                     |
+| `DB_TOOL_PATH`       | db-tool 二进制路径 | -                     |
+| `MCP_PERSONNEL_PATH` | MCP 服务二进制路径 | -                     |
+| `MCP_PERSONNEL_URL`  | MCP 服务访问地址   | http://localhost:3001 |
+| `API_PORT`           | API 端口           | 3000                  |
+| `WEB_PORT`           | 前端端口           | 5173                  |
+| `SKILLS_ENABLED`     | 启用技能           | true                  |
+| `SKILLS_DIR`         | 技能目录           | ../../skills          |
+| `NODE_ENV`           | 运行环境           | development           |
+| `TRACES_FILE_PATH`   | 追踪文件路径       | ./logs/traces.jsonl   |

@@ -21,8 +21,9 @@ pub async fn init_tables(pool: &PgPool) -> Result<(), sqlx::Error> {
         r#"
         CREATE TABLE IF NOT EXISTS departments (
             id SERIAL PRIMARY KEY,
-            name VARCHAR(100) NOT NULL,
+            name VARCHAR(100) NOT NULL UNIQUE,
             code VARCHAR(50) UNIQUE,
+            location TEXT,
             description TEXT,
             parent_id INTEGER REFERENCES departments(id),
             created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP

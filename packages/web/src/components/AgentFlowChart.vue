@@ -1,13 +1,11 @@
 <script setup lang="ts">
-import { computed } from 'vue'
-
 interface NodeStatus {
   name: string
-  status: 'waiting' | 'running' | 'completed'
+  status: 'pending' | 'running' | 'completed'
   duration?: number
 }
 
-const props = defineProps<{
+defineProps<{
   nodes: NodeStatus[]
 }>()
 
