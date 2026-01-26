@@ -68,8 +68,8 @@ DATABASE_URL=postgres://postgres:postgres@localhost:5432/personnel_db
 NODE_ENV=development
 
 # [核心] 工具与 MCP 服务路径
-DB_TOOL_PATH=/path/to/tools/db-tool/target/release/db-tool
-MCP_PERSONNEL_PATH=/path/to/mcp-server-personnel/target/release/mcp-server-personnel
+DB_TOOL_PATH=../../tools/db-tool/target/release/db-tool
+MCP_PERSONNEL_PATH=../../mcp-server-personnel/target/release/mcp-server-personnel
 MCP_PERSONNEL_URL=http://localhost:3001
 ```
 
