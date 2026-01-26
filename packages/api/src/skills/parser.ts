@@ -23,8 +23,10 @@ export interface ParsedSkill {
  * 解析 YAML frontmatter
  */
 function parseFrontmatter(content: string): { metadata: any; body: string } {
+    // 处理不同的换行符格式
+    const normalizedContent = content.replace(/\r\n/g, '\n').replace(/\r/g, '\n');
     const frontmatterRegex = /^---\n([\s\S]*?)\n---\n([\s\S]*)$/;
-    const match = content.match(frontmatterRegex);
+    const match = normalizedContent.match(frontmatterRegex);
 
     if (!match) {
         throw new Error("无法解析 SKILL.md 的 frontmatter");
@@ -35,10 +37,16 @@ function parseFrontmatter(content: string): { metadata: any; body: string } {
 
     // 简单的 YAML 解析（仅支持键值对）
     yamlContent.split("\n").forEach((line) => {
-        const [key, ...valueParts] = line.split(":");
-        if (key && valueParts.length > 0) {
-            const value = valueParts.join(":").trim().replace(/^["']|["']$/g, "");
-            metadata[key.trim()] = value;
+        const trimmedLine = line.trim();
+        if (trimmedLine && !trimmedLine.startsWith('#')) {
+            const colonIndex = trimmedLine.indexOf(':');
+            if (colonIndex > 0) {
+                const key = trimmedLine.substring(0, colonIndex).trim();
+                const value = trimmedLine.substring(colonIndex + 1).trim().replace(/^["']|["']$/g, "");
+                if (key && value) {
+                    metadata[key] = value;
+                }
+            }
         }
     });
 
@@ -61,8 +69,10 @@ export function parseSkillMetadata(skillPath: string): SkillMetadata {
     fs.closeSync(stream);
 
     const content = buffer.toString('utf8', 0, bytesRead);
+    // 处理不同的换行符格式
+    const normalizedContent = content.replace(/\r\n/g, '\n').replace(/\r/g, '\n');
     const frontmatterRegex = /^---\n([\s\S]*?)\n---\n/;
-    const match = content.match(frontmatterRegex);
+    const match = normalizedContent.match(frontmatterRegex);
 
     if (!match) {
         // 如果截取部分没匹配到，尝试读取全文解析（容错）
@@ -74,10 +84,16 @@ export function parseSkillMetadata(skillPath: string): SkillMetadata {
     const yamlContent = match[1];
     const metadata: any = {};
     yamlContent.split("\n").forEach((line) => {
-        const [key, ...valueParts] = line.split(":");
-        if (key && valueParts.length > 0) {
-            const value = valueParts.join(":").trim().replace(/^["']|["']$/g, "");
-            metadata[key.trim()] = value;
+        const trimmedLine = line.trim();
+        if (trimmedLine && !trimmedLine.startsWith('#')) {
+            const colonIndex = trimmedLine.indexOf(':');
+            if (colonIndex > 0) {
+                const key = trimmedLine.substring(0, colonIndex).trim();
+                const value = trimmedLine.substring(colonIndex + 1).trim().replace(/^["']|["']$/g, "");
+                if (key && value) {
+                    metadata[key] = value;
+                }
+            }
         }
     });
 

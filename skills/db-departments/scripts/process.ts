@@ -35,13 +35,16 @@ function getDbToolPath(): string {
         return process.env.DB_TOOL_PATH;
     }
 
-    const rootDir = path.resolve(__dirname, "../../../");
+    const isWindows = process.platform === 'win32';
+    const exeExt = isWindows ? '.exe' : '';
+    const toolName = `db-tool${exeExt}`;
+
     const possiblePaths = [
         // 相对于当前脚本路径
-        path.join(__dirname, "../../../tools/db-tool/target/release/db-tool"),
+        path.join(__dirname, "../../../tools/db-tool/target/release", toolName),
         // 相对于项目根目录
-        path.join(process.cwd(), "tools/db-tool/target/release/db-tool"),
-        path.join(process.cwd(), "../../tools/db-tool/target/release/db-tool"),
+        path.join(process.cwd(), "tools/db-tool/target/release", toolName),
+        path.join(process.cwd(), "../../tools/db-tool/target/release", toolName),
     ];
 
     for (const p of possiblePaths) {
@@ -51,7 +54,7 @@ function getDbToolPath(): string {
     }
 
     // 回退方案：如果没找到，返回一个相对于项目根目录的路径
-    return path.join(process.cwd(), "tools/db-tool/target/release/db-tool");
+    return path.join(process.cwd(), "tools/db-tool/target/release", toolName);
 }
 
 /**
@@ -167,7 +170,7 @@ export async function execute(params: DepartmentParams, config?: RunnableConfig)
         // 设置环境变量
         const env = {
             ...process.env,
-            DATABASE_URL: "postgres://postgres:postgres@localhost/personnel_db"
+            DATABASE_URL: process.env.DATABASE_URL || "postgres://postgres:postgres@localhost:5432/personnel_db"
         };
 
         const { stdout, stderr } = await execAsync(command, {
@@ -196,8 +199,19 @@ export async function execute(params: DepartmentParams, config?: RunnableConfig)
 
         console.log("[db-departments] 输出:", stdout);
 
-        // 解析 JSON 输出
-        const result = JSON.parse(stdout.trim());
+        // 解析 JSON 输出 - 尝试提取 JSON（以防有干扰输出）
+        let result;
+        const trimmedStdout = stdout.trim();
+        try {
+            result = JSON.parse(trimmedStdout);
+        } catch (e) {
+            const jsonMatch = trimmedStdout.match(/\{[\s\S]*\}/);
+            if (jsonMatch) {
+                result = JSON.parse(jsonMatch[0]);
+            } else {
+                throw new Error(`无法解析工具输出为 JSON: ${trimmedStdout}`);
+            }
+        }
 
         // 对于 list 操作，格式化输出为简洁表格
         if (action === "list" && result.success && result.data) {

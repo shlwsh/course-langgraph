@@ -1,0 +1,4 @@
+﻿Path: e:\work\trae\claudecode\bun-langgraph\tools\db-tool\target\release\db-tool
+Exists: false
+Path with .exe: e:\work\trae\claudecode\bun-langgraph\tools\db-tool\target\release\db-tool.exe
+Exists with .exe: true
