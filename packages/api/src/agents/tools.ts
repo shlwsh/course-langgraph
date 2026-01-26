@@ -149,8 +149,15 @@ export async function loadSkillTools() {
                                 logger.debug("检测到标准格式返回", {
                                     dataLength: dataStr.length,
                                     hasTable: dataStr.includes('|---|'),
-                                    hasTree: dataStr.includes('├──')
+                                    hasTree: dataStr.includes('├──'),
+                                    hasCodeBlock: dataStr.includes('```')
                                 });
+                                
+                                // 如果已经包含代码块标记，直接返回
+                                if (dataStr.includes('```')) {
+                                    return dataStr;
+                                }
+                                
                                 // 检测树形结构特征 - 包装在代码块中
                                 if (dataStr.includes('├──') || dataStr.includes('└──')) {
                                     return '```\n' + dataStr + '\n```';
@@ -164,6 +171,12 @@ export async function loadSkillTools() {
                             // 检查是否有 data 字段
                             if (result.output.data && typeof result.output.data === 'string') {
                                 const dataStr = result.output.data;
+                                
+                                // 如果已经包含代码块标记，直接返回
+                                if (dataStr.includes('```')) {
+                                    return dataStr;
+                                }
+                                
                                 // 检测树形结构特征 - 包装在代码块中
                                 if (dataStr.includes('├──') || dataStr.includes('└──')) {
                                     return '```\n' + dataStr + '\n```';
@@ -178,6 +191,12 @@ export async function loadSkillTools() {
                         }
                         // 如果是字符串，检查格式
                         const outputStr = String(result.output);
+                        
+                        // 如果已经包含代码块标记，直接返回
+                        if (outputStr.includes('```')) {
+                            return outputStr;
+                        }
+                        
                         // 树形结构 - 包装在代码块中
                         if (outputStr.includes('├──') || outputStr.includes('└──')) {
                             return '```\n' + outputStr + '\n```';

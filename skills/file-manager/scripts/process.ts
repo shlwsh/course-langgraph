@@ -28,8 +28,7 @@ interface FileInfo {
 
 // 简单的安全检查：确保路径在项目根目录下
 function resolvePath(p: string): string {
-    // 从 packages/api 向上两级到达项目根目录
-    const projectRoot = path.resolve(process.cwd(), '../..');
+    const projectRoot = process.cwd();
     return path.resolve(projectRoot, p);
 }
 
@@ -45,7 +44,7 @@ function formatSize(bytes: number): string {
 function getFileInfo(filePath: string, basePath: string = ''): FileInfo {
     const stats = fs.statSync(filePath);
     const relativePath = basePath ? path.relative(basePath, filePath) : path.basename(filePath);
-    
+
     return {
         name: path.basename(filePath),
         type: stats.isDirectory() ? 'directory' : stats.isSymbolicLink() ? 'symlink' : 'file',
@@ -58,24 +57,24 @@ function getFileInfo(filePath: string, basePath: string = ''): FileInfo {
 // 递归列出目录内容
 function listDirectoryRecursive(dirPath: string, basePath: string, maxDepth: number = 3, currentDepth: number = 0): FileInfo[] {
     if (currentDepth >= maxDepth) return [];
-    
+
     const results: FileInfo[] = [];
-    
+
     try {
         const items = fs.readdirSync(dirPath);
-        
+
         for (const item of items) {
             // 跳过常见的忽略目录
             if (['.git', 'node_modules', '.DS_Store', 'dist', 'build', '.next', 'target'].includes(item)) {
                 continue;
             }
-            
+
             const fullPath = path.join(dirPath, item);
-            
+
             try {
                 const info = getFileInfo(fullPath, basePath);
                 results.push(info);
-                
+
                 if (info.type === 'directory') {
                     const children = listDirectoryRecursive(fullPath, basePath, maxDepth, currentDepth + 1);
                     results.push(...children);
@@ -88,28 +87,28 @@ function listDirectoryRecursive(dirPath: string, basePath: string, maxDepth: num
     } catch (err) {
         console.error(`[file-manager] Error reading directory: ${dirPath}`, err);
     }
-    
+
     return results;
 }
 
 // 生成树形结构字符串
 function generateTree(dirPath: string, prefix: string = '', isLast: boolean = true, maxDepth: number = 3, currentDepth: number = 0): string {
     if (currentDepth >= maxDepth) return '';
-    
+
     const stats = fs.statSync(dirPath);
     const name = path.basename(dirPath);
     const connector = isLast ? '└── ' : '├── ';
-    
+
     let result = prefix + connector + name;
-    
+
     if (stats.isDirectory()) {
         result += '/';
     } else if (stats.isFile()) {
         result += ` (${formatSize(stats.size)})`;
     }
-    
+
     result += '\n';
-    
+
     if (stats.isDirectory()) {
         try {
             const items = fs.readdirSync(dirPath)
@@ -123,12 +122,12 @@ function generateTree(dirPath: string, prefix: string = '', isLast: boolean = tr
                     if (!aIsDir && bIsDir) return 1;
                     return a.localeCompare(b);
                 });
-            
+
             items.forEach((item, index) => {
                 const fullPath = path.join(dirPath, item);
                 const isLastItem = index === items.length - 1;
                 const newPrefix = prefix + (isLast ? '    ' : '│   ');
-                
+
                 try {
                     result += generateTree(fullPath, newPrefix, isLastItem, maxDepth, currentDepth + 1);
                 } catch (err) {
@@ -139,7 +138,7 @@ function generateTree(dirPath: string, prefix: string = '', isLast: boolean = tr
             console.error(`[file-manager] Error reading directory: ${dirPath}`, err);
         }
     }
-    
+
     return result;
 }
 
@@ -168,14 +167,14 @@ export async function execute(params: FileManagerParams): Promise<FileManagerRes
                 if (!stats.isDirectory()) {
                     return { success: false, error: "Path is not a directory" };
                 }
-                
+
                 if (recursive) {
                     // 递归列出所有文件和目录
                     const allFiles = listDirectoryRecursive(resolvedPath, resolvedPath, maxDepth);
-                    
+
                     if (detailed) {
-                        return { 
-                            success: true, 
+                        return {
+                            success: true,
                             data: {
                                 path: resolvedPath,
                                 totalItems: allFiles.length,
@@ -183,22 +182,22 @@ export async function execute(params: FileManagerParams): Promise<FileManagerRes
                             }
                         };
                     } else {
-                        return { 
-                            success: true, 
+                        return {
+                            success: true,
                             data: allFiles.map(f => f.path)
                         };
                     }
                 } else {
                     // 只列出当前目录
                     const files = fs.readdirSync(resolvedPath);
-                    
+
                     if (detailed) {
                         const fileInfos = files.map(f => {
                             const fullPath = path.join(resolvedPath, f);
                             return getFileInfo(fullPath);
                         });
-                        return { 
-                            success: true, 
+                        return {
+                            success: true,
                             data: {
                                 path: resolvedPath,
                                 totalItems: fileInfos.length,
@@ -209,7 +208,7 @@ export async function execute(params: FileManagerParams): Promise<FileManagerRes
                         return { success: true, data: files };
                     }
                 }
-            
+
             case 'tree':
                 if (!fs.existsSync(resolvedPath)) {
                     return { success: false, error: "Directory does not exist" };
@@ -218,13 +217,13 @@ export async function execute(params: FileManagerParams): Promise<FileManagerRes
                 if (!treeStats.isDirectory()) {
                     return { success: false, error: "Path is not a directory" };
                 }
-                
-                const treeOutput = path.basename(resolvedPath) + '/\n' + 
+
+                const treeOutput = path.basename(resolvedPath) + '/\n' +
                     generateTree(resolvedPath, '', true, maxDepth, 0).split('\n').slice(1).join('\n');
-                
-                return { 
-                    success: true, 
-                    data: treeOutput
+
+                return {
+                    success: true,
+                    data: "\n```text\n" + treeOutput + "\n```"
                 };
 
             case 'read':
