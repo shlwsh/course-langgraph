@@ -16,6 +16,11 @@
         "isolatedModules": true,
         "noEmit": true,
         "jsx": "preserve",
+        /* Path mapping */
+        "baseUrl": ".",
+        "paths": {
+            "@/*": ["src/*"]
+        },
         /* Strictness */
         "strict": true,
         "noUnusedLocals": true,

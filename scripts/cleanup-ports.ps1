@@ -22,7 +22,7 @@ if (Test-Path ".env") {
     }
 }
 
-$PORTS = @($API_PORT, $WEB_PORT)
+$PORTS = @($API_PORT, $WEB_PORT, 3001)
 
 foreach ($PORT in $PORTS) {
     # 查找占用端口的进程

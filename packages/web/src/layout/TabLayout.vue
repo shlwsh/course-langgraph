@@ -4,6 +4,7 @@ import { useRoute, useRouter } from 'vue-router'
 import { tabState, useTabs, type Tab } from '../store/tabStore'
 import { X, MessageSquare, Activity, Search, Box } from 'lucide-vue-next'
 import AppSidebar from '../components/AppSidebar.vue'
+import VersionDisplay from '../components/VersionDisplay.vue'
 import { useTheme } from '../store/themeStore'
 
 const route = useRoute()
@@ -99,6 +100,16 @@ const resolveIcon = (iconName?: string) => {
                 <component :is="Component" :key="route.fullPath" />
             </keep-alive>
         </router-view>
+        </div>
+
+        <!-- Footer with Version Display -->
+        <div class="app-footer">
+            <VersionDisplay 
+                display-format="short" 
+                position="footer" 
+                :show-details-link="true"
+                :refresh-interval="300000"
+            />
         </div>
     </div>
 
@@ -198,6 +209,16 @@ const resolveIcon = (iconName?: string) => {
     overflow: hidden;
     position: relative;
     background: var(--bg-primary);
+}
+
+.app-footer {
+    display: flex;
+    align-items: center;
+    justify-content: flex-end;
+    padding: 8px 16px;
+    background: var(--bg-secondary);
+    border-top: 1px solid var(--border);
+    min-height: 32px;
 }
 
 .context-menu {

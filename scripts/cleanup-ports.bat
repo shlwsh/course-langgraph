@@ -74,6 +74,32 @@ if "%found_web%"=="false" (
     echo 稳定: 端口 %WEB_PORT% 已经空闲
 )
 
+REM 清理 3001 端口
+echo.
+echo 检查端口 3001...
+set "found_extra=false"
+for /f "tokens=1,2,3,4,5" %%a in ('netstat -ano ^| findstr ":3001 " ^| findstr "LISTENING"') do (
+    if not "%%e"=="0" (
+        set "found_extra=true"
+        echo 发现进程 %%e 占用端口 3001. 正在强制清理...
+        taskkill /PID %%e /F /T >nul 2>&1
+        if !errorlevel! equ 0 (
+            echo ✅ 成功清理端口 3001 ^(PID: %%e^)
+        ) else (
+            echo ❌ 清理端口 3001 ^(PID: %%e^) 失败，尝试强制终止...
+            wmic process where "ProcessId=%%e" delete >nul 2>&1
+            if !errorlevel! equ 0 (
+                echo ✅ 强制清理端口 3001 ^(PID: %%e^) 成功
+            ) else (
+                echo ❌ 无法清理端口 3001 ^(PID: %%e^)
+            )
+        )
+    )
+)
+if "%found_extra%"=="false" (
+    echo 稳定: 端口 3001 已经空闲
+)
+
 echo.
 echo ✨ 所有清理操作已完成
 pause

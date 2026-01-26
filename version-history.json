@@ -1,0 +1,15 @@
+{
+  "versions": [
+    {
+      "version": "10.20260126.001",
+      "majorVersion": 10,
+      "date": "20260126",
+      "sequence": 1,
+      "timestamp": "2026-01-26T10:30:00.000Z",
+      "description": "系统初始版本"
+    }
+  ],
+  "currentVersion": "10.20260126.001",
+  "lastUpdated": "2026-01-26T10:30:00.000Z",
+  "totalCount": 1
+}

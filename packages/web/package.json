@@ -15,6 +15,7 @@
         "lucide-vue-next": "^0.563.0",
         "markdown-it": "^14.1.0",
         "mermaid": "^11.12.2",
+        "pinia": "^2.1.7",
         "svg-pan-zoom": "^3.6.2",
         "vue": "^3.4.0",
         "vue-router": "^4.6.4"

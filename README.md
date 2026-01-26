@@ -134,6 +134,8 @@ description: "技能描述"
 
 ## 📖 详细文档
 
+- [版本管理规则](./docs/version-management-rules.md) - 项目版本号规范和管理流程
+- [版本管理快速参考](./docs/version-quick-reference.md) - 版本管理常用命令和API
 - [项目工具开发规范](./docs/conventions/tools.md)
 - [MCP 服务技术架构](./mcp-server-personnel/README.md)
 - [技术架构说明](./ARCHITECTURE.md)
@@ -145,7 +147,6 @@ description: "技能描述"
 - [日志系统实现](./docs/log-system-implementation.md)
 - [Agent 状态图逻辑分析](./docs/agent-graph-analysis.md)
 - [数据自动同步指南](./docs/DATA_SYNC_GUIDE.md)
-- [Agent 状态图逻辑分析](./docs/agent-graph-analysis.md)
 
 ---
 
@@ -157,3 +158,16 @@ bun run clean         # 端口清理
 bun run savesession   # 总结并保存会话 (工作流: /savesession)
 bun run loadsession    # 加载最近会话 (工作流: /loadsession)
 ```
+
+---
+
+## 📋 版本信息
+
+**当前版本**: 10.20260126.001
+
+版本号格式: `主版本.日期.序号`
+- 主版本: 10 (固定)
+- 日期: YYYYMMDD 格式
+- 序号: 001-999 (同日递增)
+
+详细版本管理规则请参考 [版本管理文档](./docs/version-management-rules.md)。

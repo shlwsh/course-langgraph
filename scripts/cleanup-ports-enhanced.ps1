@@ -24,7 +24,7 @@ if (Test-Path ".env") {
 
 Write-Host "检查端口: API_PORT=$API_PORT, WEB_PORT=$WEB_PORT" -ForegroundColor Gray
 
-$PORTS = @($API_PORT, $WEB_PORT)
+$PORTS = @($API_PORT, $WEB_PORT, 3001)
 
 function Kill-ProcessOnPort {
     param([int]$Port)

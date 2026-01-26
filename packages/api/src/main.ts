@@ -8,6 +8,8 @@ import { logger, config } from './config/index'
 import { getOrCreateSession, appendToSession, getSessionMessages, getSessionStats, generateSessionId, setSessionMessages } from './session'
 import { monitor } from './monitor'
 import { getLocalISOTime } from './utils/helpers'
+import { versionApi } from './version/version-api'
+import { initializeVersionConfig } from './config/version'
 import * as fs from 'fs'
 import * as path from 'path'
 import { validateAllTools } from './utils/tool-validator'
@@ -276,7 +278,9 @@ api.post('/session/import', async (c: Context) => {
 // 挂载监控路由
 api.route('/monitor', monitor)
 
-// 挂载 API
+// 挂载版本管理路由
+api.route('/version', versionApi)
+
 // 挂载 API
 app.route('/', api)
 
@@ -304,6 +308,11 @@ app.get('/monitor/trace/:id', async (c: Context) => {
 
 // 4. SPA 路由支持
 app.get('*', serveStatic({ path: '../../packages/web/dist/index.html' }))
+
+// 初始化版本系统
+await initializeVersionConfig().catch(err => {
+    logger.warn('版本系统初始化失败', { error: err.message });
+});
 
 // 启动前效验工具
 await validateAllTools([

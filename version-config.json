@@ -1,0 +1,7 @@
+{
+  "majorVersion": 10,
+  "dateFormat": "YYYYMMDD",
+  "sequenceLength": 3,
+  "maxHistoryCount": 100,
+  "enableBackup": true
+}

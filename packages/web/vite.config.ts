@@ -8,6 +8,11 @@ export default defineConfig(({ mode }) => {
 
     return {
         plugins: [vue()],
+        resolve: {
+            alias: {
+                '@': path.resolve(__dirname, './src')
+            }
+        },
         server: {
             port: parseInt(env.WEB_PORT || '5173'),
             proxy: {
