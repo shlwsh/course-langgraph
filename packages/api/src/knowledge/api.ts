@@ -1,9 +1,15 @@
 import { Hono, type Context } from 'hono';
+import { streamSSE } from 'hono/streaming';
 import { logger } from '../config/index';
 import { knowledgeService } from './service';
-import type { CreateDatasetInput, UpdateDatasetInput } from './types';
+import { documentService, searchService } from './index';
+import type { CreateDatasetInput, UpdateDatasetInput, ProcessingStatus } from './types';
 
 export const knowledgeApi = new Hono();
+
+// ============================================
+// 知识库管理 API
+// ============================================
 
 /**
  * 获取所有知识库
@@ -207,3 +213,296 @@ knowledgeApi.delete('/datasets/:id', async (c: Context) => {
         }, 500);
     }
 });
+
+// ============================================
+// 文档管理 API
+// ============================================
+
+/**
+ * 获取知识库的文档列表
+ * GET /api/datasets/:datasetId/documents
+ */
+knowledgeApi.get('/datasets/:datasetId/documents', async (c: Context) => {
+    try {
+        const datasetId = c.req.param('datasetId');
+        const status = c.req.query('status');
+
+        // 验证知识库是否存在
+        const dataset = knowledgeService.getDatasetById(datasetId);
+        if (!dataset) {
+            return c.json({
+                success: false,
+                error: '知识库不存在'
+            }, 404);
+        }
+
+        // 从数据库获取文档列表
+        const documents = await documentService.listDocuments(
+            datasetId,
+            status as ProcessingStatus | undefined
+        );
+
+        return c.json({
+            success: true,
+            data: {
+                documents,
+                total: documents.length
+            }
+        });
+    } catch (error: any) {
+        logger.error('获取文档列表失败', { error: error.message });
+        return c.json({
+            success: false,
+            error: error.message
+        }, 500);
+    }
+});
+
+/**
+ * 上传文档
+ * POST /api/datasets/:datasetId/documents
+ */
+knowledgeApi.post('/datasets/:datasetId/documents', async (c: Context) => {
+    try {
+        const datasetId = c.req.param('datasetId');
+
+        // 验证知识库是否存在
+        const dataset = knowledgeService.getDatasetById(datasetId);
+        if (!dataset) {
+            return c.json({
+                success: false,
+                error: '知识库不存在'
+            }, 404);
+        }
+
+        // 获取上传的文件
+        const formData = await c.req.formData();
+        const files = formData.getAll('files');
+
+        if (!files || files.length === 0) {
+            return c.json({
+                success: false,
+                error: '请选择要上传的文件'
+            }, 400);
+        }
+
+        logger.info('开始上传文档', { datasetId, fileCount: files.length });
+
+        // 批量上传文档
+        const fileList = files.map((file: any) => ({
+            file: file as Blob,
+            filename: file.name || 'unknown'
+        }));
+
+        const result = await documentService.batchUpload(datasetId, fileList);
+
+        return c.json({
+            success: true,
+            data: result,
+            message: `成功上传 ${result.successful} 个文档${result.failed > 0 ? `, ${result.failed} 个失败` : ''}`
+        }, 201);
+    } catch (error: any) {
+        logger.error('上传文档失败', { error: error.message });
+        return c.json({
+            success: false,
+            error: error.message
+        }, 500);
+    }
+});
+
+/**
+ * 获取文档详情
+ * GET /api/documents/:id
+ */
+knowledgeApi.get('/documents/:id', async (c: Context) => {
+    try {
+        const id = c.req.param('id');
+
+        // 从数据库获取文档详情
+        const document = await documentService.getDocument(id);
+
+        if (!document) {
+            return c.json({
+                success: false,
+                error: '文档不存在'
+            }, 404);
+        }
+
+        return c.json({
+            success: true,
+            data: document
+        });
+    } catch (error: any) {
+        logger.error('获取文档详情失败', { error: error.message });
+        return c.json({
+            success: false,
+            error: error.message
+        }, 500);
+    }
+});
+
+/**
+ * 删除文档
+ * DELETE /api/documents/:id
+ */
+knowledgeApi.delete('/documents/:id', async (c: Context) => {
+    try {
+        const id = c.req.param('id');
+
+        // 删除文档
+        const success = await documentService.deleteDocument(id);
+
+        if (!success) {
+            return c.json({
+                success: false,
+                error: '文档不存在'
+            }, 404);
+        }
+
+        logger.info('文档删除成功', { id });
+
+        return c.json({
+            success: true,
+            message: '文档删除成功'
+        });
+    } catch (error: any) {
+        logger.error('删除文档失败', { error: error.message });
+        return c.json({
+            success: false,
+            error: error.message
+        }, 500);
+    }
+});
+
+/**
+ * 重新处理文档
+ * POST /api/documents/:id/reprocess
+ */
+knowledgeApi.post('/documents/:id/reprocess', async (c: Context) => {
+    try {
+        const id = c.req.param('id');
+
+        // 重新处理文档
+        await documentService.reprocessDocument(id);
+
+        logger.info('文档重新处理已启动', { id });
+
+        return c.json({
+            success: true,
+            message: '文档重新处理已启动'
+        });
+    } catch (error: any) {
+        logger.error('重新处理文档失败', { error: error.message });
+        return c.json({
+            success: false,
+            error: error.message
+        }, 500);
+    }
+});
+
+// ============================================
+// 搜索 API
+// ============================================
+
+/**
+ * 搜索文档
+ * POST /api/search
+ */
+knowledgeApi.post('/search', async (c: Context) => {
+    try {
+        const body = await c.req.json();
+        const { query, datasetIds, filters, options } = body;
+
+        if (!query || !query.trim()) {
+            return c.json({
+                success: false,
+                error: '搜索关键词不能为空'
+            }, 400);
+        }
+
+        logger.info('执行搜索', { query, datasetIds });
+
+        // 执行搜索
+        const result = await searchService.search({
+            query,
+            datasetIds,
+            filters,
+            options
+        });
+
+        return c.json({
+            success: true,
+            data: result
+        });
+    } catch (error: any) {
+        logger.error('搜索失败', { error: error.message });
+        return c.json({
+            success: false,
+            error: error.message
+        }, 500);
+    }
+});
+
+/**
+ * 流式搜索 (SSE)
+ * POST /api/search/stream
+ */
+knowledgeApi.post('/search/stream', async (c: Context) => {
+    try {
+        const body = await c.req.json();
+        const { query, datasetIds, filters, options } = body;
+
+        if (!query || !query.trim()) {
+            return c.json({
+                success: false,
+                error: '搜索关键词不能为空'
+            }, 400);
+        }
+
+        logger.info('执行流式搜索', { query, datasetIds });
+
+        return streamSSE(c, async (stream) => {
+            try {
+                // 发送开始事件
+                await stream.writeSSE({
+                    event: 'start',
+                    data: JSON.stringify({
+                        query,
+                        searchMode: options?.searchMode || 'hybrid'
+                    })
+                });
+
+                // 流式搜索
+                for await (const result of searchService.streamSearch({ query, datasetIds, filters, options })) {
+                    await stream.writeSSE({
+                        event: 'result',
+                        data: JSON.stringify(result)
+                    });
+                }
+
+                // 发送完成事件
+                await stream.writeSSE({
+                    event: 'end',
+                    data: JSON.stringify({
+                        totalResults: 0,
+                        searchTime: 0
+                    })
+                });
+            } catch (error: any) {
+                await stream.writeSSE({
+                    event: 'error',
+                    data: JSON.stringify({
+                        error: error.message
+                    })
+                });
+            }
+        });
+    } catch (error: any) {
+        logger.error('流式搜索失败', { error: error.message });
+        return c.json({
+            success: false,
+            error: error.message
+        }, 500);
+    }
+});
+
