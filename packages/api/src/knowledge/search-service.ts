@@ -99,13 +99,13 @@ export class SearchService {
           d.original_filename,
           d.file_type,
           d.extracted_metadata,
-          ts_rank(to_tsvector('english', c.content), plainto_tsquery('english', $1)) as search_rank
+          ts_rank(to_tsvector('english', c.content), plainto_tsquery('english', $1)) as rank_score
         FROM document_chunks c
         JOIN knowledge_documents d ON c.document_id = d.id
         WHERE to_tsvector('english', c.content) @@ plainto_tsquery('english', $1)
           ${datasetFilter}
           AND d.processing_status = 'completed'
-        ORDER BY search_rank DESC
+        ORDER BY ts_rank(to_tsvector('english', c.content), plainto_tsquery('english', $1)) DESC
         LIMIT 100
       `;
 
@@ -114,7 +114,7 @@ export class SearchService {
             return result.rows.map(row => ({
                 documentId: row.document_id,
                 chunkId: row.chunk_id,
-                score: parseFloat(row.search_rank),
+                score: parseFloat(row.rank_score),
                 content: row.content,
                 metadata: {
                     filename: row.original_filename,
@@ -122,8 +122,8 @@ export class SearchService {
                     chunkIndex: row.chunk_index,
                     documentMetadata: row.extracted_metadata,
                     relevanceFactors: {
-                        keywordScore: parseFloat(row.search_rank),
-                        combinedScore: parseFloat(row.search_rank),
+                        keywordScore: parseFloat(row.rank_score),
+                        combinedScore: parseFloat(row.rank_score),
                     },
                 },
             }));
@@ -162,7 +162,7 @@ export class SearchService {
           d.original_filename,
           d.file_type,
           d.extracted_metadata,
-          ts_rank(to_tsvector('english', p.content), plainto_tsquery('english', $1)) as search_rank,
+          ts_rank(to_tsvector('english', p.content), plainto_tsquery('english', $1)) as rank_score,
           CASE 
             WHEN $1 = ANY(p.semantic_tags) THEN 2.0
             ELSE 1.0
@@ -175,14 +175,14 @@ export class SearchService {
         )
           ${datasetFilter}
           AND d.processing_status = 'completed'
-        ORDER BY (search_rank * tag_boost) DESC
+        ORDER BY (ts_rank(to_tsvector('english', p.content), plainto_tsquery('english', $1)) * CASE WHEN $1 = ANY(p.semantic_tags) THEN 2.0 ELSE 1.0 END) DESC
         LIMIT 100
       `;
 
             const result = await client.query(sql, params);
 
             return result.rows.map(row => {
-                const score = parseFloat(row.search_rank) * parseFloat(row.tag_boost);
+                const score = parseFloat(row.rank_score) * parseFloat(row.tag_boost);
 
                 return {
                     documentId: row.document_id,
