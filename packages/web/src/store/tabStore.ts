@@ -41,6 +41,9 @@ export function useTabs() {
             title = 'Chat'
             icon = 'MessageSquare'
             closable = false // Don't close home/chat
+        } else if (route.path === '/knowledge') {
+            title = 'Knowledge'
+            icon = 'Database'
         } else if (route.path === '/monitor') {
             title = 'Monitor'
             icon = 'Activity'

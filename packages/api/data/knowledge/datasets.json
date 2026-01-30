@@ -1,0 +1,48 @@
+﻿[
+  {
+    "id": "dataset_1769769543200_knvhrw31v",
+    "name": "?????",
+    "description": "?????????",
+    "accessLevel": "private",
+    "indexingConfig": {
+      "chunkOverlap": 200,
+      "enableKeyword": true,
+      "enablePageIndex": true,
+      "searchWeights": {
+        "vectorWeight": 0.4,
+        "keywordWeight": 0.3,
+        "pageIndexWeight": 0.3
+      },
+      "chunkSize": 1000,
+      "enableVector": true,
+      "vectorModel": "text-embedding-ada-002"
+    },
+    "documentCount": 0,
+    "totalSize": 0,
+    "createdAt": "2026-01-30T10:39:03.200Z",
+    "updatedAt": "2026-01-30T10:39:03.200Z"
+  },
+  {
+    "id": "dataset_1769769731962_i3lzmbtpt",
+    "name": "demo",
+    "description": "demo",
+    "accessLevel": "public",
+    "indexingConfig": {
+      "enableVector": true,
+      "enablePageIndex": true,
+      "enableKeyword": true,
+      "vectorModel": "text-embedding-ada-002",
+      "chunkSize": 1000,
+      "chunkOverlap": 200,
+      "searchWeights": {
+        "vectorWeight": 0.4,
+        "keywordWeight": 0.3,
+        "pageIndexWeight": 0.3
+      }
+    },
+    "documentCount": 0,
+    "totalSize": 0,
+    "createdAt": "2026-01-30T10:42:11.962Z",
+    "updatedAt": "2026-01-30T10:42:11.962Z"
+  }
+]

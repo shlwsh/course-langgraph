@@ -1,5 +1,6 @@
 import { exec } from 'child_process';
 import { promisify } from 'util';
+import * as path from 'path';
 import { logger } from '../config/index';
 
 const execAsync = promisify(exec);
@@ -14,9 +15,21 @@ export interface ValidationResult {
 /**
  * 校验工具是否正常运行
  */
-export async function validateTool(name: string, path: string, checkCommand: string = 'check'): Promise<ValidationResult> {
+export async function validateTool(name: string, toolPath: string, checkCommand: string = 'check'): Promise<ValidationResult> {
     try {
-        const { stdout } = await execAsync(`${path} ${checkCommand}`, {
+        // 规范化路径：将相对路径转换为绝对路径
+        const resolvedPath = path.resolve(toolPath);
+
+        // 在 Windows 上，如果路径包含空格，需要用引号包裹
+        const quotedPath = process.platform === 'win32'
+            ? `"${resolvedPath}"`
+            : resolvedPath;
+
+        const command = `${quotedPath} ${checkCommand}`;
+
+        logger.debug(`执行工具效验命令`, { name, command });
+
+        const { stdout } = await execAsync(command, {
             env: { ...process.env }
         });
         const response = JSON.parse(stdout);

@@ -2,7 +2,7 @@
 import { ref, watch, onMounted } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { tabState, useTabs, type Tab } from '../store/tabStore'
-import { X, MessageSquare, Activity, Search, Box } from 'lucide-vue-next'
+import { X, MessageSquare, Activity, Search, Box, Database } from 'lucide-vue-next'
 import AppSidebar from '../components/AppSidebar.vue'
 import VersionDisplay from '../components/VersionDisplay.vue'
 import { useTheme } from '../store/themeStore'
@@ -66,6 +66,7 @@ const resolveIcon = (iconName?: string) => {
     if (iconName === 'MessageSquare') return MessageSquare
     if (iconName === 'Activity') return Activity
     if (iconName === 'Search') return Search
+    if (iconName === 'Database') return Database
     return Box
 }
 </script>

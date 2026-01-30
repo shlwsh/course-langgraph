@@ -13,6 +13,7 @@ import { initializeVersionConfig } from './config/version'
 import * as fs from 'fs'
 import * as path from 'path'
 import { validateAllTools } from './utils/tool-validator'
+import { knowledgeApi } from './knowledge/api'
 
 const app = new Hono()
 
@@ -280,6 +281,9 @@ api.route('/monitor', monitor)
 
 // 挂载版本管理路由
 api.route('/version', versionApi)
+
+// 挂载知识库路由
+api.route('/', knowledgeApi)
 
 // 挂载 API
 app.route('/', api)
