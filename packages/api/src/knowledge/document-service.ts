@@ -404,7 +404,7 @@ export class DocumentService {
             }
 
             // 阶段6: 创建 PageIndex 条目 (如果启用)
-            if (indexingConfig.enablePageIndex && parsed.structure.sections.length > 0) {
+            if (indexingConfig.enablePageIndex && parsed.structure && parsed.structure.sections && parsed.structure.sections.length > 0) {
                 progressManager.sendProgress(
                     documentId,
                     'index',

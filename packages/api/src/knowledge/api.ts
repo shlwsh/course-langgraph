@@ -320,10 +320,29 @@ knowledgeApi.get('/documents/:documentId/progress', async (c: Context) => {
     const documentId = c.req.param('documentId');
     const { progressManager } = await import('./utils/progress-manager');
 
+    logger.info('SSE 连接请求', { documentId });
+
     return streamSSE(c, async (stream) => {
         try {
+            logger.info('SSE 流已建立', { documentId });
+
+            // 发送连接成功事件
+            await stream.writeSSE({
+                data: JSON.stringify({
+                    documentId,
+                    stage: 'connected',
+                    status: 'start',
+                    message: 'SSE 连接已建立',
+                    timestamp: new Date().toISOString()
+                }),
+                event: 'progress',
+                id: String(Date.now()),
+            });
+
             // 发送历史进度
             const history = progressManager.getProgress(documentId);
+            logger.info('发送历史进度', { documentId, historyCount: history.length });
+            
             for (const event of history) {
                 await stream.writeSSE({
                     data: JSON.stringify(event),
@@ -334,6 +353,8 @@ knowledgeApi.get('/documents/:documentId/progress', async (c: Context) => {
 
             // 监听新进度
             const listener = async (event: any) => {
+                logger.debug('发送进度事件', { documentId, stage: event.stage, status: event.status });
+                
                 await stream.writeSSE({
                     data: JSON.stringify(event),
                     event: 'progress',
@@ -342,6 +363,7 @@ knowledgeApi.get('/documents/:documentId/progress', async (c: Context) => {
 
                 // 完成或错误时关闭连接
                 if (event.stage === 'complete' || event.stage === 'error') {
+                    logger.info('文档处理完成，准备关闭 SSE', { documentId, stage: event.stage });
                     setTimeout(() => {
                         progressManager.off(`progress:${documentId}`, listener);
                         stream.close();
@@ -353,13 +375,33 @@ knowledgeApi.get('/documents/:documentId/progress', async (c: Context) => {
 
             // 客户端断开连接时清理
             c.req.raw.signal.addEventListener('abort', () => {
+                logger.info('客户端断开 SSE 连接', { documentId });
                 progressManager.off(`progress:${documentId}`, listener);
             });
 
-            // 保持连接
-            await stream.sleep(60000); // 60秒超时
+            // 保持连接 - 使用循环发送心跳
+            let keepAliveCount = 0;
+            while (keepAliveCount < 60) { // 60次，每次1秒，共60秒
+                await stream.sleep(1000);
+                keepAliveCount++;
+                
+                // 每10秒发送一次心跳
+                if (keepAliveCount % 10 === 0) {
+                    await stream.writeSSE({
+                        data: JSON.stringify({
+                            type: 'heartbeat',
+                            timestamp: new Date().toISOString()
+                        }),
+                        event: 'heartbeat',
+                        id: String(Date.now()),
+                    });
+                }
+            }
+
+            logger.info('SSE 连接超时关闭', { documentId });
+            progressManager.off(`progress:${documentId}`, listener);
         } catch (error: any) {
-            logger.error('SSE 连接错误', { documentId, error: error.message });
+            logger.error('SSE 连接错误', { documentId, error: error.message, stack: error.stack });
         }
     });
 });

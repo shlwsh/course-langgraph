@@ -1,10 +1,34 @@
 <template>
   <div class="upload-timeline">
     <div class="timeline-header">
-      <h4>{{ filename }}</h4>
+      <div class="header-left">
+        <div class="file-icon">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor">
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />
+          </svg>
+        </div>
+        <div class="header-info">
+          <h4>{{ filename }}</h4>
+          <div class="progress-summary">
+            <span class="progress-text">{{ progressText }}</span>
+            <span class="progress-percentage">{{ progressPercentage }}%</span>
+          </div>
+        </div>
+      </div>
       <span class="status-badge" :class="statusClass">
         {{ statusText }}
       </span>
+    </div>
+
+    <!-- 总体进度条 -->
+    <div class="overall-progress">
+      <div class="progress-bar">
+        <div class="progress-fill" :style="{ width: progressPercentage + '%' }"></div>
+      </div>
+      <div class="progress-stats">
+        <span>{{ completedStages }}/{{ totalStages }} 阶段完成</span>
+        <span v-if="totalDuration > 0">总耗时: {{ formatDuration(totalDuration) }}</span>
+      </div>
     </div>
 
     <div class="timeline-body">
@@ -24,30 +48,101 @@
             </svg>
             <div v-else class="spinner"></div>
           </div>
+          <div class="stage-number">{{ index + 1 }}</div>
         </div>
 
         <div class="timeline-content">
           <div class="content-header">
-            <span class="stage-name">{{ getStageName(event.stage) }}</span>
+            <div class="header-main">
+              <span class="stage-name">{{ getStageName(event.stage) }}</span>
+              <span class="stage-status" :class="`status-${event.status}`">
+                {{ getStatusText(event.status) }}
+              </span>
+            </div>
             <span class="timestamp">{{ formatTime(event.timestamp) }}</span>
           </div>
           
           <p class="message">{{ event.message }}</p>
           
-          <div v-if="event.duration" class="metadata">
-            <span class="duration">耗时: {{ formatDuration(event.duration) }}</span>
+          <!-- 进度信息 -->
+          <div v-if="event.progress !== undefined" class="stage-progress">
+            <div class="stage-progress-bar">
+              <div class="stage-progress-fill" :style="{ width: event.progress + '%' }"></div>
+            </div>
+            <span class="stage-progress-text">{{ event.progress }}%</span>
           </div>
 
-          <div v-if="event.metadata" class="metadata">
-            <span v-if="event.metadata.fileSize" class="meta-item">
-              大小: {{ formatSize(event.metadata.fileSize) }}
-            </span>
-            <span v-if="event.metadata.chunkCount" class="meta-item">
-              分块: {{ event.metadata.chunkCount }}
-            </span>
-            <span v-if="event.metadata.pageCount" class="meta-item">
-              页数: {{ event.metadata.pageCount }}
-            </span>
+          <!-- 元数据信息 -->
+          <div v-if="hasMetadata(event)" class="metadata-grid">
+            <div v-if="event.duration" class="meta-card">
+              <svg class="meta-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor">
+                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z" />
+              </svg>
+              <div class="meta-content">
+                <span class="meta-label">耗时</span>
+                <span class="meta-value">{{ formatDuration(event.duration) }}</span>
+              </div>
+            </div>
+
+            <div v-if="event.metadata?.fileSize" class="meta-card">
+              <svg class="meta-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor">
+                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M7 21h10a2 2 0 002-2V9.414a1 1 0 00-.293-.707l-5.414-5.414A1 1 0 0012.586 3H7a2 2 0 00-2 2v14a2 2 0 002 2z" />
+              </svg>
+              <div class="meta-content">
+                <span class="meta-label">文件大小</span>
+                <span class="meta-value">{{ formatSize(event.metadata.fileSize) }}</span>
+              </div>
+            </div>
+
+            <div v-if="event.metadata?.fileType" class="meta-card">
+              <svg class="meta-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor">
+                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M7 21a4 4 0 01-4-4V5a2 2 0 012-2h4a2 2 0 012 2v12a4 4 0 01-4 4zm0 0h12a2 2 0 002-2v-4a2 2 0 00-2-2h-2.343M11 7.343l1.657-1.657a2 2 0 012.828 0l2.829 2.829a2 2 0 010 2.828l-8.486 8.485M7 17h.01" />
+              </svg>
+              <div class="meta-content">
+                <span class="meta-label">文件类型</span>
+                <span class="meta-value">{{ event.metadata.fileType }}</span>
+              </div>
+            </div>
+
+            <div v-if="event.metadata?.chunkCount" class="meta-card">
+              <svg class="meta-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor">
+                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 6h16M4 10h16M4 14h16M4 18h16" />
+              </svg>
+              <div class="meta-content">
+                <span class="meta-label">分块数量</span>
+                <span class="meta-value">{{ event.metadata.chunkCount }}</span>
+              </div>
+            </div>
+
+            <div v-if="event.metadata?.pageCount" class="meta-card">
+              <svg class="meta-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor">
+                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />
+              </svg>
+              <div class="meta-content">
+                <span class="meta-label">页数</span>
+                <span class="meta-value">{{ event.metadata.pageCount }}</span>
+              </div>
+            </div>
+
+            <div v-if="event.metadata?.wordCount" class="meta-card">
+              <svg class="meta-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor">
+                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />
+              </svg>
+              <div class="meta-content">
+                <span class="meta-label">字数</span>
+                <span class="meta-value">{{ event.metadata.wordCount }}</span>
+              </div>
+            </div>
+
+            <div v-if="event.metadata?.filePath" class="meta-card full-width">
+              <svg class="meta-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor">
+                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 7v10a2 2 0 002 2h14a2 2 0 002-2V9a2 2 0 00-2-2h-6l-2-2H5a2 2 0 00-2 2z" />
+              </svg>
+              <div class="meta-content">
+                <span class="meta-label">存储路径</span>
+                <span class="meta-value path">{{ event.metadata.filePath }}</span>
+              </div>
+            </div>
           </div>
         </div>
       </div>
@@ -81,6 +176,7 @@ const statusText = computed(() => {
 });
 
 const stageNames: Record<string, string> = {
+  connected: '连接建立',
   upload: '文件上传',
   save: '保存文件',
   parse: '解析文档',
@@ -91,8 +187,61 @@ const stageNames: Record<string, string> = {
   error: '处理错误'
 };
 
+const statusTexts: Record<string, string> = {
+  start: '开始',
+  progress: '进行中',
+  complete: '完成',
+  error: '失败'
+};
+
+// 定义处理阶段顺序
+const stageOrder = ['upload', 'save', 'parse', 'chunk', 'embed', 'index', 'complete'];
+
+const totalStages = computed(() => stageOrder.length);
+
+const completedStages = computed(() => {
+  const completedSet = new Set<string>();
+  props.events.forEach(event => {
+    if (event.status === 'complete' && stageOrder.includes(event.stage)) {
+      completedSet.add(event.stage);
+    }
+  });
+  return completedSet.size;
+});
+
+const progressPercentage = computed(() => {
+  if (props.hasError) return 100;
+  if (props.isComplete) return 100;
+  return Math.round((completedStages.value / totalStages.value) * 100);
+});
+
+const progressText = computed(() => {
+  if (props.hasError) return '处理失败';
+  if (props.isComplete) return '所有阶段已完成';
+  
+  const lastEvent = props.events[props.events.length - 1];
+  if (lastEvent) {
+    return `正在${getStageName(lastEvent.stage)}`;
+  }
+  return '准备处理';
+});
+
+const totalDuration = computed(() => {
+  let total = 0;
+  props.events.forEach(event => {
+    if (event.duration && event.status === 'complete') {
+      total += event.duration;
+    }
+  });
+  return total;
+});
+
 function getStageName(stage: string): string {
   return stageNames[stage] || stage;
+}
+
+function getStatusText(status: string): string {
+  return statusTexts[status] || status;
 }
 
 function getItemClass(event: ProgressEvent): string {
@@ -113,7 +262,10 @@ function formatTime(timestamp: string): string {
 
 function formatDuration(ms: number): string {
   if (ms < 1000) return `${ms}ms`;
-  return `${(ms / 1000).toFixed(2)}s`;
+  if (ms < 60000) return `${(ms / 1000).toFixed(2)}s`;
+  const minutes = Math.floor(ms / 60000);
+  const seconds = ((ms % 60000) / 1000).toFixed(0);
+  return `${minutes}m ${seconds}s`;
 }
 
 function formatSize(bytes: number): string {
@@ -121,55 +273,142 @@ function formatSize(bytes: number): string {
   if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(2)}KB`;
   return `${(bytes / (1024 * 1024)).toFixed(2)}MB`;
 }
+
+function hasMetadata(event: ProgressEvent): boolean {
+  return !!(event.duration || event.metadata);
+}
 </script>
 
 <style scoped>
 .upload-timeline {
   background: white;
-  border-radius: 8px;
-  padding: 20px;
-  margin-bottom: 16px;
-  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.1);
+  border-radius: 12px;
+  padding: 24px;
+  margin-bottom: 20px;
+  box-shadow: 0 2px 12px rgba(0, 0, 0, 0.08);
+  border: 1px solid #e5e7eb;
 }
 
 .timeline-header {
   display: flex;
   justify-content: space-between;
-  align-items: center;
+  align-items: flex-start;
   margin-bottom: 20px;
-  padding-bottom: 12px;
-  border-bottom: 1px solid #e5e7eb;
+  padding-bottom: 16px;
+  border-bottom: 2px solid #f3f4f6;
 }
 
-.timeline-header h4 {
-  margin: 0;
+.header-left {
+  display: flex;
+  gap: 12px;
+  flex: 1;
+  min-width: 0;
+}
+
+.file-icon {
+  flex-shrink: 0;
+  width: 40px;
+  height: 40px;
+  background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+  border-radius: 8px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: white;
+}
+
+.file-icon svg {
+  width: 24px;
+  height: 24px;
+}
+
+.header-info {
+  flex: 1;
+  min-width: 0;
+}
+
+.header-info h4 {
+  margin: 0 0 6px 0;
   font-size: 16px;
   font-weight: 600;
   color: #1f2937;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.progress-summary {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 13px;
+}
+
+.progress-text {
+  color: #6b7280;
+}
+
+.progress-percentage {
+  font-weight: 600;
+  color: #3b82f6;
 }
 
 .status-badge {
-  padding: 4px 12px;
-  border-radius: 12px;
+  flex-shrink: 0;
+  padding: 6px 14px;
+  border-radius: 16px;
   font-size: 12px;
-  font-weight: 500;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.5px;
 }
 
 .status-processing {
-  background: #dbeafe;
+  background: linear-gradient(135deg, #dbeafe 0%, #bfdbfe 100%);
   color: #1e40af;
 }
 
 .status-complete {
-  background: #d1fae5;
+  background: linear-gradient(135deg, #d1fae5 0%, #a7f3d0 100%);
   color: #065f46;
 }
 
 .status-error {
-  background: #fee2e2;
+  background: linear-gradient(135deg, #fee2e2 0%, #fecaca 100%);
   color: #991b1b;
 }
 
+/* 总体进度条 */
+.overall-progress {
+  margin-bottom: 24px;
+  padding: 16px;
+  background: #f9fafb;
+  border-radius: 8px;
+}
+
+.progress-bar {
+  height: 8px;
+  background: #e5e7eb;
+  border-radius: 4px;
+  overflow: hidden;
+  margin-bottom: 8px;
+}
+
+.progress-fill {
+  height: 100%;
+  background: linear-gradient(90deg, #3b82f6 0%, #8b5cf6 100%);
+  border-radius: 4px;
+  transition: width 0.3s ease;
+}
+
+.progress-stats {
+  display: flex;
+  justify-content: space-between;
+  font-size: 12px;
+  color: #6b7280;
+}
+
+/* 时间轴主体 */
 .timeline-body {
   position: relative;
 }
@@ -177,18 +416,18 @@ function formatSize(bytes: number): string {
 .timeline-body::before {
   content: '';
   position: absolute;
-  left: 12px;
-  top: 0;
-  bottom: 0;
+  left: 16px;
+  top: 8px;
+  bottom: 8px;
   width: 2px;
-  background: #e5e7eb;
+  background: linear-gradient(180deg, #e5e7eb 0%, #f3f4f6 100%);
 }
 
 .timeline-item {
   position: relative;
   display: flex;
-  gap: 16px;
-  margin-bottom: 24px;
+  gap: 20px;
+  margin-bottom: 28px;
 }
 
 .timeline-item:last-child {
@@ -198,33 +437,39 @@ function formatSize(bytes: number): string {
 .timeline-marker {
   flex-shrink: 0;
   z-index: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
 }
 
 .marker-icon {
-  width: 24px;
-  height: 24px;
+  width: 32px;
+  height: 32px;
   border-radius: 50%;
   display: flex;
   align-items: center;
   justify-content: center;
   background: white;
-  border: 2px solid #e5e7eb;
+  border: 3px solid #e5e7eb;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.1);
+  transition: all 0.3s ease;
 }
 
 .marker-icon svg {
-  width: 14px;
-  height: 14px;
+  width: 16px;
+  height: 16px;
 }
 
 .status-complete .marker-icon {
-  background: #10b981;
+  background: linear-gradient(135deg, #10b981 0%, #059669 100%);
   border-color: #10b981;
   color: white;
 }
 
 .status-error .marker-icon,
 .is-error .marker-icon {
-  background: #ef4444;
+  background: linear-gradient(135deg, #ef4444 0%, #dc2626 100%);
   border-color: #ef4444;
   color: white;
 }
@@ -232,11 +477,25 @@ function formatSize(bytes: number): string {
 .status-start .marker-icon,
 .status-progress .marker-icon {
   border-color: #3b82f6;
+  background: linear-gradient(135deg, #dbeafe 0%, #bfdbfe 100%);
+}
+
+.stage-number {
+  font-size: 10px;
+  font-weight: 600;
+  color: #9ca3af;
+  background: #f3f4f6;
+  width: 20px;
+  height: 20px;
+  border-radius: 10px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
 }
 
 .spinner {
-  width: 12px;
-  height: 12px;
+  width: 16px;
+  height: 16px;
   border: 2px solid #3b82f6;
   border-top-color: transparent;
   border-radius: 50%;
@@ -250,13 +509,26 @@ function formatSize(bytes: number): string {
 .timeline-content {
   flex: 1;
   min-width: 0;
+  background: #f9fafb;
+  border-radius: 8px;
+  padding: 16px;
+  border: 1px solid #e5e7eb;
 }
 
 .content-header {
   display: flex;
   justify-content: space-between;
+  align-items: flex-start;
+  margin-bottom: 8px;
+  gap: 12px;
+}
+
+.header-main {
+  display: flex;
   align-items: center;
-  margin-bottom: 4px;
+  gap: 8px;
+  flex: 1;
+  min-width: 0;
 }
 
 .stage-name {
@@ -265,37 +537,158 @@ function formatSize(bytes: number): string {
   font-size: 14px;
 }
 
+.stage-status {
+  padding: 2px 8px;
+  border-radius: 4px;
+  font-size: 11px;
+  font-weight: 500;
+}
+
+.stage-status.status-start {
+  background: #dbeafe;
+  color: #1e40af;
+}
+
+.stage-status.status-progress {
+  background: #fef3c7;
+  color: #92400e;
+}
+
+.stage-status.status-complete {
+  background: #d1fae5;
+  color: #065f46;
+}
+
+.stage-status.status-error {
+  background: #fee2e2;
+  color: #991b1b;
+}
+
 .timestamp {
-  font-size: 12px;
-  color: #6b7280;
+  font-size: 11px;
+  color: #9ca3af;
+  font-weight: 500;
+  flex-shrink: 0;
 }
 
 .message {
-  margin: 0 0 8px 0;
+  margin: 0 0 12px 0;
   color: #4b5563;
   font-size: 13px;
+  line-height: 1.5;
 }
 
-.metadata {
+/* 阶段进度条 */
+.stage-progress {
   display: flex;
-  gap: 12px;
-  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 12px;
 }
 
-.meta-item,
-.duration {
-  font-size: 12px;
+.stage-progress-bar {
+  flex: 1;
+  height: 6px;
+  background: #e5e7eb;
+  border-radius: 3px;
+  overflow: hidden;
+}
+
+.stage-progress-fill {
+  height: 100%;
+  background: linear-gradient(90deg, #3b82f6 0%, #8b5cf6 100%);
+  border-radius: 3px;
+  transition: width 0.3s ease;
+}
+
+.stage-progress-text {
+  font-size: 11px;
+  font-weight: 600;
+  color: #3b82f6;
+  min-width: 35px;
+  text-align: right;
+}
+
+/* 元数据网格 */
+.metadata-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
+  gap: 8px;
+}
+
+.meta-card {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  background: white;
+  padding: 8px 12px;
+  border-radius: 6px;
+  border: 1px solid #e5e7eb;
+}
+
+.meta-card.full-width {
+  grid-column: 1 / -1;
+}
+
+.meta-icon {
+  width: 16px;
+  height: 16px;
   color: #6b7280;
-  background: #f3f4f6;
-  padding: 2px 8px;
-  border-radius: 4px;
+  flex-shrink: 0;
+}
+
+.meta-content {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+  flex: 1;
+}
+
+.meta-label {
+  font-size: 10px;
+  color: #9ca3af;
+  font-weight: 500;
+  text-transform: uppercase;
+  letter-spacing: 0.5px;
+}
+
+.meta-value {
+  font-size: 13px;
+  color: #1f2937;
+  font-weight: 600;
+}
+
+.meta-value.path {
+  font-size: 11px;
+  font-weight: 400;
+  font-family: monospace;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .is-error .message {
   color: #dc2626;
+  font-weight: 500;
 }
 
 .is-complete .stage-name {
   color: #059669;
+}
+
+/* 响应式 */
+@media (max-width: 768px) {
+  .upload-timeline {
+    padding: 16px;
+  }
+
+  .metadata-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .timeline-content {
+    padding: 12px;
+  }
 }
 </style>

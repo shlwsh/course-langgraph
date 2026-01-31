@@ -32,14 +32,22 @@ export class LanceDBVectorStore {
     private tableName: string;
     private dbPath: string;
     private initialized: boolean = false;
+    private vectorDimension: number = 1024; // 默认使用 bge-m3 的维度
 
-    constructor() {
+    constructor(vectorDimension?: number) {
         this.dbPath = process.env.LANCEDB_PATH || './data/lancedb';
         this.tableName = process.env.LANCEDB_TABLE_NAME || 'knowledge_embeddings';
+        
+        // 从环境变量或参数获取向量维度
+        if (vectorDimension) {
+            this.vectorDimension = vectorDimension;
+        } else if (process.env.VECTOR_DIMENSION) {
+            this.vectorDimension = parseInt(process.env.VECTOR_DIMENSION, 10);
+        }
 
         // 确保数据目录存在
         const absolutePath = path.resolve(process.cwd(), this.dbPath);
-        logger.info('LanceDB 初始化', { path: absolutePath, table: this.tableName });
+        logger.info('LanceDB 初始化', { path: absolutePath, table: this.tableName, vectorDimension: this.vectorDimension });
     }
 
     /**
@@ -59,7 +67,7 @@ export class LanceDBVectorStore {
             const tableNames = await this.db.tableNames();
 
             if (!tableNames.includes(this.tableName)) {
-                logger.info('创建 LanceDB 表', { table: this.tableName });
+                logger.info('创建 LanceDB 表', { table: this.tableName, vectorDimension: this.vectorDimension });
                 // 表不存在，创建一个空表（稍后会添加数据）
                 // LanceDB 需要至少一条数据来推断 schema
                 const sampleData: VectorRecord[] = [{
@@ -67,8 +75,8 @@ export class LanceDBVectorStore {
                     document_id: 'sample_doc',
                     dataset_id: 'sample_dataset',
                     content: 'Sample content for schema initialization',
-                    vector: new Array(1536).fill(0), // OpenAI embedding 维度
-                    model: 'text-embedding-ada-002',
+                    vector: new Array(this.vectorDimension).fill(0), // 使用配置的向量维度
+                    model: 'bge-m3',
                     created_at: Date.now(),
                 }];
 
@@ -254,7 +262,7 @@ export class LanceDBVectorStore {
             if (datasetId) {
                 // 获取特定知识库的统计
                 const results = await table
-                    .search(new Array(1536).fill(0)) // 使用零向量进行查询
+                    .search(new Array(this.vectorDimension).fill(0)) // 使用配置的向量维度
                     .where(`dataset_id = '${datasetId}'`)
                     .limit(10000) // 设置一个较大的限制
                     .execute();
@@ -263,7 +271,7 @@ export class LanceDBVectorStore {
             } else {
                 // 获取所有统计 - 使用 countRows 或查询
                 const results = await table
-                    .search(new Array(1536).fill(0))
+                    .search(new Array(this.vectorDimension).fill(0))
                     .limit(10000)
                     .execute();
 

@@ -3,6 +3,7 @@
  */
 
 export type ProgressStage =
+    | 'connected'   // SSE 连接建立
     | 'upload'      // 文件上传
     | 'save'        // 保存文件
     | 'parse'       // 解析文档

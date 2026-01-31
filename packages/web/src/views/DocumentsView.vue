@@ -51,6 +51,35 @@
       </div>
     </div>
 
+    <!-- 上传进度时间轴 -->
+    <transition-group name="progress-list" tag="div" v-if="uploadProgressList.length > 0" class="upload-progress-section">
+      <div key="header" class="progress-section-header">
+        <div class="header-title">
+          <svg class="header-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor">
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2m-3 7h3m-3 4h3m-6-4h.01M9 16h.01" />
+          </svg>
+          <h3>处理进度</h3>
+          <span class="progress-count">{{ uploadProgressList.length }} 个任务</span>
+        </div>
+        <div class="header-actions">
+          <button @click="clearCompletedProgress" class="btn-small btn-secondary">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor">
+              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" />
+            </svg>
+            清除已完成
+          </button>
+        </div>
+      </div>
+      <UploadTimeline
+        v-for="progress in uploadProgressList"
+        :key="progress.documentId"
+        :filename="progress.filename"
+        :events="progress.events"
+        :is-complete="progress.isComplete"
+        :has-error="progress.hasError"
+      />
+    </transition-group>
+
     <!-- 文档列表 -->
     <div class="documents-section">
       <div class="section-header">
@@ -124,22 +153,6 @@
           </tbody>
         </table>
       </div>
-    </div>
-
-    <!-- 上传进度时间轴 -->
-    <div v-if="uploadProgressList.length > 0" class="upload-progress-section">
-      <div class="progress-section-header">
-        <h3>上传进度</h3>
-        <button @click="clearCompletedProgress" class="btn-small">清除已完成</button>
-      </div>
-      <UploadTimeline
-        v-for="progress in uploadProgressList"
-        :key="progress.documentId"
-        :filename="progress.filename"
-        :events="progress.events"
-        :is-complete="progress.isComplete"
-        :has-error="progress.hasError"
-      />
     </div>
   </div>
 </template>
@@ -346,10 +359,16 @@ async function uploadFiles(files: FileList) {
     if (data.success) {
       // 为每个成功上传的文档建立 SSE 连接
       const uploadedDocs = data.data.documents || [];
+      console.log('📤 上传成功，准备建立 SSE 连接', {
+        uploadedCount: uploadedDocs.length,
+        documents: uploadedDocs.map((d: any) => ({ id: d.id, filename: d.originalFilename }))
+      });
+      
       for (let i = 0; i < uploadedDocs.length; i++) {
         const doc = uploadedDocs[i];
         const file = fileArray[i];
         if (doc && file) {
+          console.log('🔗 建立 SSE 连接', { documentId: doc.id, filename: file.name });
           connectToProgress(doc.id, file.name);
         }
       }
@@ -370,6 +389,8 @@ async function uploadFiles(files: FileList) {
 
 // 连接到文档处理进度 SSE
 function connectToProgress(documentId: string, filename: string) {
+  console.log('🚀 开始连接 SSE', { documentId, filename });
+  
   // 创建进度记录
   const progress: UploadProgress = {
     documentId,
@@ -380,39 +401,55 @@ function connectToProgress(documentId: string, filename: string) {
     hasError: false
   };
   uploadProgressList.value.push(progress);
+  console.log('📋 进度记录已创建', { progressListLength: uploadProgressList.value.length });
 
   // 建立 SSE 连接
+  const sseUrl = `${API_BASE}/documents/${documentId}/progress`;
+  console.log('🔌 SSE URL:', sseUrl);
+  
   const client = createSSEClient(
-    `${API_BASE}/documents/${documentId}/progress`,
+    sseUrl,
     {
       onMessage: (event: ProgressEvent) => {
+        console.log('📨 收到进度事件', event);
         handleProgressEvent(documentId, event);
       },
       onError: (error) => {
-        console.error('SSE 连接错误:', error);
+        console.error('❌ SSE 连接错误:', error);
+      },
+      onOpen: () => {
+        console.log('✅ SSE 连接已建立', documentId);
       },
       onClose: () => {
-        console.log('SSE 连接关闭:', documentId);
+        console.log('🔌 SSE 连接关闭:', documentId);
         sseClients.delete(documentId);
       }
     }
   );
 
   sseClients.set(documentId, client);
+  console.log('💾 SSE 客户端已保存', { clientsCount: sseClients.size });
 }
 
 // 处理进度事件
 function handleProgressEvent(documentId: string, event: ProgressEvent) {
+  console.log('⚙️ 处理进度事件', { documentId, stage: event.stage, status: event.status });
+  
   const progress = uploadProgressList.value.find(p => p.documentId === documentId);
-  if (!progress) return;
+  if (!progress) {
+    console.warn('⚠️ 未找到进度记录', documentId);
+    return;
+  }
 
   // 添加事件到列表
   progress.events.push(event);
   progress.currentStage = event.stage;
+  console.log('📝 事件已添加', { eventsCount: progress.events.length, currentStage: progress.currentStage });
 
   // 更新完成和错误状态
   if (event.stage === 'complete') {
     progress.isComplete = true;
+    console.log('✅ 文档处理完成', documentId);
     // 关闭 SSE 连接
     const client = sseClients.get(documentId);
     if (client) {
@@ -421,8 +458,13 @@ function handleProgressEvent(documentId: string, event: ProgressEvent) {
     }
     // 刷新文档列表
     loadDocuments();
+    // 3秒后自动移除已完成的进度
+    setTimeout(() => {
+      autoRemoveCompletedProgress(documentId);
+    }, 3000);
   } else if (event.stage === 'error') {
     progress.hasError = true;
+    console.log('❌ 文档处理失败', documentId);
     // 关闭 SSE 连接
     const client = sseClients.get(documentId);
     if (client) {
@@ -431,6 +473,22 @@ function handleProgressEvent(documentId: string, event: ProgressEvent) {
     }
     // 刷新文档列表
     loadDocuments();
+    // 失败的进度保留更长时间（10秒），让用户有时间查看错误
+    setTimeout(() => {
+      autoRemoveCompletedProgress(documentId);
+    }, 10000);
+  }
+}
+
+// 自动移除已完成的进度
+function autoRemoveCompletedProgress(documentId: string) {
+  const index = uploadProgressList.value.findIndex(p => p.documentId === documentId);
+  if (index > -1) {
+    const progress = uploadProgressList.value[index];
+    if (progress.isComplete || progress.hasError) {
+      console.log('🗑️ 自动移除已完成的进度', documentId);
+      uploadProgressList.value.splice(index, 1);
+    }
   }
 }
 
@@ -800,7 +858,11 @@ th {
 
 /* 上传进度时间轴 */
 .upload-progress-section {
-  margin-top: 30px;
+  margin: 30px 0;
+  padding: 24px;
+  background: linear-gradient(135deg, #f9fafb 0%, #f3f4f6 100%);
+  border-radius: 12px;
+  border: 1px solid #e5e7eb;
 }
 
 .progress-section-header {
@@ -810,10 +872,76 @@ th {
   margin-bottom: 20px;
 }
 
+.header-title {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.header-icon {
+  width: 24px;
+  height: 24px;
+  color: #6b7280;
+}
+
 .progress-section-header h3 {
   margin: 0;
-  font-size: 18px;
+  font-size: 20px;
+  font-weight: 700;
+  color: #1f2937;
+}
+
+.progress-count {
+  padding: 4px 10px;
+  background: white;
+  border-radius: 12px;
+  font-size: 12px;
   font-weight: 600;
+  color: #6b7280;
+  border: 1px solid #e5e7eb;
+}
+
+.header-actions {
+  display: flex;
+  gap: 8px;
+}
+
+.btn-secondary {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  background: white;
+  border: 1px solid #d1d5db;
+}
+
+.btn-secondary:hover {
+  background: #f9fafb;
+  border-color: #9ca3af;
+}
+
+.btn-secondary svg {
+  width: 14px;
+  height: 14px;
+}
+
+/* 进度列表过渡动画 */
+.progress-list-enter-active,
+.progress-list-leave-active {
+  transition: all 0.5s ease;
+}
+
+.progress-list-enter-from {
+  opacity: 0;
+  transform: translateY(-20px);
+}
+
+.progress-list-leave-to {
+  opacity: 0;
+  transform: translateX(30px);
+}
+
+.progress-list-move {
+  transition: transform 0.5s ease;
 }
 
 </style>
