@@ -126,23 +126,31 @@
       </div>
     </div>
 
-    <!-- 上传进度 -->
-    <div v-if="uploading" class="upload-progress">
-      <div class="progress-header">
-        <span>正在上传 {{ uploadProgress.current }}/{{ uploadProgress.total }}</span>
-        <span>{{ uploadProgress.percent }}%</span>
+    <!-- 上传进度时间轴 -->
+    <div v-if="uploadProgressList.length > 0" class="upload-progress-section">
+      <div class="progress-section-header">
+        <h3>上传进度</h3>
+        <button @click="clearCompletedProgress" class="btn-small">清除已完成</button>
       </div>
-      <div class="progress-bar">
-        <div class="progress-fill" :style="{ width: uploadProgress.percent + '%' }"></div>
-      </div>
+      <UploadTimeline
+        v-for="progress in uploadProgressList"
+        :key="progress.documentId"
+        :filename="progress.filename"
+        :events="progress.events"
+        :is-complete="progress.isComplete"
+        :has-error="progress.hasError"
+      />
     </div>
   </div>
 </template>
 
 <script setup lang="ts">
-import { ref, onMounted, computed } from 'vue';
+import { ref, onMounted, computed, onUnmounted } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
 import { validateFiles, scanFileContent, type ValidationResult } from '../utils/file-validator';
+import UploadTimeline from '../components/UploadTimeline.vue';
+import { createSSEClient, type SSEClient } from '../utils/sse-client';
+import type { ProgressEvent, UploadProgress } from '../types/upload';
 
 interface Dataset {
   id: string;
@@ -184,6 +192,10 @@ const uploadProgress = ref({
   percent: 0
 });
 
+// 进度时间轴相关
+const uploadProgressList = ref<UploadProgress[]>([]);
+const sseClients = new Map<string, SSEClient>();
+
 const API_BASE = 'http://localhost:3000/api';
 
 const accessLevelText: Record<string, string> = {
@@ -206,6 +218,12 @@ const isAllSelected = computed(() => {
 onMounted(() => {
   loadDataset();
   loadDocuments();
+});
+
+onUnmounted(() => {
+  // 清理所有 SSE 连接
+  sseClients.forEach(client => client.close());
+  sseClients.clear();
 });
 
 async function loadDataset() {
@@ -326,7 +344,16 @@ async function uploadFiles(files: FileList) {
     const data = await response.json();
     
     if (data.success) {
-      alert(`成功上传 ${data.data.successful} 个文档${data.data.failed > 0 ? `，${data.data.failed} 个失败` : ''}`);
+      // 为每个成功上传的文档建立 SSE 连接
+      const uploadedDocs = data.data.documents || [];
+      for (let i = 0; i < uploadedDocs.length; i++) {
+        const doc = uploadedDocs[i];
+        const file = fileArray[i];
+        if (doc && file) {
+          connectToProgress(doc.id, file.name);
+        }
+      }
+      
       await loadDocuments();
       await loadDataset();
     } else {
@@ -339,6 +366,79 @@ async function uploadFiles(files: FileList) {
     uploading.value = false;
     uploadProgress.value = { current: 0, total: 0, percent: 0 };
   }
+}
+
+// 连接到文档处理进度 SSE
+function connectToProgress(documentId: string, filename: string) {
+  // 创建进度记录
+  const progress: UploadProgress = {
+    documentId,
+    filename,
+    events: [],
+    currentStage: 'upload',
+    isComplete: false,
+    hasError: false
+  };
+  uploadProgressList.value.push(progress);
+
+  // 建立 SSE 连接
+  const client = createSSEClient(
+    `${API_BASE}/documents/${documentId}/progress`,
+    {
+      onMessage: (event: ProgressEvent) => {
+        handleProgressEvent(documentId, event);
+      },
+      onError: (error) => {
+        console.error('SSE 连接错误:', error);
+      },
+      onClose: () => {
+        console.log('SSE 连接关闭:', documentId);
+        sseClients.delete(documentId);
+      }
+    }
+  );
+
+  sseClients.set(documentId, client);
+}
+
+// 处理进度事件
+function handleProgressEvent(documentId: string, event: ProgressEvent) {
+  const progress = uploadProgressList.value.find(p => p.documentId === documentId);
+  if (!progress) return;
+
+  // 添加事件到列表
+  progress.events.push(event);
+  progress.currentStage = event.stage;
+
+  // 更新完成和错误状态
+  if (event.stage === 'complete') {
+    progress.isComplete = true;
+    // 关闭 SSE 连接
+    const client = sseClients.get(documentId);
+    if (client) {
+      client.close();
+      sseClients.delete(documentId);
+    }
+    // 刷新文档列表
+    loadDocuments();
+  } else if (event.stage === 'error') {
+    progress.hasError = true;
+    // 关闭 SSE 连接
+    const client = sseClients.get(documentId);
+    if (client) {
+      client.close();
+      sseClients.delete(documentId);
+    }
+    // 刷新文档列表
+    loadDocuments();
+  }
+}
+
+// 清除已完成的进度
+function clearCompletedProgress() {
+  uploadProgressList.value = uploadProgressList.value.filter(
+    p => !p.isComplete && !p.hasError
+  );
 }
 
 // 批量选择
@@ -697,4 +797,23 @@ th {
   padding: 40px;
   color: #666;
 }
+
+/* 上传进度时间轴 */
+.upload-progress-section {
+  margin-top: 30px;
+}
+
+.progress-section-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 20px;
+}
+
+.progress-section-header h3 {
+  margin: 0;
+  font-size: 18px;
+  font-weight: 600;
+}
+
 </style>

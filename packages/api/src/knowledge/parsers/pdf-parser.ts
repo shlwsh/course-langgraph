@@ -4,15 +4,31 @@
  * 针对 Node.js/Bun 环境优化
  */
 
-import type { DocumentParser, ParsedDocument, DocumentSection } from '../types';
+import type { DocumentParser, ParsedDocument, DocumentSection, StructureType } from '../types';
 import * as fs from 'fs';
+import { getKnowledgeLogger } from '../utils/knowledge-logger';
 
 export class PDFParser implements DocumentParser {
     readonly supportedTypes = ['pdf'];
 
+    supportedExtensions(): string[] {
+        return ['pdf'];
+    }
+
+
     async parse(content: string | Buffer, filename: string): Promise<ParsedDocument> {
+        const logger = getKnowledgeLogger();
+        logger.setContext({ operation: 'parse_pdf' });
+
+        // 记录解析开始
+        logger.logParsing('pdf', filename, 0, {
+            size: Buffer.isBuffer(content) ? content.length : 0
+        });
+        logger.startTimer('pdf_parse');
+
         try {
             // 动态导入 pdfjs-dist/legacy - Node.js 兼容版本
+            logger.debug('加载 PDF 库', { filename });
             const pdfjsLib = await import('pdfjs-dist/legacy/build/pdf.mjs');
 
             // 确保 content 是 Uint8Array
@@ -32,6 +48,8 @@ export class PDFParser implements DocumentParser {
             }
 
             // 加载 PDF 文档
+            logger.startTimer('pdf_load');
+            logger.debug('加载 PDF 文档', { filename, size: uint8Array.length });
             const loadingTask = pdfjsLib.getDocument({
                 data: uint8Array,
                 useWorkerFetch: false,
@@ -41,52 +59,126 @@ export class PDFParser implements DocumentParser {
 
             const pdfDocument = await loadingTask.promise;
             const numPages = pdfDocument.numPages;
+            const loadMetrics = logger.endTimer('pdf_load');
+
+            logger.info('PDF 加载成功', {
+                filename,
+                pages: numPages,
+                size: uint8Array.length,
+                ...loadMetrics,
+            });
 
             // 提取所有页面的文本
-            const textParts: string[] = [];
-            for (let pageNum = 1; pageNum <= numPages; pageNum++) {
-                const page = await pdfDocument.getPage(pageNum);
+            const sections: DocumentSection[] = [];
+            let fullText = '';
+            let currentOffset = 0;
+
+            // 逐页提取文本
+            logger.debug('开始逐页解析', { totalPages: numPages });
+            for (let i = 0; i < numPages; i++) {
+                // 记录进度（每5页记录一次）
+                if (i % 5 === 0 || i === numPages - 1) {
+                    const progress = Math.floor(((i + 1) / numPages) * 100);
+                    logger.logParsing('pdf', filename, progress);
+                }
+
+                logger.startTimer(`pdf_page_${i + 1}`);
+                const page = await pdfDocument.getPage(i + 1);
                 const textContent = await page.getTextContent();
-
                 const pageText = textContent.items
-                    .map((item: any) => item.str || '')
+                    .map((item: any) => item.str)
                     .join(' ');
+                const pageMetrics = logger.endTimer(`pdf_page_${i + 1}`);
 
-                textParts.push(pageText);
-                textParts.push('\f'); // 页面分隔符
+                if (pageText.trim()) {
+                    sections.push({
+                        level: 1,
+                        title: `第 ${i + 1} 页`,
+                        content: pageText,  // 添加 content 字段
+                        startOffset: currentOffset,
+                        endOffset: currentOffset + pageText.length,
+                        subsections: [],
+                    });
+                }
+
+                fullText += pageText + '\n';
+                currentOffset += pageText.length + 1;
+
+                // 每10页记录一次详细日志
+                if ((i + 1) % 10 === 0) {
+                    logger.debug(`PDF 解析进度`, {
+                        currentPage: i + 1,
+                        totalPages: numPages,
+                        sectionsCount: sections.length,
+                        textLength: fullText.length,
+                    });
+                }
             }
 
-            const fullText = textParts.join('\n').trim();
-
             // 获取元数据
+            logger.startTimer('pdf_metadata');
+            logger.debug('提取 PDF 元数据');
             const metadata = await pdfDocument.getMetadata();
             const info = metadata.info || {};
-
-            // 分析结构
-            const sections = this.analyzeStructure(fullText);
+            const pdfInfo = info as any;
+            logger.endTimer('pdf_metadata');
 
             // 清理资源
             await pdfDocument.destroy();
 
+            // 记录解析完成
+            const totalMetrics = logger.endTimer('pdf_parse');
+            const wordCount = fullText.split(/\s+/).filter(w => w.length > 0).length;
+
+            logger.logParsing('pdf', filename, 100, {
+                pages: numPages,
+                sections: sections.length,
+                textLength: fullText.length,
+                wordCount,
+                ...totalMetrics,
+            });
+
+            logger.info('PDF 解析完成', {
+                filename,
+                pages: numPages,
+                sections: sections.length,
+                wordCount,
+                textLength: fullText.length,
+                ...totalMetrics,
+            });
+
             return {
-                content: fullText,
+                content: fullText.trim(),
                 metadata: {
-                    title: info.Title || filename.replace('.pdf', ''),
-                    author: info.Author,
-                    subject: info.Subject,
-                    creator: info.Creator,
-                    producer: info.Producer,
-                    creationDate: info.CreationDate,
-                    modificationDate: info.ModDate,
+                    title: pdfInfo.Title || filename.replace('.pdf', ''),
+                    author: pdfInfo.Author,
+                    subject: pdfInfo.Subject,
+                    creator: pdfInfo.Creator,
+                    producer: pdfInfo.Producer,
+                    creationDate: pdfInfo.CreationDate,
+                    modificationDate: pdfInfo.ModDate,
                     pageCount: numPages,
-                    wordCount: fullText.split(/\s+/).filter(w => w.length > 0).length,
+                    wordCount,
                     language: 'zh',
                     extractedAt: new Date().toISOString(),
                 },
-                sections,
+                structure: {
+                    type: 'document',
+                    title: pdfInfo.Title || filename.replace('.pdf', ''),
+                    sections,
+                },
+                chunks: [],  // 将在后续处理中生成
             };
         } catch (error: any) {
-            console.error('PDF parsing error:', error);
+            logger.endTimer('pdf_parse');
+            logger.error('PDF 解析失败', {
+                filename,
+                error: error.message,
+                stack: error.stack,
+            });
+            logger.logParsing('pdf', filename, -1, {
+                error: error.message
+            });
             throw new Error(`PDF parsing failed: ${error.message}`);
         }
     }
@@ -112,8 +204,9 @@ export class PDFParser implements DocumentParser {
                     title: line.trim(),
                     level: this.getHeadingLevel(line),
                     content: '',
-                    startLine: sections.length,
-                    endLine: sections.length,
+                    startOffset: 0, // Placeholder, actual offset calculation would be more complex
+                    endOffset: 0,   // Placeholder
+                    subsections: [],
                 };
                 currentContent = [];
             } else if (currentSection) {

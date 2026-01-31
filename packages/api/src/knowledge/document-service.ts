@@ -11,6 +11,8 @@ import { KnowledgeRepository } from './repository';
 import { DocumentChunker, createDefaultChunker } from './chunker';
 import { DocumentParserFactory, createParserFactory } from './parser';
 import type { Document, BatchUploadResult, ProcessingStatus } from './types';
+import { getKnowledgeLogger } from './utils/knowledge-logger';
+import { progressManager } from './utils/progress-manager';
 
 export interface UploadOptions {
     datasetId: string;
@@ -46,60 +48,130 @@ export class DocumentService {
      */
     async uploadDocument(options: UploadOptions): Promise<Document> {
         const { datasetId, file, filename, metadata } = options;
+        const logger = getKnowledgeLogger();
+        let documentId = '';
 
-        // 验证知识库是否存在
-        const dataset = await this.repository.getDataset(datasetId);
-        if (!dataset) {
-            throw new Error(`Dataset not found: ${datasetId}`);
-        }
+        try {
+            // 阶段1: 开始上传
+            logger.info('开始上传文档', { filename, datasetId });
 
-        // 获取文件内容
-        const buffer = Buffer.from(await file.arrayBuffer());
-        const contentHash = this.calculateHash(buffer);
+            // 验证知识库是否存在
+            const dataset = await this.repository.getDataset(datasetId);
+            if (!dataset) {
+                throw new Error(`Dataset not found: ${datasetId}`);
+            }
 
-        // 检查文件是否已存在
-        const existingDocs = await this.repository.listDocuments(datasetId);
-        const duplicate = existingDocs.find(doc => doc.contentHash === contentHash);
-        if (duplicate) {
-            console.log(`Document already exists: ${duplicate.id}`);
-            return duplicate;
-        }
+            // 获取文件内容
+            logger.startTimer('upload');
+            const buffer = Buffer.from(await file.arrayBuffer());
+            const contentHash = this.calculateHash(buffer);
+            const uploadMetrics = logger.endTimer('upload');
 
-        // 获取文件类型
-        const fileType = this.getFileExtension(filename);
+            // 检查文件是否已存在
+            const existingDocs = await this.repository.listDocuments(datasetId);
+            const duplicate = existingDocs.find(doc => doc.contentHash === contentHash);
+            if (duplicate) {
+                logger.info('文档已存在', { documentId: duplicate.id, filename });
+                return duplicate;
+            }
 
-        // 检查是否支持该文件类型
-        if (!this.parserFactory.isSupported(fileType)) {
-            throw new Error(`Unsupported file type: ${fileType}`);
-        }
+            // 获取文件类型
+            const fileType = this.getFileExtension(filename);
 
-        // 保存文件
-        const savedFilename = `${Date.now()}_${contentHash.slice(0, 8)}_${filename}`;
-        const filePath = join(this.uploadDir, savedFilename);
-        writeFileSync(filePath, buffer);
+            // 检查是否支持该文件类型
+            if (!this.parserFactory.isSupported(fileType)) {
+                throw new Error(`Unsupported file type: ${fileType}`);
+            }
 
-        // 创建文档记录
-        const document = await this.repository.createDocument({
-            datasetId,
-            filename: savedFilename,
-            originalFilename: filename,
-            fileType,
-            fileSize: buffer.length,
-            contentHash,
-            metadata,
-        });
+            // 阶段2: 保存文件
+            logger.startTimer('save');
+            const savedFilename = `${Date.now()}_${contentHash.slice(0, 8)}_${filename}`;
+            const filePath = join(this.uploadDir, savedFilename);
+            writeFileSync(filePath, buffer);
+            const saveMetrics = logger.endTimer('save');
 
-        // 异步处理文档
-        this.processDocument(document.id, datasetId, filePath, dataset.indexingConfig).catch(error => {
-            console.error(`Failed to process document ${document.id}:`, error);
-            this.repository.updateDocumentStatus(
-                document.id,
-                'failed',
-                error.message
+            // 创建文档记录
+            const document = await this.repository.createDocument({
+                datasetId,
+                filename: savedFilename,
+                originalFilename: filename,
+                fileType,
+                fileSize: buffer.length,
+                contentHash,
+                metadata,
+            });
+
+            documentId = document.id;
+
+            // 发送上传完成进度
+            progressManager.sendProgress(
+                documentId,
+                'upload',
+                'complete',
+                `文件上传完成: ${filename}`,
+                {
+                    duration: uploadMetrics.duration,
+                    metadata: { fileSize: buffer.length, fileType }
+                }
             );
-        });
 
-        return document;
+            // 发送保存完成进度
+            progressManager.sendProgress(
+                documentId,
+                'save',
+                'complete',
+                '文件保存成功',
+                {
+                    duration: saveMetrics.duration,
+                    metadata: { filePath: savedFilename }
+                }
+            );
+
+            logger.info('文档上传成功', {
+                documentId,
+                filename,
+                fileSize: buffer.length,
+                uploadDuration: uploadMetrics.duration,
+                saveDuration: saveMetrics.duration
+            });
+
+            // 异步处理文档
+            this.processDocument(document.id, datasetId, filePath, dataset.indexingConfig).catch(error => {
+                logger.error('文档处理失败', {
+                    documentId: document.id,
+                    error: error.message,
+                    stack: error.stack
+                });
+                progressManager.sendProgress(
+                    document.id,
+                    'error',
+                    'error',
+                    `处理失败: ${error.message}`
+                );
+                this.repository.updateDocumentStatus(
+                    document.id,
+                    'failed',
+                    error.message
+                );
+            });
+
+            return document;
+        } catch (error: any) {
+            logger.error('文档上传失败', {
+                filename,
+                error: error.message,
+                stack: error.stack
+            });
+            if (documentId) {
+                progressManager.sendProgress(
+                    documentId,
+                    'error',
+                    'error',
+                    `上传失败: ${error.message}`
+                );
+            }
+            throw error;
+        }
     }
 
     /**
@@ -208,6 +280,9 @@ export class DocumentService {
         filePath: string,
         indexingConfig: any
     ): Promise<void> {
+        const logger = getKnowledgeLogger();
+        logger.setContext({ documentId, datasetId, operation: 'process_document' });
+
         try {
             // 更新状态为处理中
             await this.repository.updateDocumentStatus(documentId, 'processing');
@@ -218,15 +293,52 @@ export class DocumentService {
                 throw new Error('Document not found');
             }
 
-            // 解析文档
+            // 阶段3: 解析文档
+            progressManager.sendProgress(
+                documentId,
+                'parse',
+                'start',
+                '开始解析文档'
+            );
+
+            logger.startTimer('parse');
             const parser = this.parserFactory.getParser(document.fileType);
             if (!parser) {
                 throw new Error(`No parser for file type: ${document.fileType}`);
             }
 
             const parsed = await parser.parse(filePath, document.filename);
+            const parseMetrics = logger.endTimer('parse');
 
-            // 分块文档
+            progressManager.sendProgress(
+                documentId,
+                'parse',
+                'complete',
+                '文档解析完成',
+                {
+                    duration: parseMetrics.duration,
+                    metadata: {
+                        pageCount: parsed.metadata?.pageCount,
+                        wordCount: parsed.metadata?.wordCount
+                    }
+                }
+            );
+
+            logger.info('文档解析完成', {
+                documentId,
+                ...parseMetrics,
+                pageCount: parsed.metadata?.pageCount
+            });
+
+            // 阶段4: 分块文档
+            progressManager.sendProgress(
+                documentId,
+                'chunk',
+                'start',
+                '开始文档分块'
+            );
+
+            logger.startTimer('chunk');
             const chunker = createDefaultChunker(
                 indexingConfig.chunkSize || 512,
                 indexingConfig.chunkOverlap || 50
@@ -248,20 +360,66 @@ export class DocumentService {
             }));
 
             await this.repository.createChunks(chunkRecords);
+            const chunkMetrics = logger.endTimer('chunk');
 
-            // 生成向量嵌入（如果启用）
+            progressManager.sendProgress(
+                documentId,
+                'chunk',
+                'complete',
+                `文档分块完成，共 ${chunks.length} 个块`,
+                {
+                    duration: chunkMetrics.duration,
+                    metadata: { chunkCount: chunks.length }
+                }
+            );
+
+            logger.info('文档分块完成', {
+                documentId,
+                chunkCount: chunks.length,
+                ...chunkMetrics
+            });
+
+            // 阶段5: 生成向量嵌入（如果启用）
             if (indexingConfig.enableVector) {
+                progressManager.sendProgress(
+                    documentId,
+                    'embed',
+                    'start',
+                    '开始生成向量嵌入'
+                );
+
                 await this.generateEmbeddings(
                     chunkRecords,
                     indexingConfig.vectorModel || 'text-embedding-ada-002',
                     documentId,
                     datasetId
                 );
+
+                progressManager.sendProgress(
+                    documentId,
+                    'embed',
+                    'complete',
+                    '向量嵌入生成完成'
+                );
             }
 
-            // 创建 PageIndex 条目 (如果启用)
+            // 阶段6: 创建 PageIndex 条目 (如果启用)
             if (indexingConfig.enablePageIndex && parsed.structure.sections.length > 0) {
+                progressManager.sendProgress(
+                    documentId,
+                    'index',
+                    'start',
+                    '开始创建 PageIndex'
+                );
+
                 await this.createPageIndexEntries(documentId, parsed);
+
+                progressManager.sendProgress(
+                    documentId,
+                    'index',
+                    'complete',
+                    'PageIndex 创建完成'
+                );
             }
 
             // 更新文档状态为完成
@@ -273,9 +431,39 @@ export class DocumentService {
                 chunks.length
             );
 
-            console.log(`Document processed successfully: ${documentId}`);
+            // 阶段7: 处理完成
+            progressManager.sendProgress(
+                documentId,
+                'complete',
+                'complete',
+                '文档处理完成',
+                {
+                    metadata: {
+                        chunkCount: chunks.length,
+                        pageCount: parsed.metadata?.pageCount,
+                        wordCount: parsed.metadata?.wordCount
+                    }
+                }
+            );
+
+            logger.info('文档处理成功', {
+                documentId,
+                chunkCount: chunks.length
+            });
         } catch (error: any) {
-            console.error(`Error processing document ${documentId}:`, error);
+            logger.error('文档处理失败', {
+                documentId,
+                error: error.message,
+                stack: error.stack
+            });
+
+            progressManager.sendProgress(
+                documentId,
+                'error',
+                'error',
+                `处理失败: ${error.message}`
+            );
+
             await this.repository.updateDocumentStatus(
                 documentId,
                 'failed',

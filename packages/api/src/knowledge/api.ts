@@ -313,6 +313,58 @@ knowledgeApi.post('/datasets/:datasetId/documents', async (c: Context) => {
 });
 
 /**
+ * 获取文档处理进度（SSE）
+ * GET /api/documents/:documentId/progress
+ */
+knowledgeApi.get('/documents/:documentId/progress', async (c: Context) => {
+    const documentId = c.req.param('documentId');
+    const { progressManager } = await import('./utils/progress-manager');
+
+    return streamSSE(c, async (stream) => {
+        try {
+            // 发送历史进度
+            const history = progressManager.getProgress(documentId);
+            for (const event of history) {
+                await stream.writeSSE({
+                    data: JSON.stringify(event),
+                    event: 'progress',
+                    id: String(Date.now()),
+                });
+            }
+
+            // 监听新进度
+            const listener = async (event: any) => {
+                await stream.writeSSE({
+                    data: JSON.stringify(event),
+                    event: 'progress',
+                    id: String(Date.now()),
+                });
+
+                // 完成或错误时关闭连接
+                if (event.stage === 'complete' || event.stage === 'error') {
+                    setTimeout(() => {
+                        progressManager.off(`progress:${documentId}`, listener);
+                        stream.close();
+                    }, 1000);
+                }
+            };
+
+            progressManager.on(`progress:${documentId}`, listener);
+
+            // 客户端断开连接时清理
+            c.req.raw.signal.addEventListener('abort', () => {
+                progressManager.off(`progress:${documentId}`, listener);
+            });
+
+            // 保持连接
+            await stream.sleep(60000); // 60秒超时
+        } catch (error: any) {
+            logger.error('SSE 连接错误', { documentId, error: error.message });
+        }
+    });
+});
+
+/**
  * 获取文档详情
  * GET /api/documents/:id
  */

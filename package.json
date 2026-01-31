@@ -13,6 +13,7 @@
         "mygit": "bun run scripts/git-auto-commit.ts",
         "savesession": "bun run scripts/session-tool.ts save",
         "loadsession": "bun run scripts/session-tool.ts load",
+        "updateproject": "bun run scripts/update-project.ts",
         "install:all": "bun install"
     },
     "devDependencies": {

@@ -13,6 +13,8 @@ import type {
     SearchMode,
     SearchWeights,
 } from './types';
+import { getKnowledgeLogger } from './utils/knowledge-logger';
+import { generateRequestId } from './utils/context';
 
 /**
  * 搜索服务类
@@ -24,52 +26,120 @@ export class SearchService {
      * 执行搜索
      */
     async search(query: SearchQuery): Promise<SearchResult> {
-        const startTime = Date.now();
+        const logger = getKnowledgeLogger();
         const searchId = crypto.randomUUID();
+        const requestId = generateRequestId();
 
-        // 根据搜索模式选择搜索方法
+        // 设置上下文
+        logger.setContext({
+            requestId,
+            operation: 'search',
+            metadata: { datasetIds: query.datasetIds?.join(',') },
+        });
+
+        // 记录搜索请求开始
         const mode = query.options?.searchMode || 'hybrid';
+        logger.info('搜索请求开始', {
+            searchId,
+            query: query.query.substring(0, 100),
+            mode,
+            datasetIds: query.datasetIds,
+            limit: query.options?.limit || 10,
+            offset: query.options?.offset || 0,
+        });
+
+        logger.startTimer('search_total');
         let results: SearchResultItem[] = [];
 
-        switch (mode) {
-            case 'keyword':
-                results = await this.keywordSearch(query);
-                break;
-            case 'pageindex':
-                results = await this.pageIndexSearch(query);
-                break;
-            case 'hybrid':
-                results = await this.hybridSearch(query);
-                break;
-            default:
-                results = await this.hybridSearch(query);
-        }
+        try {
+            // 根据搜索模式选择搜索方法
+            logger.startTimer(`search_${mode}`);
+            logger.debug(`开始${mode}搜索`, { mode });
 
-        // 应用过滤器
-        results = this.applyFilters(results, query);
+            switch (mode) {
+                case 'keyword':
+                    results = await this.keywordSearch(query);
+                    break;
+                case 'pageindex':
+                    results = await this.pageIndexSearch(query);
+                    break;
+                case 'hybrid':
+                    results = await this.hybridSearch(query);
+                    break;
+                default:
+                    results = await this.hybridSearch(query);
+            }
 
-        // 分页
-        const limit = query.options?.limit || 10;
-        const offset = query.options?.offset || 0;
-        const paginatedResults = results.slice(offset, offset + limit);
-
-        // 高亮查询词
-        if (query.options?.highlightQuery) {
-            paginatedResults.forEach(result => {
-                result.highlightedContent = this.highlightText(result.content, query.query);
+            const searchMetrics = logger.endTimer(`search_${mode}`);
+            logger.info(`${mode}搜索完成`, {
+                resultCount: results.length,
+                ...searchMetrics,
             });
+
+            // 应用过滤器
+            logger.startTimer('apply_filters');
+            results = this.applyFilters(results, query);
+            const filterMetrics = logger.endTimer('apply_filters');
+            logger.debug('过滤器应用完成', {
+                filteredCount: results.length,
+                ...filterMetrics,
+            });
+
+            // 分页
+            const limit = query.options?.limit || 10;
+            const offset = query.options?.offset || 0;
+            const paginatedResults = results.slice(offset, offset + limit);
+            logger.debug('分页处理完成', {
+                total: results.length,
+                limit,
+                offset,
+                returned: paginatedResults.length,
+            });
+
+            // 高亮查询词
+            if (query.options?.highlightQuery) {
+                logger.startTimer('highlight');
+                paginatedResults.forEach(result => {
+                    result.highlightedContent = this.highlightText(result.content, query.query);
+                });
+                const highlightMetrics = logger.endTimer('highlight');
+                logger.debug('查询词高亮完成', highlightMetrics);
+            }
+
+            // 记录搜索完成
+            const totalMetrics = logger.endTimer('search_total');
+            logger.logSearch(
+                query.query,
+                mode,
+                paginatedResults.length,
+                totalMetrics.duration!,
+                {
+                    searchId,
+                    totalResults: results.length,
+                    datasetIds: query.datasetIds,
+                }
+            );
+
+            return {
+                query: query.query,
+                totalResults: results.length,
+                results: paginatedResults,
+                searchTime: totalMetrics.duration!,
+                searchId,
+                searchMode: mode,
+            };
+        } catch (error: any) {
+            const totalMetrics = logger.endTimer('search_total');
+            logger.error('搜索失败', {
+                searchId,
+                query: query.query,
+                mode,
+                error: error.message,
+                stack: error.stack,
+                ...totalMetrics,
+            });
+            throw error;
         }
-
-        const searchTime = Date.now() - startTime;
-
-        return {
-            query: query.query,
-            totalResults: results.length,
-            results: paginatedResults,
-            searchTime,
-            searchId,
-            searchMode: mode,
-        };
     }
 
     /**
@@ -215,6 +285,9 @@ export class SearchService {
      * 混合搜索 (向量 + 关键词 + PageIndex + Reranker)
      */
     private async hybridSearch(query: SearchQuery): Promise<SearchResultItem[]> {
+        const logger = getKnowledgeLogger();
+        logger.debug('开始混合搜索');
+
         // 并行执行多种搜索
         const searchPromises: Promise<SearchResultItem[]>[] = [
             this.keywordSearch(query),
@@ -225,10 +298,24 @@ export class SearchService {
         const enableVectorSearch = process.env.ENABLE_VECTOR_SEARCH !== 'false';
         if (enableVectorSearch && query.datasetIds && query.datasetIds.length > 0) {
             searchPromises.push(this.vectorSearch(query));
+            logger.debug('向量搜索已启用');
+        } else {
+            logger.debug('向量搜索已禁用或无数据集');
         }
 
+        // 并行执行三路召回
+        logger.startTimer('parallel_recall');
+        logger.debug('开始三路并行召回');
         const results = await Promise.all(searchPromises);
         const [keywordResults, pageIndexResults, vectorResults = []] = results;
+        const recallMetrics = logger.endTimer('parallel_recall');
+
+        logger.info('三路召回完成', {
+            keywordCount: keywordResults.length,
+            pageIndexCount: pageIndexResults.length,
+            vectorCount: vectorResults.length,
+            ...recallMetrics,
+        });
 
         // 获取搜索权重
         const weights: SearchWeights = enableVectorSearch && vectorResults.length > 0
@@ -243,16 +330,30 @@ export class SearchService {
                 pageIndexWeight: 0.5,
             };
 
+        logger.debug('搜索权重配置', weights);
+
         // 合并结果
+        logger.startTimer('merge_results');
+        logger.debug('开始结果合并');
         const mergedResults = this.mergeSearchResults(
             keywordResults,
             pageIndexResults,
             vectorResults,
             weights
         );
+        const mergeMetrics = logger.endTimer('merge_results');
+
+        logger.debug('结果合并完成', {
+            mergedCount: mergedResults.length,
+            ...mergeMetrics,
+        });
 
         // 按综合得分排序
         mergedResults.sort((a, b) => b.score - a.score);
+        logger.debug('结果排序完成', {
+            topScore: mergedResults[0]?.score,
+            bottomScore: mergedResults[mergedResults.length - 1]?.score,
+        });
 
         // 应用 Reranker 进行精排（如果启用）
         const { getRerankService } = await import('./rerank-service');
@@ -263,6 +364,12 @@ export class SearchService {
             const candidateCount = Math.min(mergedResults.length, 50);
             const candidates = mergedResults.slice(0, candidateCount);
 
+            logger.startTimer('rerank');
+            logger.debug('开始 Reranker 精排', {
+                candidateCount,
+                targetCount: query.options?.limit || 10,
+            });
+
             // 执行 rerank
             const rerankedResults = await rerankService.rerank(
                 query.query,
@@ -270,7 +377,16 @@ export class SearchService {
                 query.options?.limit || 10
             );
 
+            const rerankMetrics = logger.endTimer('rerank');
+            logger.info('Reranker 完成', {
+                candidateCount,
+                finalCount: rerankedResults.length,
+                ...rerankMetrics,
+            });
+
             return rerankedResults;
+        } else {
+            logger.debug('Reranker 已禁用或无结果');
         }
 
         return mergedResults;

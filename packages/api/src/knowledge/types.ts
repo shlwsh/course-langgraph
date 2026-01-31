@@ -14,6 +14,29 @@ export type SyncType = 'notion' | 'web_crawl' | 'file_upload' | 'api';
 export type SyncStatus = 'pending' | 'running' | 'completed' | 'failed' | 'cancelled';
 export type SearchMode = 'hybrid' | 'vector' | 'keyword' | 'pageindex';
 
+// 文档处理进度相关类型
+export type ProgressStage =
+    | 'upload'      // 文件上传
+    | 'save'        // 保存文件
+    | 'parse'       // 解析文档
+    | 'chunk'       // 文档分块
+    | 'embed'       // 生成嵌入
+    | 'index'       // 创建索引
+    | 'complete'    // 处理完成
+    | 'error';      // 处理错误
+
+export interface ProgressEvent {
+    documentId: string;
+    stage: ProgressStage;
+    status: 'start' | 'progress' | 'complete' | 'error';
+    message: string;
+    progress?: number;  // 0-100
+    timestamp: string;
+    duration?: number;  // 毫秒
+    metadata?: Record<string, any>;
+}
+
+
 // ============================================
 // 知识库相关类型
 // ============================================
@@ -434,6 +457,7 @@ export interface DocumentStructure {
 export interface DocumentSection {
     level: number;
     title: string;
+    content: string;  // 添加 content 字段
     startOffset: number;
     endOffset: number;
     subsections: DocumentSection[];
@@ -445,4 +469,13 @@ export interface ParsedChunk {
     endOffset: number;
     chunkType: ChunkType;
     metadata: Record<string, any>;
+}
+
+// ============================================
+// 文档解析器接口
+// ============================================
+
+export interface DocumentParser {
+    parse(content: string | Buffer, filename: string): Promise<ParsedDocument>;
+    supportedExtensions(): string[];
 }

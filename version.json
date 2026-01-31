@@ -1,8 +1,8 @@
 {
-  "version": "10.20260126.007",
+  "version": "10.20260131.002",
   "majorVersion": 10,
-  "date": "20260126",
-  "sequence": 7,
-  "timestamp": "2026-01-26T07:32:36.551Z",
-  "description": "修复bug"
+  "date": "20260131",
+  "sequence": 2,
+  "timestamp": "2026-01-31T06:25:13.496Z",
+  "description": "新增自动化版本升级工作流，优化PDF解析器类型定义，完善项目更新文档指南"
 }
