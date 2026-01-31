@@ -116,6 +116,27 @@ export class KnowledgeRepository {
     }
 
     /**
+     * 检查知识库名称是否存在
+     */
+    async isNameExists(name: string, ownerId: string, excludeId?: string): Promise<boolean> {
+        const client = await this.getClient();
+        try {
+            let query = `SELECT 1 FROM knowledge_datasets WHERE name = $1 AND owner_id = $2`;
+            const params: any[] = [name, ownerId];
+
+            if (excludeId) {
+                query += ` AND id <> $3`;
+                params.push(excludeId);
+            }
+
+            const result = await client.query(query, params);
+            return result.rows.length > 0;
+        } finally {
+            client.release();
+        }
+    }
+
+    /**
      * 更新知识库
      */
     async updateDataset(id: string, input: UpdateDatasetInput): Promise<Dataset | null> {
@@ -522,5 +543,98 @@ export class KnowledgeRepository {
             tokenCount: row.token_count,
             createdAt: row.created_at.toISOString(),
         };
+    }
+
+    // ============================================
+    // 向量嵌入操作
+    // ============================================
+
+    /**
+     * 批量创建向量嵌入
+     */
+    async createEmbeddings(embeddings: Array<{
+        chunkId: string;
+        embedding: number[];
+        model: string;
+    }>): Promise<void> {
+        if (embeddings.length === 0) return;
+
+        const client = await this.getClient();
+        try {
+            // 构建批量插入语句
+            const values: any[] = [];
+            const placeholders: string[] = [];
+
+            embeddings.forEach((emb, index) => {
+                const offset = index * 3;
+                placeholders.push(`($${offset + 1}, $${offset + 2}, $${offset + 3})`);
+                values.push(emb.chunkId, JSON.stringify(emb.embedding), emb.model);
+            });
+
+            await client.query(
+                `INSERT INTO knowledge_embeddings (chunk_id, embedding_vector, model)
+                 VALUES ${placeholders.join(', ')}
+                 ON CONFLICT (chunk_id) DO UPDATE
+                 SET embedding_vector = EXCLUDED.embedding_vector,
+                     model = EXCLUDED.model,
+                     updated_at = NOW()`,
+                values
+            );
+        } finally {
+            client.release();
+        }
+    }
+
+    /**
+     * 向量相似度搜索
+     * 注意：需要 pgvector 扩展支持
+     */
+    async searchByVector(
+        datasetId: string,
+        queryVector: number[],
+        limit: number = 10
+    ): Promise<Array<{ chunkId: string; content: string; similarity: number }>> {
+        const client = await this.getClient();
+        try {
+            // 检查是否安装了 pgvector
+            const extensionCheck = await client.query(
+                `SELECT EXISTS(SELECT 1 FROM pg_extension WHERE extname = 'vector')`
+            );
+
+            const hasPgVector = extensionCheck.rows[0]?.exists;
+
+            if (!hasPgVector) {
+                console.warn('pgvector extension not installed, falling back to basic search');
+                // 降级到全文搜索或返回空结果
+                return [];
+            }
+
+            // 使用余弦相似度搜索
+            const result = await client.query(
+                `SELECT 
+                    e.chunk_id,
+                    c.content,
+                    1 - (e.embedding_vector <=> $1::vector) as similarity
+                 FROM knowledge_embeddings e
+                 JOIN knowledge_chunks c ON c.id = e.chunk_id
+                 JOIN knowledge_documents d ON d.id = c.document_id
+                 WHERE d.dataset_id = $2
+                 ORDER BY e.embedding_vector <=> $1::vector
+                 LIMIT $3`,
+                [`[${queryVector.join(',')}]`, datasetId, limit]
+            );
+
+            return result.rows.map(row => ({
+                chunkId: row.chunk_id,
+                content: row.content,
+                similarity: parseFloat(row.similarity),
+            }));
+        } catch (error: any) {
+            console.error('Vector search error:', error.message);
+            // 如果向量搜索失败，返回空结果
+            return [];
+        } finally {
+            client.release();
+        }
     }
 }

@@ -212,26 +212,42 @@ export class SearchService {
     }
 
     /**
-     * 混合搜索 (关键词 + PageIndex)
+     * 混合搜索 (向量 + 关键词 + PageIndex)
      */
     private async hybridSearch(query: SearchQuery): Promise<SearchResultItem[]> {
         // 并行执行多种搜索
-        const [keywordResults, pageIndexResults] = await Promise.all([
+        const searchPromises: Promise<SearchResultItem[]>[] = [
             this.keywordSearch(query),
             this.pageIndexSearch(query),
-        ]);
+        ];
+
+        // 添加向量搜索（如果启用）
+        const enableVectorSearch = process.env.ENABLE_VECTOR_SEARCH !== 'false';
+        if (enableVectorSearch && query.datasetIds && query.datasetIds.length > 0) {
+            searchPromises.push(this.vectorSearch(query));
+        }
+
+        const results = await Promise.all(searchPromises);
+        const [keywordResults, pageIndexResults, vectorResults = []] = results;
 
         // 获取搜索权重
-        const weights: SearchWeights = {
-            vectorWeight: 0.0, // 暂时不支持向量搜索
-            keywordWeight: 0.5,
-            pageIndexWeight: 0.5,
-        };
+        const weights: SearchWeights = enableVectorSearch && vectorResults.length > 0
+            ? {
+                vectorWeight: 0.4,
+                keywordWeight: 0.3,
+                pageIndexWeight: 0.3,
+            }
+            : {
+                vectorWeight: 0.0,
+                keywordWeight: 0.5,
+                pageIndexWeight: 0.5,
+            };
 
         // 合并结果
         const mergedResults = this.mergeSearchResults(
             keywordResults,
             pageIndexResults,
+            vectorResults,
             weights
         );
 
@@ -242,11 +258,57 @@ export class SearchService {
     }
 
     /**
+     * 向量相似度搜索
+     */
+    private async vectorSearch(query: SearchQuery): Promise<SearchResultItem[]> {
+        try {
+            const { vectorSearchService } = await import('./vector-search-service');
+
+            // 对每个 dataset 执行搜索
+            const allResults: SearchResultItem[] = [];
+
+            for (const datasetId of query.datasetIds || []) {
+                const results = await vectorSearchService.search(
+                    query.query,
+                    datasetId,
+                    100 // 获取更多结果用于合并
+                );
+
+                // 转换为 SearchResultItem 格式
+                const items = results.map(r => ({
+                    documentId: r.documentId,
+                    chunkId: r.chunkId,
+                    score: r.similarity,
+                    content: r.content,
+                    metadata: {
+                        filename: '',
+                        fileType: '',
+                        chunkIndex: 0,
+                        documentMetadata: r.metadata || {},
+                        relevanceFactors: {
+                            vectorScore: r.similarity,
+                            combinedScore: r.similarity,
+                        },
+                    },
+                }));
+
+                allResults.push(...items);
+            }
+
+            return allResults;
+        } catch (error: any) {
+            console.error('Vector search failed:', error.message);
+            return [];
+        }
+    }
+
+    /**
      * 合并搜索结果
      */
     private mergeSearchResults(
         keywordResults: SearchResultItem[],
         pageIndexResults: SearchResultItem[],
+        vectorResults: SearchResultItem[],
         weights: SearchWeights
     ): SearchResultItem[] {
         const resultMap = new Map<string, SearchResultItem>();
@@ -299,6 +361,43 @@ export class SearchService {
                         ...result.metadata,
                         relevanceFactors: {
                             pageIndexScore: result.score,
+                            combinedScore: weightedScore,
+                        },
+                    },
+                });
+            }
+        }
+
+        // 处理向量搜索结果
+        for (const result of vectorResults) {
+            const key = result.chunkId;
+            const weightedScore = result.score * weights.vectorWeight;
+
+            if (resultMap.has(key)) {
+                // 合并得分
+                const existing = resultMap.get(key)!;
+                const combinedScore = existing.score + weightedScore;
+
+                resultMap.set(key, {
+                    ...existing,
+                    score: combinedScore,
+                    metadata: {
+                        ...existing.metadata,
+                        relevanceFactors: {
+                            ...existing.metadata.relevanceFactors,
+                            vectorScore: result.score,
+                            combinedScore,
+                        },
+                    },
+                });
+            } else {
+                resultMap.set(key, {
+                    ...result,
+                    score: weightedScore,
+                    metadata: {
+                        ...result.metadata,
+                        relevanceFactors: {
+                            vectorScore: result.score,
                             combinedScore: weightedScore,
                         },
                     },

@@ -42,6 +42,7 @@ export interface Dataset {
     ownerId: string;
     accessLevel: AccessLevel;
     indexingConfig: IndexingConfig;
+    dataSourceConfig?: DataSourceConfig;  // 数据源配置
     metadata: Record<string, any>;
     documentCount: number;
     totalSize: number;
@@ -62,8 +63,66 @@ export interface UpdateDatasetInput {
     description?: string;
     accessLevel?: AccessLevel;
     indexingConfig?: Partial<IndexingConfig>;
+    dataSourceConfig?: DataSourceConfig;
     metadata?: Record<string, any>;
 }
+
+// ============================================
+// 数据源配置类型
+// ============================================
+
+export type DataSourceType = 'file_upload' | 'notion' | 'web_crawl' | 'api';
+
+export interface BaseDataSourceConfig {
+    type: DataSourceType;
+    enabled: boolean;
+    lastSyncAt?: string;
+}
+
+export interface FileUploadDataSourceConfig extends BaseDataSourceConfig {
+    type: 'file_upload';
+    allowedFileTypes?: string[];
+    maxFileSize?: number;
+}
+
+export interface NotionDataSourceConfig extends BaseDataSourceConfig {
+    type: 'notion';
+    apiKey: string;
+    databaseId?: string;
+    pageIds?: string[];
+    includeSubpages: boolean;
+    syncProperties: boolean;
+    autoSync?: boolean;
+    syncInterval?: number; // 分钟
+}
+
+export interface WebCrawlDataSourceConfig extends BaseDataSourceConfig {
+    type: 'web_crawl';
+    urls: string[];
+    maxDepth: number;
+    followExternalLinks: boolean;
+    respectRobotsTxt: boolean;
+    crawlDelay: number;
+    userAgent?: string;
+    autoSync?: boolean;
+    syncInterval?: number; // 分钟
+}
+
+export interface ApiDataSourceConfig extends BaseDataSourceConfig {
+    type: 'api';
+    endpoint: string;
+    authType?: 'none' | 'bearer' | 'apikey';
+    authToken?: string;
+    headers?: Record<string, string>;
+    autoSync?: boolean;
+    syncInterval?: number; // 分钟
+}
+
+export type DataSourceConfig =
+    | FileUploadDataSourceConfig
+    | NotionDataSourceConfig
+    | WebCrawlDataSourceConfig
+    | ApiDataSourceConfig;
 
 // ============================================
 // 文档相关类型

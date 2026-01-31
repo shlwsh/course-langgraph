@@ -3,29 +3,54 @@
  * 使用 pdf-parse 库解析 PDF 文件
  */
 
-import type { DocumentParser, ParsedDocument, DocumentSection } from './types';
+import type { DocumentParser, ParsedDocument, DocumentSection } from '../types';
+import * as fs from 'fs';
 
 export class PDFParser implements DocumentParser {
     readonly supportedTypes = ['pdf'];
 
     async parse(content: string | Buffer, filename: string): Promise<ParsedDocument> {
         try {
-            // TODO: 安装 pdf-parse 库后实现
-            // const pdfParse = require('pdf-parse');
-            // const data = await pdfParse(content);
+            // 动态导入 pdf-parse
+            const pdfParse = require('pdf-parse');
 
-            // 临时实现: 返回基本结构
-            const textContent = typeof content === 'string' ? content : content.toString('utf-8');
+            // 确保 content 是 Buffer
+            let buffer: Buffer;
+            if (Buffer.isBuffer(content)) {
+                buffer = content;
+            } else if (typeof content === 'string') {
+                // 如果是路径，读取文件
+                if (fs.existsSync(content)) {
+                    buffer = fs.readFileSync(content);
+                } else {
+                    buffer = Buffer.from(content, 'utf-8'); // 假设是 base64 或 raw string? 不太可能，通常是文件路径或Buffer
+                }
+            } else {
+                throw new Error('Invalid content type for PDF parser');
+            }
+
+            const data = await pdfParse(buffer);
+            const textContent = data.text;
+
+            // 提取结构
+            const sections = this.analyzeStructure(textContent);
 
             return {
                 content: textContent,
                 metadata: {
-                    title: filename.replace('.pdf', ''),
+                    title: data.info?.Title || filename.replace('.pdf', ''),
+                    author: data.info?.Author,
+                    subject: data.info?.Subject,
+                    creator: data.info?.Creator,
+                    producer: data.info?.Producer,
+                    creationDate: data.info?.CreationDate,
+                    modificationDate: data.info?.ModDate,
+                    pageCount: data.numpages,
                     wordCount: textContent.split(/\s+/).length,
-                    language: 'zh',
+                    language: 'zh', // 简单预设
                     extractedAt: new Date().toISOString(),
                 },
-                sections: [],
+                sections: sections,
             };
         } catch (error: any) {
             throw new Error(`PDF parsing failed: ${error.message}`);

@@ -69,6 +69,7 @@
 
 <script setup lang="ts">
 import { ref, onMounted } from 'vue';
+import { useRouter } from 'vue-router';
 
 interface Dataset {
   id: string;
@@ -79,6 +80,7 @@ interface Dataset {
   totalSize: number;
 }
 
+const router = useRouter();
 const datasets = ref<Dataset[]>([]);
 const loading = ref(false);
 const showCreateDialog = ref(false);
@@ -112,8 +114,8 @@ async function loadDatasets() {
 }
 
 function selectDataset(dataset: Dataset) {
-  // 跳转到文档管理页面
-  window.location.href = `/datasets/${dataset.id}/documents`;
+  // 使用 Vue Router 跳转到文档管理页面
+  router.push(`/datasets/${dataset.id}/documents`);
 }
 
 function editDataset(dataset: Dataset) {

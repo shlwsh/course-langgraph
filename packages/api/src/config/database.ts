@@ -5,19 +5,26 @@
 import { Pool } from 'pg';
 
 // 数据库配置
-const dbConfig = {
-    host: process.env.DB_HOST || 'localhost',
-    port: parseInt(process.env.DB_PORT || '5432'),
-    database: process.env.DB_NAME || 'postgres',
-    user: process.env.DB_USER || 'postgres',
-    password: process.env.DB_PASSWORD || 'postgres',
-    max: 20, // 最大连接数
-    idleTimeoutMillis: 30000, // 空闲连接超时时间
-    connectionTimeoutMillis: 2000, // 连接超时时间
-};
+const databaseUrl = process.env.DATABASE_URL;
 
 // 创建连接池
-export const pool = new Pool(dbConfig);
+export const pool = databaseUrl
+    ? new Pool({
+        connectionString: databaseUrl,
+        max: 20,
+        idleTimeoutMillis: 30000,
+        connectionTimeoutMillis: 5000, // 增加到 5s
+    })
+    : new Pool({
+        host: process.env.DB_HOST || 'localhost',
+        port: parseInt(process.env.DB_PORT || '5432'),
+        database: process.env.DB_NAME || 'postgres',
+        user: process.env.DB_USER || 'postgres',
+        password: process.env.DB_PASSWORD || 'postgres',
+        max: 20,
+        idleTimeoutMillis: 30000,
+        connectionTimeoutMillis: 5000,
+    });
 
 // 连接池事件监听
 pool.on('connect', (client) => {

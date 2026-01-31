@@ -17,7 +17,7 @@ export const knowledgeApi = new Hono();
  */
 knowledgeApi.get('/datasets', async (c: Context) => {
     try {
-        const datasets = knowledgeService.getAllDatasets();
+        const datasets = await knowledgeService.getAllDatasetsAsync();
         logger.debug('获取知识库列表', { count: datasets.length });
 
         return c.json({
@@ -43,7 +43,7 @@ knowledgeApi.get('/datasets', async (c: Context) => {
 knowledgeApi.get('/datasets/:id', async (c: Context) => {
     try {
         const id = c.req.param('id');
-        const dataset = knowledgeService.getDatasetById(id);
+        const dataset = await knowledgeService.getDatasetByIdAsync(id);
 
         if (!dataset) {
             return c.json({
@@ -84,7 +84,8 @@ knowledgeApi.post('/datasets', async (c: Context) => {
         }
 
         // 检查名称是否已存在
-        if (knowledgeService.isNameExists(body.name)) {
+        const exists = await knowledgeService.isNameExistsAsync(body.name);
+        if (exists) {
             return c.json({
                 success: false,
                 error: '知识库名称已存在'
@@ -111,7 +112,7 @@ knowledgeApi.post('/datasets', async (c: Context) => {
             }
         };
 
-        const dataset = knowledgeService.createDataset(input);
+        const dataset = await knowledgeService.createDatasetAsync(input);
 
         logger.info('知识库创建成功', { id: dataset.id, name: dataset.name });
 
@@ -139,7 +140,7 @@ knowledgeApi.put('/datasets/:id', async (c: Context) => {
         const body = await c.req.json() as UpdateDatasetInput;
 
         // 检查知识库是否存在
-        const existing = knowledgeService.getDatasetById(id);
+        const existing = await knowledgeService.getDatasetByIdAsync(id);
         if (!existing) {
             return c.json({
                 success: false,
@@ -149,7 +150,8 @@ knowledgeApi.put('/datasets/:id', async (c: Context) => {
 
         // 如果更新名称，检查是否与其他知识库重名
         if (body.name && body.name !== existing.name) {
-            if (knowledgeService.isNameExists(body.name, id)) {
+            const exists = await knowledgeService.isNameExistsAsync(body.name, id);
+            if (exists) {
                 return c.json({
                     success: false,
                     error: '知识库名称已存在'
@@ -157,7 +159,7 @@ knowledgeApi.put('/datasets/:id', async (c: Context) => {
             }
         }
 
-        const updated = knowledgeService.updateDataset(id, body);
+        const updated = await knowledgeService.updateDatasetAsync(id, body);
 
         if (!updated) {
             return c.json({
@@ -190,7 +192,7 @@ knowledgeApi.delete('/datasets/:id', async (c: Context) => {
     try {
         const id = c.req.param('id');
 
-        const success = knowledgeService.deleteDataset(id);
+        const success = await knowledgeService.deleteDatasetAsync(id);
 
         if (!success) {
             return c.json({
@@ -228,7 +230,7 @@ knowledgeApi.get('/datasets/:datasetId/documents', async (c: Context) => {
         const status = c.req.query('status');
 
         // 验证知识库是否存在
-        const dataset = knowledgeService.getDatasetById(datasetId);
+        const dataset = await knowledgeService.getDatasetByIdAsync(datasetId);
         if (!dataset) {
             return c.json({
                 success: false,
@@ -267,7 +269,7 @@ knowledgeApi.post('/datasets/:datasetId/documents', async (c: Context) => {
         const datasetId = c.req.param('datasetId');
 
         // 验证知识库是否存在
-        const dataset = knowledgeService.getDatasetById(datasetId);
+        const dataset = await knowledgeService.getDatasetByIdAsync(datasetId);
         if (!dataset) {
             return c.json({
                 success: false,

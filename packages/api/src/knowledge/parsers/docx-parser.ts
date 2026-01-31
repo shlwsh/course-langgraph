@@ -4,19 +4,38 @@
  */
 
 import type { DocumentParser, ParsedDocument, DocumentSection } from '../types';
+import * as fs from 'fs';
 
 export class DOCXParser implements DocumentParser {
     readonly supportedTypes = ['docx'];
 
     async parse(content: string | Buffer, filename: string): Promise<ParsedDocument> {
         try {
-            // TODO: 安装 mammoth 库后实现
-            // const mammoth = require('mammoth');
-            // const result = await mammoth.extractRawText({ buffer: content });
-            // const htmlResult = await mammoth.convertToHtml({ buffer: content });
+            // 动态导入 mammoth
+            const mammoth = require('mammoth');
 
-            // 临时实现: 返回基本结构
-            const textContent = typeof content === 'string' ? content : content.toString('utf-8');
+            // 确保 content 是 Buffer
+            let buffer: Buffer;
+            if (Buffer.isBuffer(content)) {
+                buffer = content;
+            } else if (typeof content === 'string') {
+                if (fs.existsSync(content)) {
+                    buffer = fs.readFileSync(content);
+                } else {
+                    buffer = Buffer.from(content, 'utf-8');
+                }
+            } else {
+                throw new Error('Invalid content type for DOCX parser');
+            }
+
+            // 获取纯文本
+            const rawResult = await mammoth.extractRawText({ buffer });
+            const textContent = rawResult.value;
+
+            // 获取 HTML 以提取结构
+            const htmlResult = await mammoth.convertToHtml({ buffer });
+            const htmlContent = htmlResult.value;
+            const sections = this.extractStructureFromHtml(htmlContent);
 
             return {
                 content: textContent,
@@ -25,8 +44,9 @@ export class DOCXParser implements DocumentParser {
                     wordCount: textContent.split(/\s+/).length,
                     language: 'zh',
                     extractedAt: new Date().toISOString(),
+                    // mammoth 不直接提供详细元数据，通常需要 unzip docx 读取 core.xml，这里简化处理
                 },
-                sections: [],
+                sections: sections,
             };
         } catch (error: any) {
             throw new Error(`DOCX parsing failed: ${error.message}`);

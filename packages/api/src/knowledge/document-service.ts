@@ -103,8 +103,68 @@ export class DocumentService {
     }
 
     /**
-     * 批量上传文档
+     * 从内容创建文档 (用于数据源同步)
      */
+    async createDocumentFromContent(
+        datasetId: string,
+        content: string,
+        filename: string,
+        metadata?: Record<string, any>
+    ): Promise<Document> {
+        // 验证知识库是否存在
+        const dataset = await this.repository.getDataset(datasetId);
+        if (!dataset) {
+            throw new Error(`Dataset not found: ${datasetId}`);
+        }
+
+        const buffer = Buffer.from(content, 'utf-8');
+        const contentHash = this.calculateHash(buffer);
+
+        // 检查文件是否已存在
+        const existingDocs = await this.repository.listDocuments(datasetId);
+        const duplicate = existingDocs.find(doc => doc.contentHash === contentHash);
+
+        // 如果存在且文件名相同，可能是更新
+        if (duplicate) {
+            if (duplicate.originalFilename === filename) {
+                console.log(`Updating existing document: ${duplicate.id}`);
+                // 更新文档逻辑比较复杂（涉及删除旧chunks等），这里简单起见，先删除旧文档重新创建
+                // 或者返回现有文档（如果只做增量同步）
+                // 为了简单起见，这里假设同步服务会处理增量逻辑，这里只负责创建
+                return duplicate;
+            }
+        }
+
+        const fileType = this.getFileExtension(filename) || 'txt';
+
+        // 保存文件
+        const savedFilename = `${Date.now()}_${contentHash.slice(0, 8)}_${filename}`;
+        const filePath = join(this.uploadDir, savedFilename);
+        writeFileSync(filePath, buffer);
+
+        // 创建文档记录
+        const document = await this.repository.createDocument({
+            datasetId,
+            filename: savedFilename,
+            originalFilename: filename,
+            fileType,
+            fileSize: buffer.length,
+            contentHash,
+            metadata,
+        });
+
+        // 异步处理文档
+        this.processDocument(document.id, datasetId, filePath, dataset.indexingConfig).catch(error => {
+            console.error(`Failed to process document ${document.id}:`, error);
+            this.repository.updateDocumentStatus(
+                document.id,
+                'failed',
+                error.message
+            );
+        });
+
+        return document;
+    }
     async batchUpload(
         datasetId: string,
         files: Array<{ file: File | Blob; filename: string }>
@@ -144,6 +204,7 @@ export class DocumentService {
      */
     private async processDocument(
         documentId: string,
+        datasetId: string,
         filePath: string,
         indexingConfig: any
     ): Promise<void> {
@@ -187,6 +248,16 @@ export class DocumentService {
             }));
 
             await this.repository.createChunks(chunkRecords);
+
+            // 生成向量嵌入（如果启用）
+            if (indexingConfig.enableVector) {
+                await this.generateEmbeddings(
+                    chunkRecords,
+                    indexingConfig.vectorModel || 'text-embedding-ada-002',
+                    documentId,
+                    datasetId
+                );
+            }
 
             // 创建 PageIndex 条目 (如果启用)
             if (indexingConfig.enablePageIndex && parsed.structure.sections.length > 0) {
@@ -272,6 +343,47 @@ export class DocumentService {
         }
 
         return tags.slice(0, 5); // 最多5个标签
+    }
+
+    /**
+     * 生成向量嵌入并存储到 LanceDB
+     */
+    private async generateEmbeddings(
+        chunkRecords: Array<{ id?: string; content: string }>,
+        model: string,
+        documentId: string,
+        datasetId: string
+    ): Promise<void> {
+        try {
+            // 动态导入服务
+            const { EmbeddingService } = await import('./embedding-service');
+            const { lanceDBVectorStore } = await import('./lancedb-vector-store');
+
+            const embeddingService = new EmbeddingService();
+
+            // 批量生成嵌入
+            const texts = chunkRecords.map(chunk => chunk.content);
+            const embeddings = await embeddingService.embedBatch(texts);
+
+            // 准备 LanceDB 向量数据
+            const vectorRecords = chunkRecords.map((chunk, index) => ({
+                chunk_id: chunk.id!,
+                document_id: documentId,
+                dataset_id: datasetId,
+                content: chunk.content,
+                vector: embeddings[index].embedding,
+                model: model,
+                created_at: Date.now(),
+            }));
+
+            // 存储到 LanceDB
+            await lanceDBVectorStore.addVectors(vectorRecords);
+
+            console.log(`Generated and stored ${embeddings.length} embeddings in LanceDB`);
+        } catch (error: any) {
+            console.error('Failed to generate embeddings:', error.message);
+            // 向量生成失败不应阻止文档处理，仅记录错误
+        }
     }
 
     /**
