@@ -212,7 +212,7 @@ export class SearchService {
     }
 
     /**
-     * 混合搜索 (向量 + 关键词 + PageIndex)
+     * 混合搜索 (向量 + 关键词 + PageIndex + Reranker)
      */
     private async hybridSearch(query: SearchQuery): Promise<SearchResultItem[]> {
         // 并行执行多种搜索
@@ -253,6 +253,25 @@ export class SearchService {
 
         // 按综合得分排序
         mergedResults.sort((a, b) => b.score - a.score);
+
+        // 应用 Reranker 进行精排（如果启用）
+        const { getRerankService } = await import('./rerank-service');
+        const rerankService = getRerankService();
+
+        if (rerankService.getInfo().enabled && mergedResults.length > 0) {
+            // 对 top-N 候选进行 rerank（通常取前 50-100 个）
+            const candidateCount = Math.min(mergedResults.length, 50);
+            const candidates = mergedResults.slice(0, candidateCount);
+
+            // 执行 rerank
+            const rerankedResults = await rerankService.rerank(
+                query.query,
+                candidates,
+                query.options?.limit || 10
+            );
+
+            return rerankedResults;
+        }
 
         return mergedResults;
     }

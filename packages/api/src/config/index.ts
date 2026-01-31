@@ -31,6 +31,16 @@ const configSchema = z.object({
     DB_TOOL_PATH: z.string().optional(),
     MCP_PERSONNEL_URL: z.string().url().default("http://localhost:3001"),
     MCP_PERSONNEL_PATH: z.string().optional(),
+    // Embedding 配置
+    EMBEDDING_PROVIDER: z.enum(["openai", "ollama"]).default("ollama"),
+    EMBEDDING_MODEL: z.string().default("bge-m3"),
+    OLLAMA_BASE_URL: z.string().url().default("http://localhost:11434"),
+    OPENAI_API_KEY: z.string().optional(),
+    ENABLE_VECTOR_SEARCH: z.string().default("true").transform((val) => val === "true"),
+    // Reranker 配置
+    ENABLE_RERANKER: z.string().default("true").transform((val) => val === "true"),
+    RERANKER_MODEL: z.string().default("qllama/bge-reranker-v2-m3"),
+    RERANKER_TOP_K: z.string().default("10").transform((val) => parseInt(val)),
 });
 
 const rawEnv = process.env;

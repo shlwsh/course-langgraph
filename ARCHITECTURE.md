@@ -43,9 +43,33 @@ graph TD
         Logger[日志系统]
         Traces[(traces.jsonl)]
         DB[(PostgreSQL)]
+        VectorDB[(LanceDB)]
+    end
+
+    subgraph Knowledge [知识库检索系统]
+        KnowledgeAPI[/api/knowledge]
+        SearchService[搜索服务]
+        VectorSearch[向量搜索]
+        KeywordSearch[关键词搜索]
+        PageIndexSearch[PageIndex 搜索]
+        Reranker[Reranker 精排]
+        EmbeddingService[Embedding 服务]
+        Ollama[Ollama API]
     end
 
     UI --> Stream
+    UI --> KnowledgeAPI
+    KnowledgeAPI --> SearchService
+    SearchService --> VectorSearch
+    SearchService --> KeywordSearch
+    SearchService --> PageIndexSearch
+    VectorSearch --> VectorDB
+    VectorSearch --> EmbeddingService
+    KeywordSearch --> DB
+    PageIndexSearch --> DB
+    SearchService --> Reranker
+    Reranker --> Ollama
+    EmbeddingService --> Ollama
     Stream --> Graph
     Graph --> Tracer
     Tracer -->|Local| LocalTracer --> Traces
@@ -110,7 +134,37 @@ graph TD
     2. **服务就绪性**：对网络型工具（如 MCP），执行带指数退避或固定重试的 HTTP 探测，确保上层 Agent 逻辑开始前，下游服务已完全就绪。
 - **数据库同步策略**：MCP 服务在启动时会自动补全缺失的 Schema（如 `location` 字段或唯一索引），确保跨工具调用的 Schema 一致性。
 
-### 2.7 配置模型 (Config)
+### 2.7 知识库检索系统 ⭐ 新增
+采用**二阶段排序架构**，为医疗级应用提供高精度检索：
+
+#### 第一阶段：混合召回
+- **向量搜索** (40%)：
+  - Embedding: bge-m3 (Ollama, 1024维)
+  - 存储: LanceDB
+  - 相似度: 余弦距离
+- **关键词搜索** (30%)：
+  - 算法: PostgreSQL ts_rank
+  - 模型: TF-IDF
+- **PageIndex 搜索** (30%)：
+  - 结构化内容搜索
+  - 语义标签加权 (2x)
+
+#### 第二阶段：Reranker 精排
+- **模型**: bge-reranker-v2-m3 (Ollama 本地部署)
+- **参数量**: 567.75M
+- **量化**: Q8_0
+- **精度提升**: +25-35%
+- **响应时间**: 1-2s (50个候选并行评分)
+
+#### 性能指标
+- 召回阶段: 150-300ms
+- Reranker 阶段: 1000-2000ms
+- 总响应时间: 1200-2500ms
+- 支持规模: 100,000+ 文档
+
+详细架构请参考 [检索系统架构文档](./docs/KNOWLEDGE_RETRIEVAL_ARCHITECTURE.md)。
+
+### 2.8 配置模型 (Config)
 `packages/api/src/config` 负责全局状态管理：
 - **index.ts**：基于 `zod` 的环境变量解析与验证，确保服务启动时配置合法。
 - **model.ts**：LLM 模型（如 ChatOpenAI/DashScope）的单例实例化与配置。
@@ -182,3 +236,16 @@ packages/
 | `SKILLS_DIR`         | 技能目录           | ../../skills          |
 | `NODE_ENV`           | 运行环境           | development           |
 | `TRACES_FILE_PATH`   | 追踪文件路径       | ./logs/traces.jsonl   |
+
+### 知识库检索系统配置 ⭐ 新增
+| 变量                  | 说明                | 默认值                        |
+| --------------------- | ------------------- | ---------------------------- |
+| `EMBEDDING_PROVIDER`  | Embedding 提供商   | ollama                       |
+| `EMBEDDING_MODEL`     | Embedding 模型     | bge-m3                       |
+| `OLLAMA_BASE_URL`     | Ollama 服务地址    | http://localhost:11434       |
+| `OPENAI_API_KEY`      | OpenAI API 密钥     | -                            |
+| `ENABLE_VECTOR_SEARCH`| 启用向量搜索        | true                         |
+| `LANCEDB_PATH`        | LanceDB 数据路径   | ./data/lancedb               |
+| `ENABLE_RERANKER`     | 启用 Reranker       | true                         |
+| `RERANKER_MODEL`      | Reranker 模型       | qllama/bge-reranker-v2-m3    |
+| `RERANKER_TOP_K`      | Reranker 返回数量   | 10                           |

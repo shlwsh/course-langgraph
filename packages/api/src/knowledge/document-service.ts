@@ -90,7 +90,7 @@ export class DocumentService {
         });
 
         // 异步处理文档
-        this.processDocument(document.id, filePath, dataset.indexingConfig).catch(error => {
+        this.processDocument(document.id, datasetId, filePath, dataset.indexingConfig).catch(error => {
             console.error(`Failed to process document ${document.id}:`, error);
             this.repository.updateDocumentStatus(
                 document.id,
@@ -224,7 +224,7 @@ export class DocumentService {
                 throw new Error(`No parser for file type: ${document.fileType}`);
             }
 
-            const parsed = await parser.parse(filePath);
+            const parsed = await parser.parse(filePath, document.filename);
 
             // 分块文档
             const chunker = createDefaultChunker(
@@ -356,10 +356,10 @@ export class DocumentService {
     ): Promise<void> {
         try {
             // 动态导入服务
-            const { EmbeddingService } = await import('./embedding-service');
+            const { getEmbeddingService } = await import('./embedding-service');
             const { lanceDBVectorStore } = await import('./lancedb-vector-store');
 
-            const embeddingService = new EmbeddingService();
+            const embeddingService = getEmbeddingService();
 
             // 批量生成嵌入
             const texts = chunkRecords.map(chunk => chunk.content);
@@ -422,7 +422,7 @@ export class DocumentService {
         }
 
         const filePath = join(this.uploadDir, document.filename);
-        await this.processDocument(id, filePath, dataset.indexingConfig);
+        await this.processDocument(id, document.datasetId, filePath, dataset.indexingConfig);
     }
 
     /**

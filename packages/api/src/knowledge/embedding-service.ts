@@ -1,9 +1,11 @@
 /**
  * 向量嵌入服务
- * 使用 OpenAI Embeddings API 生成文本向量
+ * 支持 OpenAI 和 Ollama 两种 embedding 提供商
  */
 
 import { OpenAIEmbeddings } from '@langchain/openai';
+import { OllamaEmbeddings } from '@langchain/ollama';
+import { config } from '../config';
 
 export interface EmbeddingResult {
     embedding: number[];
@@ -11,14 +13,30 @@ export interface EmbeddingResult {
 }
 
 export class EmbeddingService {
-    private embeddings: OpenAIEmbeddings;
-    private readonly dimensions: number = 1536; // OpenAI text-embedding-ada-002 维度
+    private embeddings: OpenAIEmbeddings | OllamaEmbeddings;
+    private readonly provider: string;
+    private readonly modelName: string;
 
-    constructor(apiKey?: string) {
-        this.embeddings = new OpenAIEmbeddings({
-            openAIApiKey: apiKey || process.env.OPENAI_API_KEY,
-            modelName: 'text-embedding-ada-002',
-        });
+    constructor() {
+        this.provider = config.EMBEDDING_PROVIDER;
+        this.modelName = config.EMBEDDING_MODEL;
+
+        if (this.provider === 'ollama') {
+            // 使用 Ollama (本地部署的 bge-m3)
+            this.embeddings = new OllamaEmbeddings({
+                baseUrl: config.OLLAMA_BASE_URL,
+                model: this.modelName,
+            });
+        } else {
+            // 使用 OpenAI
+            if (!config.OPENAI_API_KEY) {
+                throw new Error('OPENAI_API_KEY is required when using OpenAI embeddings');
+            }
+            this.embeddings = new OpenAIEmbeddings({
+                openAIApiKey: config.OPENAI_API_KEY,
+                modelName: this.modelName,
+            });
+        }
     }
 
     /**
@@ -54,30 +72,36 @@ export class EmbeddingService {
     }
 
     /**
-     * 计算余弦相似度
+     * 获取 embedding 维度
      */
-    cosineSimilarity(vecA: number[], vecB: number[]): number {
-        if (vecA.length !== vecB.length) {
-            throw new Error('Vectors must have the same dimensions');
+    getDimensions(): number {
+        // bge-m3 的维度是 1024
+        // OpenAI text-embedding-ada-002 的维度是 1536
+        if (this.provider === 'ollama' && this.modelName === 'bge-m3') {
+            return 1024;
         }
-
-        let dotProduct = 0;
-        let normA = 0;
-        let normB = 0;
-
-        for (let i = 0; i < vecA.length; i++) {
-            dotProduct += vecA[i] * vecB[i];
-            normA += vecA[i] * vecA[i];
-            normB += vecB[i] * vecB[i];
-        }
-
-        return dotProduct / (Math.sqrt(normA) * Math.sqrt(normB));
+        return 1536; // OpenAI 默认维度
     }
 
     /**
-     * 获取嵌入维度
+     * 获取当前配置信息
      */
-    getDimensions(): number {
-        return this.dimensions;
+    getInfo() {
+        return {
+            provider: this.provider,
+            model: this.modelName,
+            dimensions: this.getDimensions(),
+            baseUrl: this.provider === 'ollama' ? config.OLLAMA_BASE_URL : 'https://api.openai.com',
+        };
     }
+}
+
+// 导出单例实例
+let embeddingServiceInstance: EmbeddingService | null = null;
+
+export function getEmbeddingService(): EmbeddingService {
+    if (!embeddingServiceInstance) {
+        embeddingServiceInstance = new EmbeddingService();
+    }
+    return embeddingServiceInstance;
 }

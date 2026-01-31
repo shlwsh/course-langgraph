@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { ref } from 'vue'
 import { useRouter, useRoute } from 'vue-router'
-import { MessageSquare, Activity, Settings, Moon, Sun, Monitor, Database } from 'lucide-vue-next'
+import { MessageSquare, Activity, Settings, Moon, Sun, Monitor, Database, Search } from 'lucide-vue-next'
 import { useTheme, themeState } from '../store/themeStore'
 
 const router = useRouter()
@@ -11,6 +11,7 @@ const showThemeMenu = ref(false)
 
 const navItems = [
     { id: 'chat', label: 'Chat', icon: MessageSquare, path: '/' },
+    { id: 'search', label: 'Search', icon: Search, path: '/knowledge/search' },
     { id: 'knowledge', label: 'Knowledge', icon: Database, path: '/knowledge' },
     { id: 'monitor', label: 'Monitor', icon: Activity, path: '/monitor' }
 ]

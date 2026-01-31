@@ -4,8 +4,8 @@
  */
 
 import { lanceDBVectorStore } from './lancedb-vector-store';
-import { EmbeddingService } from './embedding-service';
-import { logger } from '../config/index';
+import { getEmbeddingService } from './embedding-service';
+import { logger, config } from '../config/index';
 
 export interface VectorSearchResult {
     chunkId: string;
@@ -16,12 +16,11 @@ export interface VectorSearchResult {
 }
 
 export class VectorSearchService {
-    private embeddingService: EmbeddingService;
+    private embeddingService = getEmbeddingService();
     private enableVectorSearch: boolean;
 
     constructor() {
-        this.embeddingService = new EmbeddingService();
-        this.enableVectorSearch = process.env.ENABLE_VECTOR_SEARCH !== 'false';
+        this.enableVectorSearch = config.ENABLE_VECTOR_SEARCH;
     }
 
     /**

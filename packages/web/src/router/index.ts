@@ -6,6 +6,7 @@ const routes = [
     { path: '/monitor', component: () => import('../views/MonitorView.vue') },
     { path: '/monitor/trace/:id', component: () => import('../views/TraceDetailView.vue') },
     { path: '/knowledge', component: () => import('../views/KnowledgeBaseView.vue') },
+    { path: '/knowledge/search', component: () => import('../views/KnowledgeSearchView.vue') },
     { path: '/datasets/:id/documents', component: () => import('../views/DocumentsView.vue') },
     { path: '/datasets/:id/datasource', component: () => import('../views/DataSourceConfigView.vue') }
 ]

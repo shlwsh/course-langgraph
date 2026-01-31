@@ -15,6 +15,7 @@ export interface VectorRecord {
     vector: number[];
     model: string;
     created_at: number;
+    [key: string]: unknown; // 添加索引签名以兼容 LanceDB
 }
 
 export interface SearchResult {
@@ -253,13 +254,18 @@ export class LanceDBVectorStore {
             if (datasetId) {
                 // 获取特定知识库的统计
                 const results = await table
+                    .search(new Array(1536).fill(0)) // 使用零向量进行查询
                     .where(`dataset_id = '${datasetId}'`)
+                    .limit(10000) // 设置一个较大的限制
                     .execute();
 
                 return { total: results.length };
             } else {
-                // 获取所有统计
-                const results = await table.execute();
+                // 获取所有统计 - 使用 countRows 或查询
+                const results = await table
+                    .search(new Array(1536).fill(0))
+                    .limit(10000)
+                    .execute();
 
                 // 按 dataset_id 分组统计
                 const byDataset: Record<string, number> = {};
