@@ -540,13 +540,13 @@ knowledgeApi.post('/search', async (c: Context) => {
 });
 
 /**
- * 流式搜索 (SSE)
+ * 流式搜索 (SSE) - 实时反馈处理进度
  * POST /api/search/stream
  */
 knowledgeApi.post('/search/stream', async (c: Context) => {
     try {
         const body = await c.req.json();
-        const { query, datasetIds, filters, options } = body;
+        const { query, datasetIds, filters, options, preprocessConfig } = body;
 
         if (!query || !query.trim()) {
             return c.json({
@@ -564,32 +564,36 @@ knowledgeApi.post('/search/stream', async (c: Context) => {
                     event: 'start',
                     data: JSON.stringify({
                         query,
-                        searchMode: options?.searchMode || 'hybrid'
-                    })
+                        searchMode: options?.searchMode || 'hybrid',
+                        timestamp: new Date().toISOString()
+                    }),
+                    id: String(Date.now())
                 });
 
-                // 流式搜索
-                for await (const result of searchService.streamSearch({ query, datasetIds, filters, options })) {
+                // 执行详细的流式搜索
+                for await (const event of searchService.streamSearchWithProgress({ 
+                    query, 
+                    datasetIds, 
+                    filters, 
+                    options,
+                    preprocessConfig 
+                })) {
                     await stream.writeSSE({
-                        event: 'result',
-                        data: JSON.stringify(result)
+                        event: event.type,
+                        data: JSON.stringify(event.data),
+                        id: String(Date.now())
                     });
                 }
 
-                // 发送完成事件
-                await stream.writeSSE({
-                    event: 'end',
-                    data: JSON.stringify({
-                        totalResults: 0,
-                        searchTime: 0
-                    })
-                });
             } catch (error: any) {
+                logger.error('流式搜索错误', { error: error.message });
                 await stream.writeSSE({
                     event: 'error',
                     data: JSON.stringify({
-                        error: error.message
-                    })
+                        error: error.message,
+                        timestamp: new Date().toISOString()
+                    }),
+                    id: String(Date.now())
                 });
             }
         });

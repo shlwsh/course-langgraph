@@ -249,6 +249,7 @@ export interface SearchQuery {
     datasetIds?: string[];
     filters?: SearchFilters;
     options?: SearchOptions;
+    preprocessConfig?: any; // 预处理配置（从 preprocessing/types 导入）
 }
 
 export interface SearchFilters {
@@ -280,6 +281,7 @@ export interface SearchResult {
     searchTime: number;
     searchId: string;
     searchMode: SearchMode;
+    preprocessed?: any; // 预处理信息（从 preprocessing/types 导入）
 }
 
 export interface SearchResultItem {

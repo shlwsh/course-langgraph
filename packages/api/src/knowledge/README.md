@@ -11,6 +11,7 @@
 - ✅ **多格式文档支持**: TXT, Markdown, JSON (可扩展至 PDF, DOCX)
 - ✅ **智能文档分块**: 考虑段落边界和文档结构的智能分块算法
 - ✅ **混合搜索引擎**: 关键词搜索 + PageIndex 推理搜索 + 向量搜索(可选)
+- ✅ **查询预处理**: 智能查询规范化、扩展、实体识别、拼写纠错
 - ✅ **流式搜索**: 基于 SSE 的实时搜索结果推送
 - ✅ **PageIndex 推理**: 基于文档结构的智能搜索
 - ✅ **异步处理**: 文档上传后异步处理,不阻塞用户操作
@@ -63,7 +64,23 @@ packages/api/
     ├── parser.ts                        # 文档解析器
     ├── document-service.ts              # 文档服务
     ├── search-service.ts                # 搜索服务
-    └── api.ts                           # API 路由
+    ├── api.ts                           # API 路由
+    └── preprocessing/                   # 查询预处理模块 ⭐ 新增
+        ├── types.ts                     # 预处理类型定义
+        ├── query-preprocessor.ts        # 主控制器
+        ├── normalization-module.ts      # 规范化模块
+        ├── spell-check-module.ts        # 拼写检查模块
+        ├── entity-recognition-module.ts # 实体识别模块
+        ├── expansion-module.ts          # 查询扩展模块
+        ├── rewrite-module.ts            # 查询改写模块
+        ├── llm-service.ts               # LLM 服务
+        ├── config.ts                    # 配置管理
+        ├── README.md                    # 模块文档
+        ├── examples.ts                  # 使用示例
+        └── data/                        # 数据资源
+            ├── stopwords-zh.txt         # 中文停用词
+            ├── stopwords-en.txt         # 英文停用词
+            └── synonyms.json            # 同义词库
 
 docs/                                    # 文档目录
 ├── KNOWLEDGE_SUMMARY.md                 # 开发总结
@@ -91,6 +108,7 @@ docs/                                    # 文档目录
 
 ### 3. 智能搜索
 
+- **查询预处理**: 规范化、扩展、实体识别、拼写纠错 ⭐ 新增
 - **关键词搜索**: 基于 PostgreSQL 全文搜索
 - **PageIndex 搜索**: 基于文档结构的推理搜索
 - **混合搜索**: 多模式并行,加权合并
@@ -203,12 +221,21 @@ const response = await fetch('http://localhost:3000/api/knowledge/search', {
       searchMode: 'hybrid',
       limit: 10,
       highlightQuery: true
-    }
+    },
+    // ⭐ 新增：自定义预处理配置
+    preprocessConfig: {
+      modules: {
+        normalization: true,
+        expansion: true,
+        entityRecognition: true,
+      },
+    },
   })
 });
 
 const { data } = await response.json();
 console.log('搜索结果:', data.results);
+console.log('预处理信息:', data.preprocessed); // ⭐ 新增
 ```
 
 ### 流式搜索 (SSE)
@@ -253,6 +280,8 @@ eventSource.addEventListener('end', (event) => {
 - [完整报告](./docs/KNOWLEDGE_COMPLETE_REPORT.md) - 详细的功能报告
 - [快速开始](./docs/KNOWLEDGE_QUICK_START.md) - 集成指南
 - [任务清单](./docs/KNOWLEDGE_TASKS.md) - 待办事项
+- [查询预处理文档](./preprocessing/README.md) - 预处理模块文档 ⭐ 新增
+- [查询预处理快速开始](../../.kiro/specs/query-preprocessing/QUICK_START.md) - 预处理快速指南 ⭐ 新增
 
 ## 🔄 开发进度
 
@@ -261,11 +290,12 @@ eventSource.addEventListener('end', (event) => {
 - ✅ 数据访问层 (100%)
 - ✅ 文档处理 (90%)
 - ✅ 搜索功能 (85%)
+- ✅ 查询预处理 (100%) ⭐ 新增
 - ✅ API 接口 (80%)
 - ⏳ 前端集成 (0%)
 - ⏳ 向量搜索 (0%)
 
-**总体进度**: 约 60%
+**总体进度**: 约 70%
 
 ## ⚠️ 注意事项
 

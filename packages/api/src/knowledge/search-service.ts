@@ -15,12 +15,17 @@ import type {
 } from './types';
 import { getKnowledgeLogger } from './utils/knowledge-logger';
 import { generateRequestId } from './utils/context';
+import { getQueryPreprocessor } from './preprocessing';
 
 /**
  * 搜索服务类
  */
 export class SearchService {
-    constructor(private pool: Pool) { }
+    private preprocessor: ReturnType<typeof getQueryPreprocessor>;
+    
+    constructor(private pool: Pool) {
+        this.preprocessor = getQueryPreprocessor();
+    }
 
     /**
      * 执行搜索
@@ -50,24 +55,63 @@ export class SearchService {
 
         logger.startTimer('search_total');
         let results: SearchResultItem[] = [];
+        let preprocessed: any = null;
 
         try {
+            // ===== 新增：查询预处理 =====
+            logger.startTimer('preprocess');
+            try {
+                preprocessed = await this.preprocessor.preprocess(
+                    query.query,
+                    query.preprocessConfig
+                );
+                logger.endTimer('preprocess');
+                
+                logger.info('查询预处理完成', {
+                    original: query.query,
+                    normalized: preprocessed.normalized,
+                    expansions: preprocessed.expanded.length,
+                    entities: preprocessed.entities.length,
+                    processingTime: preprocessed.metadata.processingTime,
+                });
+            } catch (error: any) {
+                logger.endTimer('preprocess');
+                logger.error('查询预处理失败，使用原始查询', { error: error.message });
+                // 预处理失败时使用原始查询
+                preprocessed = {
+                    original: query.query,
+                    normalized: query.query,
+                    expanded: [],
+                    entities: [],
+                    metadata: { processingTime: 0, modulesApplied: [], confidence: 0, cached: false },
+                };
+            }
+
+            // 使用预处理后的查询
+            const enhancedQuery = {
+                ...query,
+                query: preprocessed.normalized || query.query,
+                expandedQueries: preprocessed.expanded || [],
+                entities: preprocessed.entities || [],
+            };
+            // ===== 预处理结束 =====
+
             // 根据搜索模式选择搜索方法
             logger.startTimer(`search_${mode}`);
             logger.debug(`开始${mode}搜索`, { mode });
 
             switch (mode) {
                 case 'keyword':
-                    results = await this.keywordSearch(query);
+                    results = await this.keywordSearch(enhancedQuery);
                     break;
                 case 'pageindex':
-                    results = await this.pageIndexSearch(query);
+                    results = await this.pageIndexSearch(enhancedQuery);
                     break;
                 case 'hybrid':
-                    results = await this.hybridSearch(query);
+                    results = await this.hybridSearch(enhancedQuery);
                     break;
                 default:
-                    results = await this.hybridSearch(query);
+                    results = await this.hybridSearch(enhancedQuery);
             }
 
             const searchMetrics = logger.endTimer(`search_${mode}`);
@@ -127,6 +171,7 @@ export class SearchService {
                 searchTime: totalMetrics.duration!,
                 searchId,
                 searchMode: mode,
+                preprocessed, // 返回预处理信息
             };
         } catch (error: any) {
             const totalMetrics = logger.endTimer('search_total');
@@ -283,8 +328,9 @@ export class SearchService {
 
     /**
      * 混合搜索 (向量 + 关键词 + PageIndex + Reranker)
+     * 支持扩展查询
      */
-    private async hybridSearch(query: SearchQuery): Promise<SearchResultItem[]> {
+    private async hybridSearch(query: SearchQuery & { expandedQueries?: string[]; entities?: any[] }): Promise<SearchResultItem[]> {
         const logger = getKnowledgeLogger();
         logger.debug('开始混合搜索');
 
@@ -303,17 +349,28 @@ export class SearchService {
             logger.debug('向量搜索已禁用或无数据集');
         }
 
-        // 并行执行三路召回
+        // 如果有扩展查询，也执行搜索
+        if (query.expandedQueries && query.expandedQueries.length > 0) {
+            logger.debug('执行扩展查询搜索', { count: query.expandedQueries.length });
+            for (const expandedQuery of query.expandedQueries.slice(0, 2)) { // 最多使用2个扩展查询
+                searchPromises.push(
+                    this.keywordSearch({ ...query, query: expandedQuery })
+                );
+            }
+        }
+
+        // 并行执行所有召回
         logger.startTimer('parallel_recall');
-        logger.debug('开始三路并行召回');
+        logger.debug('开始多路并行召回');
         const results = await Promise.all(searchPromises);
-        const [keywordResults, pageIndexResults, vectorResults = []] = results;
+        const [keywordResults, pageIndexResults, vectorResults = [], ...expandedResults] = results;
         const recallMetrics = logger.endTimer('parallel_recall');
 
-        logger.info('三路召回完成', {
+        logger.info('多路召回完成', {
             keywordCount: keywordResults.length,
             pageIndexCount: pageIndexResults.length,
             vectorCount: vectorResults.length,
+            expandedCount: expandedResults.reduce((sum, r) => sum + r.length, 0),
             ...recallMetrics,
         });
 
@@ -335,11 +392,15 @@ export class SearchService {
         // 合并结果
         logger.startTimer('merge_results');
         logger.debug('开始结果合并');
+        
+        // 合并所有结果（包括扩展查询的结果）
+        const allExpandedResults = expandedResults.flat();
         const mergedResults = this.mergeSearchResults(
             keywordResults,
             pageIndexResults,
             vectorResults,
-            weights
+            weights,
+            allExpandedResults
         );
         const mergeMetrics = logger.endTimer('merge_results');
 
@@ -444,7 +505,8 @@ export class SearchService {
         keywordResults: SearchResultItem[],
         pageIndexResults: SearchResultItem[],
         vectorResults: SearchResultItem[],
-        weights: SearchWeights
+        weights: SearchWeights,
+        expandedResults: SearchResultItem[] = []
     ): SearchResultItem[] {
         const resultMap = new Map<string, SearchResultItem>();
 
@@ -540,6 +602,44 @@ export class SearchService {
             }
         }
 
+        // 处理扩展查询结果（权重较低）
+        const expandedWeight = 0.2; // 扩展查询的权重
+        for (const result of expandedResults) {
+            const key = result.chunkId;
+            const weightedScore = result.score * expandedWeight;
+
+            if (resultMap.has(key)) {
+                // 合并得分（提升已有结果的分数）
+                const existing = resultMap.get(key)!;
+                const combinedScore = existing.score + weightedScore;
+
+                resultMap.set(key, {
+                    ...existing,
+                    score: combinedScore,
+                    metadata: {
+                        ...existing.metadata,
+                        relevanceFactors: {
+                            ...existing.metadata.relevanceFactors,
+                            combinedScore,
+                        },
+                    },
+                });
+            } else {
+                // 新结果
+                resultMap.set(key, {
+                    ...result,
+                    score: weightedScore,
+                    metadata: {
+                        ...result.metadata,
+                        relevanceFactors: {
+                            keywordScore: result.score,
+                            combinedScore: weightedScore,
+                        },
+                    },
+                });
+            }
+        }
+
         return Array.from(resultMap.values());
     }
 
@@ -598,6 +698,455 @@ export class SearchService {
             yield result;
             // 添加小延迟以模拟流式效果
             await new Promise(resolve => setTimeout(resolve, 50));
+        }
+    }
+
+    /**
+     * 带进度反馈的流式搜索
+     * 实时发送每个处理阶段的详细信息
+     */
+    async *streamSearchWithProgress(query: SearchQuery & { expandedQueries?: string[]; entities?: any[]; preprocessConfig?: any }): AsyncGenerator<{ type: string; data: any }> {
+        const logger = getKnowledgeLogger();
+        const searchId = crypto.randomUUID();
+        const requestId = generateRequestId();
+        const startTime = Date.now();
+
+        logger.setContext({
+            requestId,
+            operation: 'stream_search',
+            metadata: { datasetIds: query.datasetIds?.join(',') },
+        });
+
+        const mode = query.options?.searchMode || 'hybrid';
+
+        try {
+            // ===== 阶段 1: 查询预处理 =====
+            yield {
+                type: 'stage',
+                data: {
+                    stage: 'preprocessing',
+                    status: 'start',
+                    message: '开始查询预处理',
+                    timestamp: new Date().toISOString()
+                }
+            };
+
+            let preprocessed: any = null;
+            const preprocessStart = Date.now();
+
+            try {
+                preprocessed = await this.preprocessor.preprocess(
+                    query.query,
+                    query.preprocessConfig
+                );
+
+                const preprocessTime = Date.now() - preprocessStart;
+
+                yield {
+                    type: 'stage',
+                    data: {
+                        stage: 'preprocessing',
+                        status: 'complete',
+                        message: '查询预处理完成',
+                        details: {
+                            original: query.query,
+                            normalized: preprocessed.normalized,
+                            expansions: preprocessed.expanded,
+                            entities: preprocessed.entities,
+                            processingTime: preprocessTime,
+                            modulesApplied: preprocessed.metadata.modulesApplied,
+                            confidence: preprocessed.metadata.confidence
+                        },
+                        timestamp: new Date().toISOString()
+                    }
+                };
+            } catch (error: any) {
+                yield {
+                    type: 'stage',
+                    data: {
+                        stage: 'preprocessing',
+                        status: 'warning',
+                        message: '预处理失败，使用原始查询',
+                        error: error.message,
+                        timestamp: new Date().toISOString()
+                    }
+                };
+
+                preprocessed = {
+                    original: query.query,
+                    normalized: query.query,
+                    expanded: [],
+                    entities: [],
+                    metadata: { processingTime: 0, modulesApplied: [], confidence: 0, cached: false },
+                };
+            }
+
+            const enhancedQuery = {
+                ...query,
+                query: preprocessed.normalized || query.query,
+                expandedQueries: preprocessed.expanded || [],
+                entities: preprocessed.entities || [],
+            };
+
+            // ===== 阶段 2: 多路召回 =====
+            yield {
+                type: 'stage',
+                data: {
+                    stage: 'recall',
+                    status: 'start',
+                    message: `开始${mode}模式多路召回`,
+                    details: {
+                        mode,
+                        enabledMethods: []
+                    },
+                    timestamp: new Date().toISOString()
+                }
+            };
+
+            const searchPromises: Promise<SearchResultItem[]>[] = [];
+            const enabledMethods: string[] = [];
+
+            // 关键词搜索
+            if (mode === 'keyword' || mode === 'hybrid') {
+                enabledMethods.push('keyword');
+                yield {
+                    type: 'recall',
+                    data: {
+                        method: 'keyword',
+                        status: 'start',
+                        message: '开始关键词搜索',
+                        timestamp: new Date().toISOString()
+                    }
+                };
+                searchPromises.push(this.keywordSearch(enhancedQuery));
+            }
+
+            // PageIndex 搜索
+            if (mode === 'pageindex' || mode === 'hybrid') {
+                enabledMethods.push('pageindex');
+                yield {
+                    type: 'recall',
+                    data: {
+                        method: 'pageindex',
+                        status: 'start',
+                        message: '开始 PageIndex 推理搜索',
+                        timestamp: new Date().toISOString()
+                    }
+                };
+                searchPromises.push(this.pageIndexSearch(enhancedQuery));
+            }
+
+            // 向量搜索
+            const enableVectorSearch = process.env.ENABLE_VECTOR_SEARCH !== 'false';
+            if (enableVectorSearch && mode === 'hybrid' && query.datasetIds && query.datasetIds.length > 0) {
+                enabledMethods.push('vector');
+                yield {
+                    type: 'recall',
+                    data: {
+                        method: 'vector',
+                        status: 'start',
+                        message: '开始向量相似度搜索',
+                        timestamp: new Date().toISOString()
+                    }
+                };
+                searchPromises.push(this.vectorSearch(enhancedQuery));
+            }
+
+            // 扩展查询搜索
+            if (enhancedQuery.expandedQueries && enhancedQuery.expandedQueries.length > 0) {
+                const expandedCount = Math.min(enhancedQuery.expandedQueries.length, 2);
+                enabledMethods.push(`expanded(${expandedCount})`);
+                
+                yield {
+                    type: 'recall',
+                    data: {
+                        method: 'expanded',
+                        status: 'start',
+                        message: `开始扩展查询搜索 (${expandedCount}个)`,
+                        queries: enhancedQuery.expandedQueries.slice(0, 2),
+                        timestamp: new Date().toISOString()
+                    }
+                };
+
+                for (const expandedQuery of enhancedQuery.expandedQueries.slice(0, 2)) {
+                    searchPromises.push(
+                        this.keywordSearch({ ...enhancedQuery, query: expandedQuery })
+                    );
+                }
+            }
+
+            // 并行执行所有召回
+            const recallStart = Date.now();
+            const results = await Promise.all(searchPromises);
+            const recallTime = Date.now() - recallStart;
+
+            let keywordResults: SearchResultItem[] = [];
+            let pageIndexResults: SearchResultItem[] = [];
+            let vectorResults: SearchResultItem[] = [];
+            let expandedResults: SearchResultItem[] = [];
+
+            // 解析结果
+            let resultIndex = 0;
+            if (enabledMethods.includes('keyword')) {
+                keywordResults = results[resultIndex++];
+                yield {
+                    type: 'recall',
+                    data: {
+                        method: 'keyword',
+                        status: 'complete',
+                        message: '关键词搜索完成',
+                        count: keywordResults.length,
+                        timestamp: new Date().toISOString()
+                    }
+                };
+            }
+
+            if (enabledMethods.includes('pageindex')) {
+                pageIndexResults = results[resultIndex++];
+                yield {
+                    type: 'recall',
+                    data: {
+                        method: 'pageindex',
+                        status: 'complete',
+                        message: 'PageIndex 搜索完成',
+                        count: pageIndexResults.length,
+                        timestamp: new Date().toISOString()
+                    }
+                };
+            }
+
+            if (enabledMethods.includes('vector')) {
+                vectorResults = results[resultIndex++];
+                yield {
+                    type: 'recall',
+                    data: {
+                        method: 'vector',
+                        status: 'complete',
+                        message: '向量搜索完成',
+                        count: vectorResults.length,
+                        timestamp: new Date().toISOString()
+                    }
+                };
+            }
+
+            if (enabledMethods.some(m => m.startsWith('expanded'))) {
+                expandedResults = results.slice(resultIndex).flat();
+                yield {
+                    type: 'recall',
+                    data: {
+                        method: 'expanded',
+                        status: 'complete',
+                        message: '扩展查询搜索完成',
+                        count: expandedResults.length,
+                        timestamp: new Date().toISOString()
+                    }
+                };
+            }
+
+            yield {
+                type: 'stage',
+                data: {
+                    stage: 'recall',
+                    status: 'complete',
+                    message: '多路召回完成',
+                    details: {
+                        methods: enabledMethods,
+                        counts: {
+                            keyword: keywordResults.length,
+                            pageindex: pageIndexResults.length,
+                            vector: vectorResults.length,
+                            expanded: expandedResults.length
+                        },
+                        totalTime: recallTime
+                    },
+                    timestamp: new Date().toISOString()
+                }
+            };
+
+            // ===== 阶段 3: 权重计算与结果合并 =====
+            yield {
+                type: 'stage',
+                data: {
+                    stage: 'merge',
+                    status: 'start',
+                    message: '开始权重计算与结果合并',
+                    timestamp: new Date().toISOString()
+                }
+            };
+
+            const weights: SearchWeights = enableVectorSearch && vectorResults.length > 0
+                ? {
+                    vectorWeight: 0.4,
+                    keywordWeight: 0.3,
+                    pageIndexWeight: 0.3,
+                }
+                : {
+                    vectorWeight: 0.0,
+                    keywordWeight: 0.5,
+                    pageIndexWeight: 0.5,
+                };
+
+            yield {
+                type: 'merge',
+                data: {
+                    status: 'weights',
+                    message: '权重配置',
+                    weights,
+                    timestamp: new Date().toISOString()
+                }
+            };
+
+            const mergeStart = Date.now();
+            const mergedResults = this.mergeSearchResults(
+                keywordResults,
+                pageIndexResults,
+                vectorResults,
+                weights,
+                expandedResults
+            );
+            const mergeTime = Date.now() - mergeStart;
+
+            mergedResults.sort((a, b) => b.score - a.score);
+
+            yield {
+                type: 'stage',
+                data: {
+                    stage: 'merge',
+                    status: 'complete',
+                    message: '结果合并完成',
+                    details: {
+                        mergedCount: mergedResults.length,
+                        topScore: mergedResults[0]?.score,
+                        mergeTime
+                    },
+                    timestamp: new Date().toISOString()
+                }
+            };
+
+            // ===== 阶段 4: Reranker 精排 =====
+            const { getRerankService } = await import('./rerank-service');
+            const rerankService = getRerankService();
+            let finalResults = mergedResults;
+
+            if (rerankService.getInfo().enabled && mergedResults.length > 0) {
+                yield {
+                    type: 'stage',
+                    data: {
+                        stage: 'rerank',
+                        status: 'start',
+                        message: '开始 Reranker 精排',
+                        details: {
+                            candidateCount: Math.min(mergedResults.length, 50),
+                            targetCount: query.options?.limit || 10
+                        },
+                        timestamp: new Date().toISOString()
+                    }
+                };
+
+                const candidateCount = Math.min(mergedResults.length, 50);
+                const candidates = mergedResults.slice(0, candidateCount);
+
+                const rerankStart = Date.now();
+                finalResults = await rerankService.rerank(
+                    query.query,
+                    candidates,
+                    query.options?.limit || 10
+                );
+                const rerankTime = Date.now() - rerankStart;
+
+                yield {
+                    type: 'stage',
+                    data: {
+                        stage: 'rerank',
+                        status: 'complete',
+                        message: 'Reranker 精排完成',
+                        details: {
+                            candidateCount,
+                            finalCount: finalResults.length,
+                            rerankTime
+                        },
+                        timestamp: new Date().toISOString()
+                    }
+                };
+            } else {
+                yield {
+                    type: 'stage',
+                    data: {
+                        stage: 'rerank',
+                        status: 'skipped',
+                        message: 'Reranker 已禁用或无结果',
+                        timestamp: new Date().toISOString()
+                    }
+                };
+            }
+
+            // ===== 阶段 5: 应用过滤器和分页 =====
+            yield {
+                type: 'stage',
+                data: {
+                    stage: 'filter',
+                    status: 'start',
+                    message: '应用过滤器和分页',
+                    timestamp: new Date().toISOString()
+                }
+            };
+
+            finalResults = this.applyFilters(finalResults, query);
+
+            const limit = query.options?.limit || 10;
+            const offset = query.options?.offset || 0;
+            const paginatedResults = finalResults.slice(offset, offset + limit);
+
+            yield {
+                type: 'stage',
+                data: {
+                    stage: 'filter',
+                    status: 'complete',
+                    message: '过滤和分页完成',
+                    details: {
+                        total: finalResults.length,
+                        limit,
+                        offset,
+                        returned: paginatedResults.length
+                    },
+                    timestamp: new Date().toISOString()
+                }
+            };
+
+            // ===== 阶段 6: 返回结果 =====
+            const totalTime = Date.now() - startTime;
+
+            yield {
+                type: 'complete',
+                data: {
+                    searchId,
+                    query: query.query,
+                    searchMode: mode,
+                    totalResults: finalResults.length,
+                    returnedResults: paginatedResults.length,
+                    searchTime: totalTime,
+                    preprocessed,
+                    results: paginatedResults,
+                    timestamp: new Date().toISOString()
+                }
+            };
+
+        } catch (error: any) {
+            logger.error('流式搜索失败', {
+                searchId,
+                query: query.query,
+                error: error.message,
+                stack: error.stack,
+            });
+
+            yield {
+                type: 'error',
+                data: {
+                    searchId,
+                    error: error.message,
+                    timestamp: new Date().toISOString()
+                }
+            };
         }
     }
 }
