@@ -283,6 +283,8 @@ export class DocumentService {
         const logger = getKnowledgeLogger();
         logger.setContext({ documentId, datasetId, operation: 'process_document' });
 
+        const startTime = Date.now();
+
         try {
             // 更新状态为处理中
             await this.repository.updateDocumentStatus(documentId, 'processing');
@@ -293,33 +295,48 @@ export class DocumentService {
                 throw new Error('Document not found');
             }
 
-            // 阶段3: 解析文档
             progressManager.sendProgress(
                 documentId,
                 'parse',
                 'start',
-                '开始解析文档'
+                `开始处理文档: ${document.originalFilename}`,
+                { metadata: { filename: document.originalFilename, fileType: document.fileType, fileSize: document.fileSize } }
+            );
+
+            // 阶段3: 解析文档
+            progressManager.sendProgress(
+                documentId,
+                'parse',
+                'progress',
+                `正在解析 ${document.fileType.toUpperCase()} 文件...`
             );
 
             logger.startTimer('parse');
             const parser = this.parserFactory.getParser(document.fileType);
             if (!parser) {
-                throw new Error(`No parser for file type: ${document.fileType}`);
+                throw new Error(`不支持的文件类型: ${document.fileType}`);
             }
 
-            const parsed = await parser.parse(filePath, document.filename);
+            let parsed;
+            try {
+                parsed = await parser.parse(filePath, document.filename);
+            } catch (parseError: any) {
+                throw new Error(`文件解析失败: ${parseError.message}`);
+            }
+
             const parseMetrics = logger.endTimer('parse');
 
             progressManager.sendProgress(
                 documentId,
                 'parse',
                 'complete',
-                '文档解析完成',
+                `文档解析完成 (${parseMetrics.duration}ms)`,
                 {
                     duration: parseMetrics.duration,
                     metadata: {
                         pageCount: parsed.metadata?.pageCount,
-                        wordCount: parsed.metadata?.wordCount
+                        wordCount: parsed.metadata?.wordCount,
+                        contentLength: parsed.content?.length
                     }
                 }
             );
@@ -335,7 +352,7 @@ export class DocumentService {
                 documentId,
                 'chunk',
                 'start',
-                '开始文档分块'
+                '开始文档分块...'
             );
 
             logger.startTimer('chunk');
@@ -344,7 +361,19 @@ export class DocumentService {
                 indexingConfig.chunkOverlap || 50
             );
 
-            const chunks = chunker.smartChunk(parsed.content, parsed.structure);
+            progressManager.sendProgress(
+                documentId,
+                'chunk',
+                'progress',
+                `使用智能分块算法 (块大小: ${indexingConfig.chunkSize || 512}, 重叠: ${indexingConfig.chunkOverlap || 50})...`
+            );
+
+            let chunks;
+            try {
+                chunks = chunker.smartChunk(parsed.content, parsed.structure);
+            } catch (chunkError: any) {
+                throw new Error(`文档分块失败: ${chunkError.message}`);
+            }
 
             // 保存文档块
             const chunkRecords = chunks.map((chunk, index) => ({
@@ -359,14 +388,26 @@ export class DocumentService {
                 tokenCount: DocumentChunker.estimateTokenCount(chunk.content),
             }));
 
-            await this.repository.createChunks(chunkRecords);
+            progressManager.sendProgress(
+                documentId,
+                'chunk',
+                'progress',
+                `正在保存 ${chunks.length} 个文档块到数据库...`
+            );
+
+            try {
+                await this.repository.createChunks(chunkRecords);
+            } catch (dbError: any) {
+                throw new Error(`保存文档块失败: ${dbError.message}`);
+            }
+
             const chunkMetrics = logger.endTimer('chunk');
 
             progressManager.sendProgress(
                 documentId,
                 'chunk',
                 'complete',
-                `文档分块完成，共 ${chunks.length} 个块`,
+                `文档分块完成，共 ${chunks.length} 个块 (${chunkMetrics.duration}ms)`,
                 {
                     duration: chunkMetrics.duration,
                     metadata: { chunkCount: chunks.length }
@@ -381,25 +422,26 @@ export class DocumentService {
 
             // 阶段5: 生成向量嵌入（如果启用）
             if (indexingConfig.enableVector) {
+                try {
+                    await this.generateEmbeddings(
+                        chunkRecords,
+                        indexingConfig.vectorModel || 'text-embedding-ada-002',
+                        documentId,
+                        datasetId
+                    );
+                } catch (embedError: any) {
+                    // 向量生成失败不中断流程，已在 generateEmbeddings 中处理
+                    logger.warn('向量嵌入生成失败，继续处理', {
+                        documentId,
+                        error: embedError.message
+                    });
+                }
+            } else {
                 progressManager.sendProgress(
                     documentId,
                     'embed',
-                    'start',
-                    '开始生成向量嵌入'
-                );
-
-                await this.generateEmbeddings(
-                    chunkRecords,
-                    indexingConfig.vectorModel || 'text-embedding-ada-002',
-                    documentId,
-                    datasetId
-                );
-
-                progressManager.sendProgress(
-                    documentId,
-                    'embed',
-                    'complete',
-                    '向量嵌入生成完成'
+                    'progress',
+                    '⏭️ 向量搜索未启用，跳过嵌入生成'
                 );
             }
 
@@ -409,16 +451,46 @@ export class DocumentService {
                     documentId,
                     'index',
                     'start',
-                    '开始创建 PageIndex'
+                    '开始创建 PageIndex 索引...'
                 );
 
-                await this.createPageIndexEntries(documentId, parsed);
+                try {
+                    await this.createPageIndexEntries(documentId, parsed);
 
+                    progressManager.sendProgress(
+                        documentId,
+                        'index',
+                        'complete',
+                        'PageIndex 索引创建完成'
+                    );
+                } catch (indexError: any) {
+                    logger.error('PageIndex 创建失败', {
+                        documentId,
+                        error: indexError.message
+                    });
+                    
+                    progressManager.sendProgress(
+                        documentId,
+                        'index',
+                        'error',
+                        `PageIndex 创建失败: ${indexError.message}`,
+                        { metadata: { error: indexError.message } }
+                    );
+                    
+                    // PageIndex 失败不中断流程
+                    progressManager.sendProgress(
+                        documentId,
+                        'index',
+                        'progress',
+                        '⚠️ PageIndex 创建失败，文档将继续处理但 PageIndex 搜索不可用'
+                    );
+                }
+            } else {
                 progressManager.sendProgress(
                     documentId,
                     'index',
-                    'complete',
-                    'PageIndex 创建完成'
+                    'progress',
+                    '⏭️ PageIndex 未启用或文档无结构信息，跳过索引创建'
                 );
             }
 
@@ -431,37 +503,55 @@ export class DocumentService {
                 chunks.length
             );
 
+            const totalTime = Date.now() - startTime;
+
             // 阶段7: 处理完成
             progressManager.sendProgress(
                 documentId,
                 'complete',
                 'complete',
-                '文档处理完成',
+                `✅ 文档处理完成！总耗时 ${(totalTime / 1000).toFixed(2)}秒`,
                 {
+                    duration: totalTime,
                     metadata: {
                         chunkCount: chunks.length,
                         pageCount: parsed.metadata?.pageCount,
-                        wordCount: parsed.metadata?.wordCount
+                        wordCount: parsed.metadata?.wordCount,
+                        totalTime
                     }
                 }
             );
 
             logger.info('文档处理成功', {
                 documentId,
-                chunkCount: chunks.length
+                chunkCount: chunks.length,
+                totalTime
             });
         } catch (error: any) {
+            const totalTime = Date.now() - startTime;
+            
             logger.error('文档处理失败', {
                 documentId,
                 error: error.message,
-                stack: error.stack
+                stack: error.stack,
+                totalTime
             });
 
+            // 发送详细的错误信息
             progressManager.sendProgress(
                 documentId,
                 'error',
                 'error',
-                `处理失败: ${error.message}`
+                `❌ 处理失败: ${error.message}`,
+                {
+                    duration: totalTime,
+                    metadata: {
+                        error: error.message,
+                        errorType: error.name,
+                        stack: error.stack?.split('\n').slice(0, 5).join('\n'),
+                        totalTime
+                    }
+                }
             );
 
             await this.repository.updateDocumentStatus(
@@ -469,6 +559,7 @@ export class DocumentService {
                 'failed',
                 error.message
             );
+            
             throw error;
         }
     }
@@ -542,35 +633,170 @@ export class DocumentService {
         documentId: string,
         datasetId: string
     ): Promise<void> {
+        const logger = getKnowledgeLogger();
+        const totalChunks = chunkRecords.length;
+        
         try {
+            // 发送开始进度
+            progressManager.sendProgress(
+                documentId,
+                'embed',
+                'start',
+                `开始生成向量嵌入 (共 ${totalChunks} 个块)`,
+                { metadata: { totalChunks, model } }
+            );
+
             // 动态导入服务
             const { getEmbeddingService } = await import('./embedding-service');
             const { lanceDBVectorStore } = await import('./lancedb-vector-store');
 
             const embeddingService = getEmbeddingService();
 
-            // 批量生成嵌入
-            const texts = chunkRecords.map(chunk => chunk.content);
-            const embeddings = await embeddingService.embedBatch(texts);
+            // 批量生成嵌入（分批处理，避免超时）
+            const BATCH_SIZE = 10;
+            const allVectorRecords: any[] = [];
+            
+            for (let i = 0; i < chunkRecords.length; i += BATCH_SIZE) {
+                const batch = chunkRecords.slice(i, i + BATCH_SIZE);
+                const batchNum = Math.floor(i / BATCH_SIZE) + 1;
+                const totalBatches = Math.ceil(chunkRecords.length / BATCH_SIZE);
+                
+                try {
+                    // 发送批次进度
+                    progressManager.sendProgress(
+                        documentId,
+                        'embed',
+                        'progress',
+                        `正在处理第 ${batchNum}/${totalBatches} 批 (${i + 1}-${Math.min(i + BATCH_SIZE, totalChunks)}/${totalChunks})`,
+                        { 
+                            progress: Math.round((i / totalChunks) * 100),
+                            metadata: { 
+                                currentBatch: batchNum, 
+                                totalBatches,
+                                processedChunks: i,
+                                totalChunks
+                            } 
+                        }
+                    );
 
-            // 准备 LanceDB 向量数据
-            const vectorRecords = chunkRecords.map((chunk, index) => ({
-                chunk_id: chunk.id!,
-                document_id: documentId,
-                dataset_id: datasetId,
-                content: chunk.content,
-                vector: embeddings[index].embedding,
-                model: model,
-                created_at: Date.now(),
-            }));
+                    const texts = batch.map(chunk => chunk.content);
+                    // 使用超时和重试机制（Ollama 首次调用可能较慢）
+                    const embeddings = await embeddingService.embedBatch(texts, {
+                        timeout: 90000,  // 90秒超时（Ollama 首次加载模型需要时间）
+                        maxRetries: 2,   // 最多重试2次
+                        retryDelay: 2000 // 重试延迟2秒
+                    });
+
+                    // 准备 LanceDB 向量数据
+                    const vectorRecords = batch.map((chunk, index) => ({
+                        chunk_id: chunk.id!,
+                        document_id: documentId,
+                        dataset_id: datasetId,
+                        content: chunk.content,
+                        vector: embeddings[index].embedding,
+                        model: model,
+                        created_at: Date.now(),
+                    }));
+
+                    allVectorRecords.push(...vectorRecords);
+                    
+                    logger.info(`批次 ${batchNum}/${totalBatches} 嵌入生成完成`, {
+                        documentId,
+                        batchSize: batch.length,
+                        totalProcessed: i + batch.length
+                    });
+                } catch (batchError: any) {
+                    logger.error(`批次 ${batchNum} 嵌入生成失败`, {
+                        documentId,
+                        error: batchError.message,
+                        batchNum,
+                        totalBatches
+                    });
+                    
+                    // 发送批次错误进度
+                    progressManager.sendProgress(
+                        documentId,
+                        'embed',
+                        'progress',
+                        `⚠️ 批次 ${batchNum} 失败: ${batchError.message}，继续处理下一批...`,
+                        { 
+                            metadata: { 
+                                error: batchError.message,
+                                failedBatch: batchNum 
+                            } 
+                        }
+                    );
+                    
+                    // 继续处理下一批，不中断整个流程
+                    continue;
+                }
+            }
 
             // 存储到 LanceDB
-            await lanceDBVectorStore.addVectors(vectorRecords);
+            if (allVectorRecords.length > 0) {
+                progressManager.sendProgress(
+                    documentId,
+                    'embed',
+                    'progress',
+                    `正在保存 ${allVectorRecords.length} 个向量到数据库...`,
+                    { metadata: { vectorCount: allVectorRecords.length } }
+                );
 
-            console.log(`Generated and stored ${embeddings.length} embeddings in LanceDB`);
+                await lanceDBVectorStore.addVectors(allVectorRecords);
+                
+                progressManager.sendProgress(
+                    documentId,
+                    'embed',
+                    'complete',
+                    `向量嵌入生成完成 (${allVectorRecords.length}/${totalChunks})`,
+                    { 
+                        metadata: { 
+                            successCount: allVectorRecords.length,
+                            totalChunks,
+                            model 
+                        } 
+                    }
+                );
+
+                logger.info('向量嵌入生成并存储完成', {
+                    documentId,
+                    vectorCount: allVectorRecords.length,
+                    totalChunks
+                });
+            } else {
+                throw new Error('所有批次的嵌入生成都失败了');
+            }
         } catch (error: any) {
-            console.error('Failed to generate embeddings:', error.message);
+            logger.error('向量嵌入生成失败', {
+                documentId,
+                error: error.message,
+                stack: error.stack
+            });
+            
+            // 发送详细错误信息
+            progressManager.sendProgress(
+                documentId,
+                'embed',
+                'error',
+                `向量嵌入生成失败: ${error.message}`,
+                { 
+                    metadata: { 
+                        error: error.message,
+                        errorType: error.name,
+                        stack: error.stack?.split('\n').slice(0, 3).join('\n')
+                    } 
+                }
+            );
+            
             // 向量生成失败不应阻止文档处理，仅记录错误
+            // 但要让用户知道向量搜索功能将不可用
+            progressManager.sendProgress(
+                documentId,
+                'embed',
+                'progress',
+                '⚠️ 向量生成失败，文档将继续处理但向量搜索功能不可用',
+                { metadata: { warning: true } }
+            );
         }
     }
 

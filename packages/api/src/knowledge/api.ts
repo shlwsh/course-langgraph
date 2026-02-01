@@ -496,6 +496,177 @@ knowledgeApi.post('/documents/:id/reprocess', async (c: Context) => {
     }
 });
 
+/**
+ * 下载文档
+ * GET /api/documents/:id/download
+ */
+knowledgeApi.get('/documents/:id/download', async (c: Context) => {
+    try {
+        const id = c.req.param('id');
+        const { readFileSync } = await import('fs');
+        const { join } = await import('path');
+
+        // 获取文档信息
+        const document = await documentService.getDocument(id);
+        if (!document) {
+            return c.json({
+                success: false,
+                error: '文档不存在'
+            }, 404);
+        }
+
+        // 读取文件
+        const uploadDir = './data/uploads';
+        const filePath = join(uploadDir, document.filename);
+        
+        try {
+            const fileBuffer = readFileSync(filePath);
+            
+            // 设置响应头
+            c.header('Content-Type', 'application/octet-stream');
+            c.header('Content-Disposition', `attachment; filename="${encodeURIComponent(document.originalFilename)}"`);
+            c.header('Content-Length', fileBuffer.length.toString());
+            
+            return c.body(fileBuffer);
+        } catch (fileError: any) {
+            logger.error('读取文件失败', { id, error: fileError.message });
+            return c.json({
+                success: false,
+                error: '文件不存在或无法读取'
+            }, 404);
+        }
+    } catch (error: any) {
+        logger.error('下载文档失败', { error: error.message });
+        return c.json({
+            success: false,
+            error: error.message
+        }, 500);
+    }
+});
+
+/**
+ * 获取文档的所有块
+ * GET /api/documents/:id/chunks
+ */
+knowledgeApi.get('/documents/:id/chunks', async (c: Context) => {
+    try {
+        const id = c.req.param('id');
+        const { repository } = await import('./index');
+
+        // 验证文档是否存在
+        const document = await documentService.getDocument(id);
+        if (!document) {
+            return c.json({
+                success: false,
+                error: '文档不存在'
+            }, 404);
+        }
+
+        // 获取文档块
+        const chunks = await repository.getDocumentChunks(id);
+
+        return c.json({
+            success: true,
+            data: {
+                chunks,
+                total: chunks.length
+            }
+        });
+    } catch (error: any) {
+        logger.error('获取文档块失败', { error: error.message });
+        return c.json({
+            success: false,
+            error: error.message
+        }, 500);
+    }
+});
+
+/**
+ * 获取文档的 PageIndex（转换为 Markdown）
+ * GET /api/documents/:id/pageindex
+ */
+knowledgeApi.get('/documents/:id/pageindex', async (c: Context) => {
+    try {
+        const id = c.req.param('id');
+        const { pool } = await import('../config/database');
+
+        // 验证文档是否存在
+        const document = await documentService.getDocument(id);
+        if (!document) {
+            return c.json({
+                success: false,
+                error: '文档不存在'
+            }, 404);
+        }
+
+        // 获取 PageIndex 条目
+        const result = await pool.query(
+            `SELECT * FROM page_index_entries 
+             WHERE document_id = $1 
+             ORDER BY created_at ASC`,
+            [id]
+        );
+
+        const entries = result.rows;
+
+        // 转换为 Markdown
+        let markdown = `# ${document.originalFilename}\n\n`;
+        markdown += `> 文档类型: ${document.fileType}\n`;
+        markdown += `> 文件大小: ${(document.fileSize / 1024).toFixed(2)} KB\n`;
+        markdown += `> 处理状态: ${document.processingStatus}\n`;
+        
+        if (document.extractedMetadata?.pageCount) {
+            markdown += `> 页数: ${document.extractedMetadata.pageCount}\n`;
+        }
+        if (document.extractedMetadata?.wordCount) {
+            markdown += `> 字数: ${document.extractedMetadata.wordCount}\n`;
+        }
+        
+        markdown += `\n---\n\n`;
+
+        // 按章节路径组织内容
+        if (entries.length > 0) {
+            markdown += `## 文档结构\n\n`;
+            
+            for (const entry of entries) {
+                const level = entry.section_path.length;
+                const indent = '  '.repeat(level - 1);
+                const title = entry.section_path[entry.section_path.length - 1];
+                
+                markdown += `${indent}- ${title}\n`;
+                
+                if (entry.content && entry.content !== title) {
+                    markdown += `${indent}  ${entry.content}\n`;
+                }
+                
+                if (entry.semantic_tags && entry.semantic_tags.length > 0) {
+                    markdown += `${indent}  *标签: ${entry.semantic_tags.join(', ')}*\n`;
+                }
+                
+                markdown += '\n';
+            }
+        } else {
+            markdown += `*该文档暂无 PageIndex 数据*\n\n`;
+            markdown += `提示: PageIndex 需要在知识库配置中启用，并且文档需要有明确的结构（如标题、章节等）。\n`;
+        }
+
+        return c.json({
+            success: true,
+            data: {
+                markdown,
+                entries,
+                total: entries.length
+            }
+        });
+    } catch (error: any) {
+        logger.error('获取 PageIndex 失败', { error: error.message });
+        return c.json({
+            success: false,
+            error: error.message
+        }, 500);
+    }
+});
+
 // ============================================
 // 搜索 API
 // ============================================

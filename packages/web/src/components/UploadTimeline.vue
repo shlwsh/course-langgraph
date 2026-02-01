@@ -143,6 +143,78 @@
                 <span class="meta-value path">{{ event.metadata.filePath }}</span>
               </div>
             </div>
+
+            <!-- 错误信息显示 -->
+            <div v-if="event.metadata?.error" class="meta-card full-width error-card">
+              <svg class="meta-icon error-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor">
+                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 8v4m0 4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
+              </svg>
+              <div class="meta-content">
+                <span class="meta-label">错误信息</span>
+                <span class="meta-value error-text">{{ event.metadata.error }}</span>
+              </div>
+            </div>
+
+            <div v-if="event.metadata?.errorType" class="meta-card">
+              <svg class="meta-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor">
+                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M7 21a4 4 0 01-4-4V5a2 2 0 012-2h4a2 2 0 012 2v12a4 4 0 01-4 4zm0 0h12a2 2 0 002-2v-4a2 2 0 00-2-2h-2.343M11 7.343l1.657-1.657a2 2 0 012.828 0l2.829 2.829a2 2 0 010 2.828l-8.486 8.485M7 17h.01" />
+              </svg>
+              <div class="meta-content">
+                <span class="meta-label">错误类型</span>
+                <span class="meta-value">{{ event.metadata.errorType }}</span>
+              </div>
+            </div>
+
+            <div v-if="event.metadata?.stack" class="meta-card full-width stack-card">
+              <svg class="meta-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor">
+                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10 20l4-16m4 4l4 4-4 4M6 16l-4-4 4-4" />
+              </svg>
+              <div class="meta-content">
+                <span class="meta-label">错误堆栈</span>
+                <pre class="meta-value stack-trace">{{ event.metadata.stack }}</pre>
+              </div>
+            </div>
+
+            <!-- 批次处理信息 -->
+            <div v-if="event.metadata?.currentBatch" class="meta-card">
+              <svg class="meta-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor">
+                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 11H5m14 0a2 2 0 012 2v6a2 2 0 01-2 2H5a2 2 0 01-2-2v-6a2 2 0 012-2m14 0V9a2 2 0 00-2-2M5 11V9a2 2 0 012-2m0 0V5a2 2 0 012-2h6a2 2 0 012 2v2M7 7h10" />
+              </svg>
+              <div class="meta-content">
+                <span class="meta-label">批次进度</span>
+                <span class="meta-value">{{ event.metadata.currentBatch }}/{{ event.metadata.totalBatches }}</span>
+              </div>
+            </div>
+
+            <div v-if="event.metadata?.processedChunks !== undefined" class="meta-card">
+              <svg class="meta-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor">
+                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2m-6 9l2 2 4-4" />
+              </svg>
+              <div class="meta-content">
+                <span class="meta-label">已处理块</span>
+                <span class="meta-value">{{ event.metadata.processedChunks }}/{{ event.metadata.totalChunks }}</span>
+              </div>
+            </div>
+
+            <div v-if="event.metadata?.model" class="meta-card">
+              <svg class="meta-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor">
+                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9.75 17L9 20l-1 1h8l-1-1-.75-3M3 13h18M5 17h14a2 2 0 002-2V5a2 2 0 00-2-2H5a2 2 0 00-2 2v10a2 2 0 002 2z" />
+              </svg>
+              <div class="meta-content">
+                <span class="meta-label">模型</span>
+                <span class="meta-value">{{ event.metadata.model }}</span>
+              </div>
+            </div>
+
+            <div v-if="event.metadata?.vectorCount" class="meta-card">
+              <svg class="meta-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor">
+                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M7 12l3-3 3 3 4-4M8 21l4-4 4 4M3 4h18M4 4h16v12a1 1 0 01-1 1H5a1 1 0 01-1-1V4z" />
+              </svg>
+              <div class="meta-content">
+                <span class="meta-label">向量数量</span>
+                <span class="meta-value">{{ event.metadata.vectorCount }}</span>
+              </div>
+            </div>
           </div>
         </div>
       </div>
@@ -666,6 +738,43 @@ function hasMetadata(event: ProgressEvent): boolean {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+
+/* 错误信息样式 */
+.error-card {
+  background: #fef2f2;
+  border-color: #fecaca;
+}
+
+.error-icon {
+  color: #dc2626;
+}
+
+.error-text {
+  color: #dc2626;
+  font-weight: 500;
+  word-break: break-word;
+}
+
+.stack-card {
+  background: #fafafa;
+  border-color: #e5e7eb;
+}
+
+.stack-trace {
+  font-size: 10px;
+  font-family: 'Courier New', monospace;
+  color: #6b7280;
+  margin: 0;
+  padding: 8px;
+  background: #f9fafb;
+  border-radius: 4px;
+  overflow-x: auto;
+  white-space: pre-wrap;
+  word-break: break-all;
+  line-height: 1.4;
+  max-height: 200px;
+  overflow-y: auto;
 }
 
 .is-error .message {

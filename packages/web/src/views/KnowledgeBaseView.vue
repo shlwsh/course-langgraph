@@ -20,17 +20,54 @@
           v-for="dataset in datasets" 
           :key="dataset.id"
           class="dataset-card"
-          @click="selectDataset(dataset)"
         >
-          <h3>{{ dataset.name }}</h3>
-          <p class="description">{{ dataset.description || '暂无描述' }}</p>
-          <div class="stats">
-            <span>文档: {{ dataset.documentCount }}</span>
-            <span>大小: {{ formatSize(dataset.totalSize) }}</span>
+          <div class="card-header-section" @click="selectDataset(dataset)">
+            <h3>{{ dataset.name }}</h3>
+            <p class="description">{{ dataset.description || '暂无描述' }}</p>
+            <div class="stats">
+              <span>文档: {{ dataset.documentCount }}</span>
+              <span>大小: {{ formatSize(dataset.totalSize) }}</span>
+            </div>
           </div>
-          <div class="actions">
-            <button @click.stop="editDataset(dataset)" class="btn-small">编辑</button>
-            <button @click.stop="deleteDataset(dataset.id)" class="btn-small btn-danger">删除</button>
+          
+          <div class="card-actions-section">
+            <div class="quick-actions">
+              <button 
+                @click="selectDataset(dataset)" 
+                class="btn-action-link"
+                title="查看文档"
+              >
+                <FileText :size="16" />
+                <span>文档管理</span>
+              </button>
+              <button 
+                @click="goToUpload(dataset)" 
+                class="btn-action-link"
+                title="上传文档"
+              >
+                <Upload :size="16" />
+                <span>上传</span>
+              </button>
+              <button 
+                @click="goToSearch(dataset)" 
+                class="btn-action-link"
+                title="搜索知识库"
+              >
+                <Search :size="16" />
+                <span>搜索</span>
+              </button>
+            </div>
+            
+            <div class="management-actions">
+              <button @click.stop="editDataset(dataset)" class="btn-small btn-edit">
+                <Edit2 :size="14" />
+                编辑
+              </button>
+              <button @click.stop="deleteDataset(dataset.id)" class="btn-small btn-danger">
+                <Trash2 :size="14" />
+                删除
+              </button>
+            </div>
           </div>
         </div>
       </div>
@@ -70,6 +107,7 @@
 <script setup lang="ts">
 import { ref, onMounted } from 'vue';
 import { useRouter } from 'vue-router';
+import { FileText, Upload, Search, Edit2, Trash2 } from 'lucide-vue-next';
 
 interface Dataset {
   id: string;
@@ -116,6 +154,19 @@ async function loadDatasets() {
 function selectDataset(dataset: Dataset) {
   // 使用 Vue Router 跳转到文档管理页面
   router.push(`/datasets/${dataset.id}/documents`);
+}
+
+function goToUpload(dataset: Dataset) {
+  // 跳转到文档管理页面（上传功能在文档管理页面）
+  router.push(`/datasets/${dataset.id}/documents`);
+}
+
+function goToSearch(dataset: Dataset) {
+  // 跳转到知识库搜索页面，并传递数据集ID
+  router.push({
+    path: '/knowledge-search',
+    query: { datasetId: dataset.id }
+  });
 }
 
 function editDataset(dataset: Dataset) {
@@ -230,14 +281,25 @@ function formatSize(bytes: number): string {
 .dataset-card {
   border: 1px solid #ddd;
   border-radius: 8px;
-  padding: 20px;
-  cursor: pointer;
+  overflow: hidden;
   transition: all 0.3s;
+  display: flex;
+  flex-direction: column;
 }
 
 .dataset-card:hover {
   box-shadow: 0 4px 12px rgba(0,0,0,0.1);
   transform: translateY(-2px);
+}
+
+.card-header-section {
+  padding: 20px;
+  cursor: pointer;
+  flex: 1;
+}
+
+.card-header-section:hover {
+  background: #f8f9fa;
 }
 
 .dataset-card h3 {
@@ -255,20 +317,67 @@ function formatSize(bytes: number): string {
   gap: 15px;
   font-size: 13px;
   color: #888;
-  margin-bottom: 15px;
+  margin-bottom: 0;
 }
 
-.actions {
+.card-actions-section {
+  border-top: 1px solid #e9ecef;
+  background: #f8f9fa;
+  padding: 12px 16px;
+}
+
+.quick-actions {
   display: flex;
-  gap: 10px;
+  gap: 8px;
+  margin-bottom: 10px;
+  padding-bottom: 10px;
+  border-bottom: 1px solid #e9ecef;
 }
 
-.btn-primary, .btn-secondary, .btn-small, .btn-danger {
+.btn-action-link {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  padding: 8px 12px;
+  background: white;
+  border: 1px solid #dee2e6;
+  border-radius: 6px;
+  cursor: pointer;
+  font-size: 13px;
+  color: #495057;
+  transition: all 0.2s;
+}
+
+.btn-action-link:hover {
+  background: #007bff;
+  color: white;
+  border-color: #007bff;
+  transform: translateY(-1px);
+  box-shadow: 0 2px 4px rgba(0,123,255,0.2);
+}
+
+.btn-action-link svg {
+  flex-shrink: 0;
+}
+
+.management-actions {
+  display: flex;
+  gap: 8px;
+  justify-content: flex-end;
+}
+
+.btn-primary, .btn-secondary, .btn-small, .btn-danger, .btn-edit {
   padding: 8px 16px;
   border: none;
   border-radius: 4px;
   cursor: pointer;
   font-size: 14px;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  transition: all 0.2s;
 }
 
 .btn-primary {
@@ -282,15 +391,32 @@ function formatSize(bytes: number): string {
 }
 
 .btn-small {
-  padding: 4px 12px;
+  padding: 6px 12px;
   font-size: 12px;
   background: #f8f9fa;
   color: #333;
 }
 
+.btn-small:hover {
+  background: #e9ecef;
+}
+
+.btn-edit {
+  background: #17a2b8;
+  color: white;
+}
+
+.btn-edit:hover {
+  background: #138496;
+}
+
 .btn-danger {
   background: #dc3545;
   color: white;
+}
+
+.btn-danger:hover {
+  background: #c82333;
 }
 
 .dialog-overlay {

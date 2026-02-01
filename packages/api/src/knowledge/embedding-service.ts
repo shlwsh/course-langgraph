@@ -1,6 +1,7 @@
 /**
  * 向量嵌入服务
  * 支持 OpenAI 和 Ollama 两种 embedding 提供商
+ * 包含超时和重试机制
  */
 
 import { OpenAIEmbeddings } from '@langchain/openai';
@@ -13,10 +14,19 @@ export interface EmbeddingResult {
     dimensions: number;
 }
 
+export interface EmbeddingOptions {
+    timeout?: number;      // 超时时间（毫秒），默认 60000 (60秒)
+    maxRetries?: number;   // 最大重试次数，默认 3
+    retryDelay?: number;   // 重试延迟（毫秒），默认 1000
+}
+
 export class EmbeddingService {
     private embeddings: OpenAIEmbeddings | OllamaEmbeddings;
     private readonly provider: string;
     private readonly modelName: string;
+    private readonly defaultTimeout: number = 60000;  // 60秒
+    private readonly defaultMaxRetries: number = 3;
+    private readonly defaultRetryDelay: number = 1000;
 
     constructor() {
         this.provider = config.EMBEDDING_PROVIDER;
@@ -41,21 +51,86 @@ export class EmbeddingService {
     }
 
     /**
-     * 生成单个文本的向量嵌入
+     * 带超时的 Promise 包装器
      */
-    async embedText(text: string): Promise<EmbeddingResult> {
+    private withTimeout<T>(promise: Promise<T>, timeoutMs: number, operation: string): Promise<T> {
+        return Promise.race([
+            promise,
+            new Promise<T>((_, reject) =>
+                setTimeout(() => reject(new Error(`${operation} 超时 (${timeoutMs}ms)`)), timeoutMs)
+            ),
+        ]);
+    }
+
+    /**
+     * 带重试的执行函数
+     */
+    private async withRetry<T>(
+        fn: () => Promise<T>,
+        operation: string,
+        options: EmbeddingOptions = {}
+    ): Promise<T> {
+        const maxRetries = options.maxRetries ?? this.defaultMaxRetries;
+        const retryDelay = options.retryDelay ?? this.defaultRetryDelay;
+        const logger = getKnowledgeLogger();
+
+        let lastError: Error | null = null;
+
+        for (let attempt = 0; attempt <= maxRetries; attempt++) {
+            try {
+                if (attempt > 0) {
+                    logger.info(`重试 ${operation}`, { attempt, maxRetries });
+                    await new Promise(resolve => setTimeout(resolve, retryDelay * attempt));
+                }
+
+                return await fn();
+            } catch (error: any) {
+                lastError = error;
+                logger.warn(`${operation} 失败`, {
+                    attempt: attempt + 1,
+                    maxRetries: maxRetries + 1,
+                    error: error.message,
+                });
+
+                if (attempt === maxRetries) {
+                    break;
+                }
+            }
+        }
+
+        throw new Error(`${operation} 失败 (已重试 ${maxRetries} 次): ${lastError?.message}`);
+    }
+
+    /**
+     * 生成单个文本的向量嵌入（带超时和重试）
+     */
+    async embedText(text: string, options: EmbeddingOptions = {}): Promise<EmbeddingResult> {
         const logger = getKnowledgeLogger();
         logger.setContext({ operation: 'embedding' });
+
+        const timeout = options.timeout ?? this.defaultTimeout;
 
         logger.startTimer('embedding_single');
         logger.debug('调用 Embedding API', {
             provider: this.provider,
             model: this.modelName,
             textLength: text.length,
+            timeout,
         });
 
         try {
-            const embedding = await this.embeddings.embedQuery(text);
+            const embedding = await this.withRetry(
+                async () => {
+                    return await this.withTimeout(
+                        this.embeddings.embedQuery(text),
+                        timeout,
+                        'Embedding 生成'
+                    );
+                },
+                'Embedding 生成',
+                options
+            );
+
             const metrics = logger.endTimer('embedding_single');
 
             logger.logEmbedding(this.modelName, 1, metrics.duration!, {
@@ -89,23 +164,37 @@ export class EmbeddingService {
     }
 
     /**
-     * 批量生成文本向量嵌入
+     * 批量生成文本向量嵌入（带超时和重试）
      */
-    async embedBatch(texts: string[]): Promise<EmbeddingResult[]> {
+    async embedBatch(texts: string[], options: EmbeddingOptions = {}): Promise<EmbeddingResult[]> {
         const logger = getKnowledgeLogger();
         logger.setContext({ operation: 'embedding_batch' });
+
+        const timeout = options.timeout ?? this.defaultTimeout;
 
         logger.info('批量 Embedding 开始', {
             provider: this.provider,
             model: this.modelName,
             count: texts.length,
             totalChars: texts.reduce((sum, t) => sum + t.length, 0),
+            timeout,
         });
 
         logger.startTimer('embedding_batch');
 
         try {
-            const embeddings = await this.embeddings.embedDocuments(texts);
+            const embeddings = await this.withRetry(
+                async () => {
+                    return await this.withTimeout(
+                        this.embeddings.embedDocuments(texts),
+                        timeout,
+                        '批量 Embedding 生成'
+                    );
+                },
+                '批量 Embedding 生成',
+                options
+            );
+
             const metrics = logger.endTimer('embedding_batch');
 
             logger.logEmbedding(this.modelName, texts.length, metrics.duration!, {
