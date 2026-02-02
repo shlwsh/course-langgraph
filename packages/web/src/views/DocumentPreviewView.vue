@@ -163,13 +163,20 @@
 </template>
 
 <script setup lang="ts">
-import { ref, onMounted, computed } from 'vue';
-import { useRoute, useRouter } from 'vue-router';
 import {
-  FileText, Download, FileDown, ArrowLeft, Loader, AlertCircle,
-  FileSearch, Layers, GitBranch
+    AlertCircle,
+    ArrowLeft,
+    Download, FileDown,
+    FileSearch,
+    FileText,
+    GitBranch,
+    Layers,
+    Loader
 } from 'lucide-vue-next';
 import { marked } from 'marked';
+import { computed, onMounted, ref } from 'vue';
+import { useRoute, useRouter } from 'vue-router';
+import { API_BASE } from '../config/api';
 
 interface Document {
   id: string;
@@ -220,8 +227,6 @@ const pageIndexMarkdown = ref<string>('');
 const loading = ref(false);
 const error = ref('');
 const activeTab = ref<'chunks' | 'pageindex'>('chunks');
-
-const API_BASE = 'http://localhost:3000/api';
 
 const statusText: Record<string, string> = {
   pending: '待处理',

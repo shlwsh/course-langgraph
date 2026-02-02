@@ -3,6 +3,7 @@
  * 扩展基础 Logger，提供知识库特定的日志功能
  */
 
+import { logger } from '../../config/index';
 import { getContext, updateContext, type LogContext } from './context';
 import { PerformanceTimer, formatMetrics, type PerformanceMetrics } from './performance';
 

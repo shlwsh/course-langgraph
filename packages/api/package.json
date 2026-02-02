@@ -4,9 +4,9 @@
   "type": "module",
   "private": true,
   "scripts": {
-    "dev": "bun --watch src/main.ts",
-    "server": "bun run src/main.ts",
-    "health": "bun run scripts/test-health-check.ts"
+    "dev": "bun --env-file=../../.env --watch src/main.ts",
+    "server": "bun --env-file=../../.env run src/main.ts",
+    "health": "bun --env-file=../../.env run scripts/test-health-check.ts"
   },
   "devDependencies": {
     "@types/bun": "latest",

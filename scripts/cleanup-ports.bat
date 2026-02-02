@@ -9,10 +9,10 @@ REM ==========================================
 echo 🔍 正在检查端口占用情况...
 
 REM 设置默认端口
-set API_PORT=3000
-set WEB_PORT=5173
-set KNOWLEDGE_PORT=3100
-set MCP_PERSONNEL_PORT=3001
+set API_PORT=8910
+set WEB_PORT=8911
+set KNOWLEDGE_PORT=8912
+set MCP_PERSONNEL_PORT=8913
 
 REM 尝试从 .env 文件读取端口配置
 if exist .env (

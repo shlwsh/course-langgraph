@@ -2,6 +2,7 @@
 import axios from 'axios'
 import { Activity, AlertCircle, Brain, CheckCircle, Clock, Database, MinusCircle, Plug, RefreshCw, Server, Wrench, XCircle } from 'lucide-vue-next'
 import { computed, onMounted, ref } from 'vue'
+import { API_BASE } from '../config/api'
 
 interface HealthCheckResult {
     service: string
@@ -68,7 +69,7 @@ const fetchHealthStatus = async () => {
     error.value = null
     
     try {
-        const response = await axios.get('http://localhost:3000/api/health')
+        const response = await axios.get(`${API_BASE}/health`)
         if (response.data.status === 'success') {
             healthData.value = response.data.data
         } else {
@@ -87,7 +88,7 @@ const runHealthCheck = async () => {
     error.value = null
     
     try {
-        const response = await axios.post('http://localhost:3000/api/health/check')
+        const response = await axios.post(`${API_BASE}/health/check`)
         if (response.data.status === 'success') {
             healthData.value = response.data.data
         } else {

@@ -5,8 +5,8 @@
  */
 
 // @ts-ignore - Bun shell API
-import { $ } from 'bun';
 import { ChatOpenAI } from '@langchain/openai';
+import { $ } from 'bun';
 import * as dotenv from 'dotenv';
 import * as path from 'path';
 
@@ -131,7 +131,7 @@ async function upgradeVersion(description: string): Promise<void> {
     console.log(`   描述: ${description}`);
 
     try {
-        const apiUrl = process.env.API_URL || 'http://localhost:3000';
+        const apiUrl = process.env.API_URL || 'http://localhost:8910';
 
         // 调用版本升级 API
         const response = await fetch(`${apiUrl}/api/version/upgrade`, {

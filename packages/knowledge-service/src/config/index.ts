@@ -11,7 +11,7 @@ export const logger = createLogger('knowledge-service');
 // 配置对象
 export const config = {
     // 服务端口
-    KNOWLEDGE_PORT: parseInt(process.env.KNOWLEDGE_PORT || '3100'),
+    KNOWLEDGE_PORT: parseInt(process.env.KNOWLEDGE_PORT || '8912'),
 
     // 数据库配置
     DATABASE_URL: process.env.DATABASE_URL || '',
@@ -21,11 +21,18 @@ export const config = {
     DB_PASSWORD: process.env.DB_PASSWORD || 'postgres',
     DB_NAME: process.env.DB_NAME || 'personnel_db',
 
+    // Embedding 配置
+    EMBEDDING_PROVIDER: process.env.EMBEDDING_PROVIDER || 'ollama',
+    EMBEDDING_MODEL: process.env.EMBEDDING_MODEL || 'qllama/bge-m3:f16',
+
     // Ollama 配置
     OLLAMA_BASE_URL: process.env.OLLAMA_BASE_URL || 'http://localhost:11434',
     OLLAMA_EMBEDDING_MODEL: process.env.EMBEDDING_MODEL || 'qllama/bge-m3:f16',
     OLLAMA_RERANKER_MODEL: process.env.RERANKER_MODEL || 'qllama/bge-reranker-v2-m3:latest',
     OLLAMA_LLM_MODEL: process.env.DASHSCOPE_MODEL || 'qwen2.5:14b',
+
+    // OpenAI 配置 (可选)
+    OPENAI_API_KEY: process.env.OPENAI_API_KEY || '',
 
     // 文件上传配置
     UPLOAD_DIR: process.env.UPLOAD_DIR || './data/uploads',
@@ -33,6 +40,12 @@ export const config = {
 
     // LanceDB 配置
     LANCEDB_PATH: process.env.LANCEDB_PATH || './data/lancedb',
+
+    // 搜索配置
+    ENABLE_VECTOR_SEARCH: process.env.ENABLE_VECTOR_SEARCH !== 'false',
+    ENABLE_RERANKER: process.env.ENABLE_RERANKER !== 'false',
+    RERANKER_MODEL: process.env.RERANKER_MODEL || 'qllama/bge-reranker-v2-m3:latest',
+    RERANKER_TOP_K: parseInt(process.env.RERANKER_TOP_K || '10'),
 
     // 日志配置
     LOG_LEVEL: process.env.LOG_LEVEL || 'info',

@@ -7,9 +7,6 @@ import { exec } from 'child_process';
 import * as path from 'path';
 import { Client } from 'pg';
 import { promisify } from 'util';
-import { getEmbeddingService } from '../knowledge/embedding-service';
-import { lanceDBVectorStore } from '../knowledge/lancedb-vector-store';
-import { getRerankService } from '../knowledge/rerank-service';
 import { dbConfig } from './database';
 import { config, logger } from './index';
 import { llm } from './model';
@@ -47,13 +44,13 @@ export class HealthCheckService {
 
         await Promise.all([
             this.checkLLM(),
-            this.checkEmbedding(),
-            this.checkReranker(),
-            this.checkVectorStore(),
             this.checkDatabase(),
+            this.checkVectorStore(),
             this.checkDbTool(),
             this.skipMcpCheck ? this.skipMcpPersonnelCheck() : this.checkMcpPersonnel(),
             this.checkOllamaService(),
+            this.checkEmbeddingModel(),
+            this.checkRerankerModel(),
             this.skipKnowledgeCheck ? this.skipKnowledgeServiceCheck() : this.checkKnowledgeService(),
             this.skipApiCheck ? this.skipApiServiceCheck() : this.checkApiService(),
             this.checkWebService(),
@@ -83,85 +80,6 @@ export class HealthCheckService {
         }
     }
 
-    private async checkEmbedding(): Promise<void> {
-        const startTime = Date.now();
-        const serviceName = '嵌入模型 (Embedding)';
-        try {
-            const embeddingService = getEmbeddingService();
-            const info = embeddingService.getInfo();
-            logger.info(`检查 ${serviceName}...`, { provider: info.provider, model: info.model, baseUrl: info.baseUrl });
-            const result = await embeddingService.embedText('测试文本', { timeout: 15000, maxRetries: 1 });
-            const duration = Date.now() - startTime;
-            if (result && result.embedding && result.embedding.length > 0) {
-                this.addResult({ service: serviceName, status: 'healthy', message: '连接正常', details: { provider: info.provider, model: info.model, baseUrl: info.baseUrl, dimensions: result.dimensions }, duration });
-                logger.info(`✓ ${serviceName} 健康检查通过`, { dimensions: result.dimensions, duration: `${duration}ms` });
-            } else {
-                throw new Error('嵌入向量为空');
-            }
-        } catch (error: any) {
-            const duration = Date.now() - startTime;
-            this.addResult({ service: serviceName, status: 'unhealthy', message: '连接失败', error: error.message, details: { provider: config.EMBEDDING_PROVIDER, model: config.EMBEDDING_MODEL }, duration });
-            logger.error(`✗ ${serviceName} 健康检查失败`, { error: error.message, duration: `${duration}ms` });
-        }
-    }
-
-    private async checkReranker(): Promise<void> {
-        const startTime = Date.now();
-        const serviceName = '重排序模型 (Reranker)';
-        try {
-            const rerankService = getRerankService();
-            const info = rerankService.getInfo();
-            if (!info.enabled) {
-                this.addResult({ service: serviceName, status: 'disabled', message: '已禁用', details: info });
-                logger.info(`○ ${serviceName} 已禁用`);
-                return;
-            }
-            logger.info(`检查 ${serviceName}...`, { model: info.model, baseUrl: info.baseUrl });
-            const testCandidates = [{
-                documentId: 'test_doc',
-                chunkId: 'test1',
-                content: '这是一个测试文档',
-                score: 0.8,
-                metadata: {
-                    filename: 'test.txt',
-                    fileType: 'text/plain',
-                    chunkIndex: 0,
-                    documentMetadata: {},
-                    relevanceFactors: { combinedScore: 0.8 }
-                }
-            }];
-            const results = await rerankService.rerank('测试查询', testCandidates, 1);
-            const duration = Date.now() - startTime;
-            if (results && results.length > 0) {
-                this.addResult({ service: serviceName, status: 'healthy', message: '连接正常', details: { model: info.model, baseUrl: info.baseUrl, topK: info.topK }, duration });
-                logger.info(`✓ ${serviceName} 健康检查通过`, { duration: `${duration}ms` });
-            } else {
-                throw new Error('重排序结果为空');
-            }
-        } catch (error: any) {
-            const duration = Date.now() - startTime;
-            this.addResult({ service: serviceName, status: 'unhealthy', message: '连接失败', error: error.message, details: { model: config.RERANKER_MODEL, baseUrl: config.OLLAMA_BASE_URL }, duration });
-            logger.error(`✗ ${serviceName} 健康检查失败`, { error: error.message, duration: `${duration}ms` });
-        }
-    }
-
-    private async checkVectorStore(): Promise<void> {
-        const startTime = Date.now();
-        const serviceName = '向量数据库 (LanceDB)';
-        try {
-            logger.info(`检查 ${serviceName}...`);
-            await lanceDBVectorStore.initialize();
-            const stats = await lanceDBVectorStore.getStats();
-            const duration = Date.now() - startTime;
-            this.addResult({ service: serviceName, status: 'healthy', message: '连接正常', details: { totalVectors: stats.total, datasetCount: stats.byDataset ? Object.keys(stats.byDataset).length : 0 }, duration });
-            logger.info(`✓ ${serviceName} 健康检查通过`, { totalVectors: stats.total, duration: `${duration}ms` });
-        } catch (error: any) {
-            const duration = Date.now() - startTime;
-            this.addResult({ service: serviceName, status: 'unhealthy', message: '连接失败', error: error.message, duration });
-            logger.error(`✗ ${serviceName} 健康检查失败`, { error: error.message, duration: `${duration}ms` });
-        }
-    }
-
     private async checkDatabase(): Promise<void> {
         const startTime = Date.now();
         const serviceName = 'PostgreSQL 数据库';
@@ -180,6 +98,53 @@ export class HealthCheckService {
             logger.error(`✗ ${serviceName} 健康检查失败`, { error: error.message, duration: `${duration}ms` });
         } finally {
             if (client) await client.end();
+        }
+    }
+
+    private async checkVectorStore(): Promise<void> {
+        const startTime = Date.now();
+        const serviceName = 'LanceDB 向量库';
+        try {
+            logger.info(`检查 ${serviceName}...`);
+
+            // 动态导入 LanceDB
+            const { connect } = await import('@lancedb/lancedb');
+            const dbPath = process.env.LANCEDB_PATH || './data/lancedb';
+
+            // 连接到 LanceDB
+            const db = await connect(dbPath);
+
+            // 获取表列表
+            const tables = await db.tableNames();
+
+            const duration = Date.now() - startTime;
+
+            this.addResult({
+                service: serviceName,
+                status: 'healthy',
+                message: '连接正常',
+                details: {
+                    path: dbPath,
+                    tableCount: tables.length,
+                    tables: tables.slice(0, 5)
+                },
+                duration
+            });
+            logger.info(`✓ ${serviceName} 健康检查通过`, { tableCount: tables.length, duration: `${duration}ms` });
+        } catch (error: any) {
+            const duration = Date.now() - startTime;
+            this.addResult({
+                service: serviceName,
+                status: 'unhealthy',
+                message: '连接失败',
+                error: error.message,
+                details: {
+                    path: process.env.LANCEDB_PATH || './data/lancedb',
+                    note: '请确保 LanceDB 数据目录存在且可访问'
+                },
+                duration
+            });
+            logger.error(`✗ ${serviceName} 健康检查失败`, { error: error.message, duration: `${duration}ms` });
         }
     }
 
@@ -353,10 +318,168 @@ export class HealthCheckService {
         }
     }
 
+    private async checkEmbeddingModel(): Promise<void> {
+        const startTime = Date.now();
+        const serviceName = '嵌入模型 (Embedding)';
+
+        if (config.EMBEDDING_PROVIDER !== 'ollama') {
+            this.addResult({
+                service: serviceName,
+                status: 'disabled',
+                message: '使用非 Ollama 提供商',
+                details: {
+                    provider: config.EMBEDDING_PROVIDER,
+                    model: config.EMBEDDING_MODEL,
+                    note: '当前使用其他嵌入服务提供商'
+                }
+            });
+            logger.info(`○ ${serviceName} 使用非 Ollama 提供商`);
+            return;
+        }
+
+        try {
+            const embeddingModel = process.env.EMBEDDING_MODEL || 'qllama/bge-m3:f16';
+            logger.info(`检查 ${serviceName}...`, { model: embeddingModel, baseUrl: config.OLLAMA_BASE_URL });
+
+            // 检查模型是否存在
+            const tagsResponse = await fetch(`${config.OLLAMA_BASE_URL}/api/tags`, { signal: AbortSignal.timeout(5000) });
+            if (!tagsResponse.ok) throw new Error(`HTTP ${tagsResponse.status}`);
+            const tagsData = await tagsResponse.json();
+            const models = tagsData.models || [];
+            const modelExists = models.some((m: any) => m.name === embeddingModel);
+
+            if (!modelExists) {
+                throw new Error(`模型 ${embeddingModel} 未安装`);
+            }
+
+            // 测试嵌入生成
+            const embedResponse = await fetch(`${config.OLLAMA_BASE_URL}/api/embeddings`, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({
+                    model: embeddingModel,
+                    prompt: '测试文本'
+                }),
+                signal: AbortSignal.timeout(10000)
+            });
+
+            if (!embedResponse.ok) throw new Error(`HTTP ${embedResponse.status}`);
+            const embedData = await embedResponse.json();
+
+            const duration = Date.now() - startTime;
+
+            if (embedData.embedding && Array.isArray(embedData.embedding)) {
+                this.addResult({
+                    service: serviceName,
+                    status: 'healthy',
+                    message: '模型正常',
+                    details: {
+                        model: embeddingModel,
+                        baseUrl: config.OLLAMA_BASE_URL,
+                        embeddingDimension: embedData.embedding.length,
+                        provider: config.EMBEDDING_PROVIDER
+                    },
+                    duration
+                });
+                logger.info(`✓ ${serviceName} 健康检查通过`, { dimension: embedData.embedding.length, duration: `${duration}ms` });
+            } else {
+                throw new Error('嵌入响应格式异常');
+            }
+        } catch (error: any) {
+            const duration = Date.now() - startTime;
+            this.addResult({
+                service: serviceName,
+                status: 'unhealthy',
+                message: '模型异常',
+                error: error.message,
+                details: {
+                    model: process.env.EMBEDDING_MODEL || 'qllama/bge-m3:f16',
+                    baseUrl: config.OLLAMA_BASE_URL,
+                    provider: config.EMBEDDING_PROVIDER,
+                    note: '请确保已安装嵌入模型: ollama pull qllama/bge-m3:f16'
+                },
+                duration
+            });
+            logger.error(`✗ ${serviceName} 健康检查失败`, { error: error.message, duration: `${duration}ms` });
+        }
+    }
+
+    private async checkRerankerModel(): Promise<void> {
+        const startTime = Date.now();
+        const serviceName = 'Reranker 排序模型';
+
+        // 即使禁用也要显示状态
+        if (!config.ENABLE_RERANKER) {
+            const duration = Date.now() - startTime;
+            this.addResult({
+                service: serviceName,
+                status: 'disabled',
+                message: 'Reranker 已禁用',
+                details: {
+                    model: config.RERANKER_MODEL,
+                    enabled: false,
+                    note: 'ENABLE_RERANKER 设置为 false,可在配置中启用'
+                },
+                duration
+            });
+            logger.info(`○ ${serviceName} 已禁用`);
+            return;
+        }
+
+        try {
+            const rerankerModel = config.RERANKER_MODEL || 'qllama/bge-reranker-v2-m3:latest';
+            logger.info(`检查 ${serviceName}...`, { model: rerankerModel, baseUrl: config.OLLAMA_BASE_URL });
+
+            // 检查模型是否存在
+            const tagsResponse = await fetch(`${config.OLLAMA_BASE_URL}/api/tags`, { signal: AbortSignal.timeout(5000) });
+            if (!tagsResponse.ok) throw new Error(`HTTP ${tagsResponse.status}`);
+            const tagsData = await tagsResponse.json();
+            const models = tagsData.models || [];
+            const modelExists = models.some((m: any) => m.name === rerankerModel);
+
+            if (!modelExists) {
+                throw new Error(`模型 ${rerankerModel} 未安装`);
+            }
+
+            const duration = Date.now() - startTime;
+
+            // 模型存在即认为正常
+            this.addResult({
+                service: serviceName,
+                status: 'healthy',
+                message: '模型已安装',
+                details: {
+                    model: rerankerModel,
+                    baseUrl: config.OLLAMA_BASE_URL,
+                    topK: config.RERANKER_TOP_K,
+                    enabled: config.ENABLE_RERANKER
+                },
+                duration
+            });
+            logger.info(`✓ ${serviceName} 健康检查通过`, { duration: `${duration}ms` });
+        } catch (error: any) {
+            const duration = Date.now() - startTime;
+            this.addResult({
+                service: serviceName,
+                status: 'unhealthy',
+                message: '模型异常',
+                error: error.message,
+                details: {
+                    model: config.RERANKER_MODEL,
+                    baseUrl: config.OLLAMA_BASE_URL,
+                    enabled: config.ENABLE_RERANKER,
+                    note: '请安装 Reranker 模型: ollama pull qllama/bge-reranker-v2-m3:latest'
+                },
+                duration
+            });
+            logger.error(`✗ ${serviceName} 健康检查失败`, { error: error.message, duration: `${duration}ms` });
+        }
+    }
+
     private async checkKnowledgeService(): Promise<void> {
         const startTime = Date.now();
         const serviceName = '知识库服务';
-        const knowledgeUrl = process.env.KNOWLEDGE_SERVICE_URL || 'http://localhost:3100';
+        const knowledgeUrl = process.env.KNOWLEDGE_SERVICE_URL || 'http://localhost:8912';
         try {
             logger.info(`检查 ${serviceName}...`, { url: knowledgeUrl });
             const response = await fetch(`${knowledgeUrl}/health`, { signal: AbortSignal.timeout(5000) });
@@ -394,7 +517,7 @@ export class HealthCheckService {
 
     private async skipKnowledgeServiceCheck(): Promise<void> {
         const serviceName = '知识库服务';
-        const knowledgeUrl = process.env.KNOWLEDGE_SERVICE_URL || 'http://localhost:3100';
+        const knowledgeUrl = process.env.KNOWLEDGE_SERVICE_URL || 'http://localhost:8912';
         this.addResult({
             service: serviceName,
             status: 'disabled',

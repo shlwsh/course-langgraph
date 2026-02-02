@@ -18,7 +18,7 @@ async function upgradeVersion(options: UpgradeOptions = {}) {
   const {
     description,
     force = false,
-    apiUrl = 'http://localhost:3000'
+    apiUrl = 'http://localhost:8910'
   } = options;
 
   console.log('🚀 开始升级版本...');
@@ -27,16 +27,16 @@ async function upgradeVersion(options: UpgradeOptions = {}) {
     // 获取当前版本
     console.log('📋 获取当前版本信息...');
     const currentResponse = await fetch(`${apiUrl}/api/version`);
-    
+
     if (!currentResponse.ok) {
       throw new Error(`获取当前版本失败: ${currentResponse.statusText}`);
     }
-    
+
     const currentResult = await currentResponse.json();
     if (currentResult.status !== 'success') {
       throw new Error(`获取当前版本失败: ${currentResult.message}`);
     }
-    
+
     const currentVersion = currentResult.data.version;
     console.log(`   当前版本: ${currentVersion}`);
 
@@ -58,13 +58,13 @@ async function upgradeVersion(options: UpgradeOptions = {}) {
     }
 
     const upgradeResult = await upgradeResponse.json();
-    
+
     if (upgradeResult.status !== 'success') {
       throw new Error(`版本升级失败: ${upgradeResult.message}`);
     }
 
     const upgradeData = upgradeResult.data;
-    
+
     if (!upgradeData.upgraded) {
       console.log('ℹ️  版本未发生变化');
       console.log(`   当前版本: ${upgradeData.oldVersion}`);
@@ -77,7 +77,7 @@ async function upgradeVersion(options: UpgradeOptions = {}) {
     console.log(`   旧版本: ${upgradeData.oldVersion}`);
     console.log(`   新版本: ${upgradeData.newVersion}`);
     console.log(`   升级时间: ${new Date(upgradeData.timestamp).toLocaleString('zh-CN')}`);
-    
+
     if (upgradeData.versionInfo?.description) {
       console.log(`   描述: ${upgradeData.versionInfo.description}`);
     }
@@ -102,7 +102,7 @@ function showHelp() {
   --help, -h              显示帮助信息
   --description, -d TEXT  版本升级描述
   --force, -f             强制升级
-  --api-url URL           API服务地址 (默认: http://localhost:3000)
+  --api-url URL           API服务地址 (默认: http://localhost:8910)
 
 示例:
   # 基本升级
@@ -129,40 +129,40 @@ function showHelp() {
  */
 function parseArgs(args: string[]): UpgradeOptions & { help?: boolean } {
   const options: UpgradeOptions & { help?: boolean } = {};
-  
+
   for (let i = 0; i < args.length; i++) {
     const arg = args[i];
-    
+
     switch (arg) {
       case '--help':
       case '-h':
         options.help = true;
         break;
-        
+
       case '--description':
       case '-d':
         if (i + 1 < args.length) {
           options.description = args[++i];
         }
         break;
-        
+
       case '--force':
       case '-f':
         options.force = true;
         break;
-        
+
       case '--api-url':
         if (i + 1 < args.length) {
           options.apiUrl = args[++i];
         }
         break;
-        
+
       default:
         // 忽略未知参数
         break;
     }
   }
-  
+
   return options;
 }
 
@@ -170,12 +170,12 @@ function parseArgs(args: string[]): UpgradeOptions & { help?: boolean } {
 async function main() {
   const args = process.argv.slice(2);
   const options = parseArgs(args);
-  
+
   if (options.help || args.includes('--help') || args.includes('-h')) {
     showHelp();
     return;
   }
-  
+
   await upgradeVersion(options);
 }
 

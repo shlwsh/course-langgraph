@@ -4,8 +4,8 @@
     "description": "知识库服务 - 文档管理、向量搜索、嵌入生成",
     "type": "module",
     "scripts": {
-        "dev": "bun --watch src/main.ts",
-        "start": "bun src/main.ts",
+        "dev": "bun --env-file=../../.env --watch src/main.ts",
+        "start": "bun --env-file=../../.env src/main.ts",
         "build": "bun build src/main.ts --outdir dist --target bun",
         "migrate": "bun run scripts/migrate.ts",
         "test": "bun test"
@@ -32,8 +32,10 @@
         "zod": "^3.24.1"
     },
     "devDependencies": {
+        "@types/bun": "latest",
         "@types/node": "^22.10.2",
         "@types/pg": "^8.11.10",
+        "bun-types": "latest",
         "typescript": "^5.7.2"
     }
 }

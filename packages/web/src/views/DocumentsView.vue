@@ -129,7 +129,11 @@
               </div>
 
               <div class="doc-status">
-                <span :class="['status-badge', `status-${doc.processingStatus}`]">
+                <span 
+                  :class="['status-badge', `status-${doc.processingStatus}`, { 'status-clickable': doc.processingStatus === 'failed' }]"
+                  @click="doc.processingStatus === 'failed' ? showErrorDialog(doc) : null"
+                  :title="doc.processingStatus === 'failed' ? '点击查看错误详情' : ''"
+                >
                   <CheckCircle v-if="doc.processingStatus === 'completed'" :size="14" />
                   <AlertCircle v-else-if="doc.processingStatus === 'failed'" :size="14" />
                   <Loader v-else-if="doc.processingStatus === 'processing'" :size="14" class="spinner-small" />
@@ -167,145 +171,230 @@
         </div>
       </div>
 
-      <!-- 右侧：知识库信息 + 上传区域 -->
-      <div class="right-panel">
-        <!-- 知识库描述 -->
-        <div class="dataset-info-card">
-          <div class="card-header">
-            <Database :size="20" />
-            <h3>知识库信息</h3>
-          </div>
-          <div class="card-body">
-            <div class="info-item">
-              <span class="info-label">名称</span>
-              <span class="info-value">{{ dataset?.name || '-' }}</span>
-            </div>
-            <div class="info-item">
-              <span class="info-label">描述</span>
-              <span class="info-value">{{ dataset?.description || '暂无描述' }}</span>
-            </div>
-            <div class="info-item">
-              <span class="info-label">文档数</span>
-              <span class="info-value">{{ dataset?.documentCount || 0 }}</span>
-            </div>
-            <div class="info-item">
-              <span class="info-label">总大小</span>
-              <span class="info-value">{{ formatSize(dataset?.totalSize || 0) }}</span>
-            </div>
-            <div class="info-item">
-              <span class="info-label">访问级别</span>
-              <span class="info-value">{{ accessLevelText[dataset?.accessLevel || 'private'] }}</span>
-            </div>
-          </div>
-        </div>
+      <!-- 右侧面板切换按钮 -->
+      <button 
+        v-if="!rightPanelVisible"
+        @click="rightPanelVisible = true"
+        class="panel-toggle-btn panel-toggle-show"
+        title="显示右侧面板"
+      >
+        <ChevronLeft :size="20" />
+      </button>
 
-        <!-- 文档上传区域 -->
-        <div class="upload-card">
-          <div class="card-header">
-            <Upload :size="20" />
-            <h3>上传文档</h3>
-          </div>
-          <div class="card-body">
-            <input
-              ref="fileInput"
-              type="file"
-              multiple
-              accept=".txt,.md,.json,.pdf,.docx"
-              @change="handleFileSelect"
-              style="display: none"
-            />
-
-            <div
-              class="upload-zone"
-              :class="{ 'upload-zone-active': isDragging }"
-              @drop.prevent="handleDrop"
-              @dragover.prevent="handleDragOver"
-              @dragenter.prevent="handleDragEnter"
-              @dragleave.prevent="handleDragLeave"
-              @click="triggerFileUpload"
+      <!-- 右侧：选项卡面板 -->
+      <transition name="panel-slide">
+        <div v-if="rightPanelVisible" class="right-panel">
+          <div class="panel-tabs-header">
+            <div class="tabs-nav">
+              <button 
+                :class="['tab-btn', { 'tab-active': activeTab === 'info' }]"
+                @click="activeTab = 'info'"
+              >
+                <Database :size="16" />
+                <span>知识库信息</span>
+              </button>
+              <button 
+                :class="['tab-btn', { 'tab-active': activeTab === 'upload' }]"
+                @click="activeTab = 'upload'"
+              >
+                <Upload :size="16" />
+                <span>上传文档</span>
+              </button>
+              <button 
+                :class="['tab-btn', { 'tab-active': activeTab === 'progress' }]"
+                @click="activeTab = 'progress'"
+              >
+                <Activity :size="16" />
+                <span>处理进度</span>
+                <span v-if="uploadProgressList.length > 0" class="tab-badge">{{ uploadProgressList.length }}</span>
+              </button>
+            </div>
+            <button 
+              @click="rightPanelVisible = false"
+              class="panel-close-btn"
+              title="隐藏右侧面板"
             >
-              <UploadCloud :size="48" class="upload-icon" />
-              <p class="upload-text">拖拽文件到此处</p>
-              <p class="upload-hint">或点击选择文件</p>
-              <div class="upload-formats">
-                <span class="format-tag">.txt</span>
-                <span class="format-tag">.md</span>
-                <span class="format-tag">.json</span>
-                <span class="format-tag">.pdf</span>
-                <span class="format-tag">.docx</span>
+              <ChevronRight :size="18" />
+            </button>
+          </div>
+
+          <div class="panel-tabs-content">
+            <!-- 知识库信息选项卡 -->
+            <div v-show="activeTab === 'info'" class="tab-content">
+              <div class="dataset-info-card">
+                <div class="card-body">
+                  <div class="info-item">
+                    <span class="info-label">名称</span>
+                    <span class="info-value">{{ dataset?.name || '-' }}</span>
+                  </div>
+                  <div class="info-item">
+                    <span class="info-label">描述</span>
+                    <span class="info-value">{{ dataset?.description || '暂无描述' }}</span>
+                  </div>
+                  <div class="info-item">
+                    <span class="info-label">文档数</span>
+                    <span class="info-value">{{ dataset?.documentCount || 0 }}</span>
+                  </div>
+                  <div class="info-item">
+                    <span class="info-label">总大小</span>
+                    <span class="info-value">{{ formatSize(dataset?.totalSize || 0) }}</span>
+                  </div>
+                  <div class="info-item">
+                    <span class="info-label">访问级别</span>
+                    <span class="info-value">{{ accessLevelText[dataset?.accessLevel || 'private'] }}</span>
+                  </div>
+                </div>
               </div>
             </div>
 
-            <button @click="triggerFileUpload" class="btn-upload">
-              <Upload :size="16" />
-              选择文件上传
-            </button>
-          </div>
-        </div>
-      </div>
-    </div>
+            <!-- 上传文档选项卡 -->
+            <div v-show="activeTab === 'upload'" class="tab-content">
+              <div class="upload-card">
+                <div class="card-body">
+                  <input
+                    ref="fileInput"
+                    type="file"
+                    multiple
+                    accept=".txt,.md,.json,.pdf,.docx"
+                    @change="handleFileSelect"
+                    style="display: none"
+                  />
 
-    <!-- 底部：上传进度条 -->
-    <transition name="progress-slide">
-      <div v-if="uploadProgressList.length > 0" class="bottom-progress-bar">
-        <div class="progress-bar-header">
-          <div class="progress-bar-title">
-            <Activity :size="18" />
-            <span>处理进度</span>
-            <span class="progress-bar-count">{{ uploadProgressList.length }} 个任务</span>
-          </div>
-          
-          <!-- 收缩时显示的简要进度 -->
-          <div v-if="!progressExpanded" class="progress-summary-compact">
-            <div v-for="progress in uploadProgressList" :key="progress.documentId" class="compact-item">
-              <span class="compact-filename">{{ truncateFilename(progress.filename) }}</span>
-              <span class="compact-stage">{{ getStageText(progress.currentStage) }}</span>
-              <Loader v-if="!progress.isComplete && !progress.hasError" :size="14" class="spinner-small" />
-              <CheckCircle v-else-if="progress.isComplete" :size="14" class="icon-success-small" />
-              <AlertCircle v-else-if="progress.hasError" :size="14" class="icon-error-small" />
+                  <div
+                    class="upload-zone"
+                    :class="{ 'upload-zone-active': isDragging }"
+                    @drop.prevent="handleDrop"
+                    @dragover.prevent="handleDragOver"
+                    @dragenter.prevent="handleDragEnter"
+                    @dragleave.prevent="handleDragLeave"
+                    @click="triggerFileUpload"
+                  >
+                    <UploadCloud :size="48" class="upload-icon" />
+                    <p class="upload-text">拖拽文件到此处</p>
+                    <p class="upload-hint">或点击选择文件</p>
+                    <div class="upload-formats">
+                      <span class="format-tag">.txt</span>
+                      <span class="format-tag">.md</span>
+                      <span class="format-tag">.json</span>
+                      <span class="format-tag">.pdf</span>
+                      <span class="format-tag">.docx</span>
+                    </div>
+                  </div>
+
+                  <button @click="triggerFileUpload" class="btn-upload">
+                    <Upload :size="16" />
+                    选择文件上传
+                  </button>
+                </div>
+              </div>
+            </div>
+
+            <!-- 处理进度选项卡 -->
+            <div v-show="activeTab === 'progress'" class="tab-content">
+              <div v-if="uploadProgressList.length === 0" class="empty-progress">
+                <Activity :size="48" />
+                <p>暂无处理任务</p>
+              </div>
+              <div v-else class="progress-list">
+                <UploadTimeline
+                  v-for="progress in uploadProgressList"
+                  :key="progress.documentId"
+                  :filename="progress.filename"
+                  :events="progress.events"
+                  :is-complete="progress.isComplete"
+                  :has-error="progress.hasError"
+                />
+              </div>
             </div>
           </div>
+        </div>
+      </transition>
+    </div>
+
+    <!-- 错误详情对话框 -->
+    <transition name="dialog-fade">
+      <div v-if="errorDialogVisible" class="error-dialog-overlay" @click="closeErrorDialog">
+        <div class="error-dialog" @click.stop>
+          <div class="error-dialog-header">
+            <div class="error-dialog-title">
+              <AlertCircle :size="24" />
+              <h3>错误详情</h3>
+            </div>
+            <button @click="closeErrorDialog" class="error-dialog-close">
+              <X :size="20" />
+            </button>
+          </div>
           
-          <div class="progress-bar-actions">
-            <button @click="toggleProgressExpand" class="btn-icon-small" :title="progressExpanded ? '收起' : '展开'">
-              <ChevronUp v-if="progressExpanded" :size="16" />
-              <ChevronDown v-else :size="16" />
-            </button>
-            <button @click="clearCompletedProgress" class="btn-icon-small" title="清除已完成">
-              <X :size="16" />
-            </button>
+          <div class="error-dialog-body">
+            <div class="error-info-section">
+              <div class="error-info-item">
+                <span class="error-info-label">文件名:</span>
+                <span class="error-info-value">{{ errorDialogData?.filename }}</span>
+              </div>
+              <div v-if="errorDialogData?.error" class="error-info-item">
+                <span class="error-info-label">错误信息:</span>
+                <div class="error-info-value error-message">{{ errorDialogData.error }}</div>
+              </div>
+            </div>
+
+            <div v-if="errorDialogData?.events && errorDialogData.events.length > 0" class="error-events-section">
+              <h4>处理事件</h4>
+              <div class="error-events-list">
+                <div 
+                  v-for="(event, index) in errorDialogData.events" 
+                  :key="index"
+                  :class="['error-event-item', `event-${event.status}`]"
+                >
+                  <div class="event-header">
+                    <span class="event-stage">{{ getStageText(event.stage) }}</span>
+                    <span class="event-status">{{ event.status }}</span>
+                    <span class="event-time">{{ formatTime(event.timestamp) }}</span>
+                  </div>
+                  <div class="event-message">{{ event.message }}</div>
+                  <div v-if="event.metadata?.error" class="event-error">
+                    <strong>错误:</strong> {{ event.metadata.error }}
+                  </div>
+                  <div v-if="event.metadata?.stack" class="event-stack">
+                    <strong>堆栈:</strong>
+                    <pre>{{ event.metadata.stack }}</pre>
+                  </div>
+                </div>
+              </div>
+            </div>
           </div>
         </div>
-
-        <transition name="progress-expand">
-          <div v-if="progressExpanded" class="progress-bar-content">
-            <UploadTimeline
-              v-for="progress in uploadProgressList"
-              :key="progress.documentId"
-              :filename="progress.filename"
-              :events="progress.events"
-              :is-complete="progress.isComplete"
-              :has-error="progress.hasError"
-            />
-          </div>
-        </transition>
       </div>
     </transition>
   </div>
 </template>
 
 <script setup lang="ts">
-import { ref, onMounted, computed, onUnmounted } from 'vue';
-import { useRoute, useRouter } from 'vue-router';
 import {
-  FileText, Database, Upload, UploadCloud, Trash2, RefreshCw, X,
-  Loader, FileSearch, CheckCircle, AlertCircle, Clock, Activity,
-  ChevronUp, ChevronDown, Download, RotateCw, CheckSquare, Square, Eye
+  Activity,
+  AlertCircle,
+  CheckCircle,
+  CheckSquare,
+  Clock,
+  Database,
+  Download,
+  Eye,
+  FileSearch,
+  FileText,
+  Loader,
+  RefreshCw,
+  RotateCw,
+  Square,
+  Trash2,
+  Upload, UploadCloud,
+  X
 } from 'lucide-vue-next';
-import { validateFiles, scanFileContent } from '../utils/file-validator';
+import { computed, onMounted, onUnmounted, ref } from 'vue';
+import { useRoute, useRouter } from 'vue-router';
 import UploadTimeline from '../components/UploadTimeline.vue';
-import { createSSEClient, type SSEClient } from '../utils/sse-client';
+import { API_BASE } from '../config/api';
 import type { ProgressEvent, UploadProgress } from '../types/upload';
+import { scanFileContent, validateFiles } from '../utils/file-validator';
+import { createSSEClient, type SSEClient } from '../utils/sse-client';
 
 interface Dataset {
   id: string;
@@ -340,11 +429,13 @@ const fileInput = ref<HTMLInputElement | null>(null);
 const isDragging = ref(false);
 const selectedDocuments = ref<string[]>([]);
 const progressExpanded = ref(true);
+const rightPanelVisible = ref(true);
+const activeTab = ref<'info' | 'upload' | 'progress'>('info');
+const errorDialogVisible = ref(false);
+const errorDialogData = ref<{ filename: string; error: string; events: ProgressEvent[] } | null>(null);
 
 const uploadProgressList = ref<UploadProgress[]>([]);
 const sseClients = new Map<string, SSEClient>();
-
-const API_BASE = 'http://localhost:3000/api';
 
 const accessLevelText: Record<string, string> = {
   private: '私有',
@@ -546,7 +637,7 @@ function handleProgressEvent(documentId: string, event: ProgressEvent) {
       sseClients.delete(documentId);
     }
     loadDocuments();
-    setTimeout(() => autoRemoveCompletedProgress(documentId), 3000);
+    // 不再自动移除已完成的进度
   } else if (event.stage === 'error') {
     progress.hasError = true;
     const client = sseClients.get(documentId);
@@ -555,17 +646,7 @@ function handleProgressEvent(documentId: string, event: ProgressEvent) {
       sseClients.delete(documentId);
     }
     loadDocuments();
-    setTimeout(() => autoRemoveCompletedProgress(documentId), 10000);
-  }
-}
-
-function autoRemoveCompletedProgress(documentId: string) {
-  const index = uploadProgressList.value.findIndex(p => p.documentId === documentId);
-  if (index > -1) {
-    const progress = uploadProgressList.value[index];
-    if (progress.isComplete || progress.hasError) {
-      uploadProgressList.value.splice(index, 1);
-    }
+    // 不再自动移除失败的进度
   }
 }
 
@@ -795,6 +876,30 @@ function formatDate(dateStr: string): string {
     minute: '2-digit'
   });
 }
+
+function formatTime(timestamp: string): string {
+  const date = new Date(timestamp);
+  return date.toLocaleTimeString('zh-CN', { 
+    hour: '2-digit', 
+    minute: '2-digit', 
+    second: '2-digit' 
+  });
+}
+
+function showErrorDialog(doc: Document) {
+  const progress = uploadProgressList.value.find(p => p.documentId === doc.id);
+  errorDialogData.value = {
+    filename: doc.originalFilename,
+    error: doc.processingError || '未知错误',
+    events: progress?.events || []
+  };
+  errorDialogVisible.value = true;
+}
+
+function closeErrorDialog() {
+  errorDialogVisible.value = false;
+  errorDialogData.value = null;
+}
 </script>
 
 <style scoped>
@@ -915,6 +1020,32 @@ function formatDate(dateStr: string): string {
   gap: 1.5rem;
   padding: 1.5rem 2rem;
   overflow: hidden;
+  position: relative;
+}
+
+/* 面板切换按钮 */
+.panel-toggle-btn {
+  position: absolute;
+  right: 0;
+  top: 50%;
+  transform: translateY(-50%);
+  z-index: 10;
+  background: var(--accent-blue);
+  color: white;
+  border: none;
+  border-radius: 8px 0 0 8px;
+  padding: 1rem 0.5rem;
+  cursor: pointer;
+  box-shadow: -2px 0 8px rgba(0, 0, 0, 0.1);
+  transition: all 0.3s;
+}
+
+.panel-toggle-btn:hover {
+  padding-right: 0.75rem;
+}
+
+.panel-toggle-show {
+  right: 0;
 }
 
 /* 左侧面板 */
@@ -1083,6 +1214,16 @@ function formatDate(dateStr: string): string {
   color: #ef4444;
 }
 
+.status-clickable {
+  cursor: pointer;
+  transition: all 0.2s;
+}
+
+.status-clickable:hover {
+  background: rgba(239, 68, 68, 0.2);
+  transform: scale(1.05);
+}
+
 .doc-actions {
   display: flex;
   gap: 0.5rem;
@@ -1091,39 +1232,168 @@ function formatDate(dateStr: string): string {
 
 /* 右侧面板 */
 .right-panel {
-  width: 380px;
+  width: 420px;
   display: flex;
   flex-direction: column;
-  gap: 1.5rem;
   flex-shrink: 0;
-}
-
-.dataset-info-card,
-.upload-card {
   background: var(--bg-secondary);
   border-radius: 12px;
   border: 1px solid var(--border);
   overflow: hidden;
 }
 
-.card-header {
+/* 选项卡头部 */
+.panel-tabs-header {
   display: flex;
+  justify-content: space-between;
   align-items: center;
-  gap: 0.75rem;
-  padding: 1.25rem 1.5rem;
-  border-bottom: 1px solid var(--border);
+  padding: 1rem 1.5rem;
+  border-bottom: 2px solid var(--border);
   background: var(--bg-tertiary);
 }
 
-.card-header h3 {
-  font-size: 1rem;
+.tabs-nav {
+  display: flex;
+  gap: 0.5rem;
+  flex: 1;
+}
+
+.tab-btn {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0.625rem 1rem;
+  background: transparent;
+  border: none;
+  border-radius: 8px;
+  color: var(--text-secondary);
+  font-size: 0.875rem;
   font-weight: 600;
+  cursor: pointer;
+  transition: all 0.2s;
+  position: relative;
+}
+
+.tab-btn:hover {
+  background: var(--bg-primary);
   color: var(--text-primary);
+}
+
+.tab-btn.tab-active {
+  background: var(--accent-blue);
+  color: white;
+}
+
+.tab-badge {
+  padding: 0.125rem 0.5rem;
+  background: rgba(255, 255, 255, 0.3);
+  border-radius: 10px;
+  font-size: 0.75rem;
+  font-weight: 700;
+  min-width: 20px;
+  text-align: center;
+}
+
+.tab-active .tab-badge {
+  background: rgba(255, 255, 255, 0.3);
+}
+
+.panel-close-btn {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0.5rem;
+  background: transparent;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  color: var(--text-secondary);
+  cursor: pointer;
+  transition: all 0.2s;
+  flex-shrink: 0;
+}
+
+.panel-close-btn:hover {
+  background: var(--bg-primary);
+  border-color: var(--accent-blue);
+  color: var(--accent-blue);
+}
+
+/* 选项卡内容 */
+.panel-tabs-content {
+  flex: 1;
+  overflow-y: auto;
+  overflow-x: hidden;
+}
+
+.tab-content {
+  padding: 1.5rem;
+  animation: fadeIn 0.3s ease;
+}
+
+@keyframes fadeIn {
+  from {
+    opacity: 0;
+    transform: translateY(10px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+/* 空进度状态 */
+.empty-progress {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  padding: 4rem 2rem;
+  color: var(--text-secondary);
+}
+
+.empty-progress svg {
+  margin-bottom: 1rem;
+  opacity: 0.5;
+}
+
+.empty-progress p {
   margin: 0;
+  font-size: 0.9375rem;
+}
+
+/* 进度列表 */
+.progress-list {
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+}
+
+/* 面板滑动动画 */
+.panel-slide-enter-active,
+.panel-slide-leave-active {
+  transition: all 0.3s ease;
+}
+
+.panel-slide-enter-from,
+.panel-slide-leave-to {
+  transform: translateX(100%);
+  opacity: 0;
+}
+
+.dataset-info-card,
+.upload-card {
+  background: transparent;
+  border-radius: 0;
+  border: none;
+  overflow: visible;
+}
+
+.card-header {
+  display: none;
 }
 
 .card-body {
-  padding: 1.5rem;
+  padding: 0;
 }
 
 /* 知识库信息 */
@@ -1269,100 +1539,7 @@ function formatDate(dateStr: string): string {
   border-color: #ef4444;
 }
 
-/* 底部进度条 */
-.bottom-progress-bar {
-  position: fixed;
-  bottom: 0;
-  left: 0;
-  right: 0;
-  background: var(--bg-secondary);
-  border-top: 2px solid var(--border);
-  box-shadow: 0 -4px 12px rgba(0, 0, 0, 0.1);
-  z-index: 1000;
-  max-height: 50vh;
-  display: flex;
-  flex-direction: column;
-}
-
-.progress-bar-header {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  padding: 1rem 2rem;
-  border-bottom: 1px solid var(--border);
-  background: var(--bg-tertiary);
-  gap: 1rem;
-}
-
-.progress-bar-title {
-  display: flex;
-  align-items: center;
-  gap: 0.75rem;
-  font-size: 1rem;
-  font-weight: 600;
-  color: var(--text-primary);
-  flex-shrink: 0;
-}
-
-.progress-bar-count {
-  padding: 0.25rem 0.625rem;
-  background: var(--bg-primary);
-  border-radius: 12px;
-  font-size: 0.75rem;
-  font-weight: 600;
-  color: var(--text-secondary);
-}
-
-.progress-summary-compact {
-  flex: 1;
-  display: flex;
-  gap: 1rem;
-  overflow-x: auto;
-  padding: 0 1rem;
-}
-
-.compact-item {
-  display: flex;
-  align-items: center;
-  gap: 0.5rem;
-  padding: 0.375rem 0.75rem;
-  background: var(--bg-primary);
-  border-radius: 6px;
-  font-size: 0.8125rem;
-  white-space: nowrap;
-  border: 1px solid var(--border);
-}
-
-.compact-filename {
-  color: var(--text-primary);
-  font-weight: 600;
-}
-
-.compact-stage {
-  color: var(--text-secondary);
-  font-size: 0.75rem;
-}
-
-.icon-success-small {
-  color: #10b981;
-  flex-shrink: 0;
-}
-
-.icon-error-small {
-  color: #ef4444;
-  flex-shrink: 0;
-}
-
-.progress-bar-actions {
-  display: flex;
-  gap: 0.5rem;
-}
-
-.progress-bar-content {
-  flex: 1;
-  overflow-y: auto;
-  padding: 1rem 2rem;
-}
+/* 底部进度条 - 已移除 */
 
 /* 加载和空状态 */
 .loading-state,
@@ -1419,6 +1596,236 @@ function formatDate(dateStr: string): string {
 .progress-expand-leave-to {
   max-height: 0;
   opacity: 0;
+}
+
+/* 错误对话框 */
+.error-dialog-overlay {
+  position: fixed;
+  top: 0;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  background: rgba(0, 0, 0, 0.5);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  z-index: 2000;
+  padding: 2rem;
+}
+
+.error-dialog {
+  background: var(--bg-secondary);
+  border-radius: 12px;
+  border: 1px solid var(--border);
+  max-width: 800px;
+  width: 100%;
+  max-height: 80vh;
+  display: flex;
+  flex-direction: column;
+  box-shadow: 0 20px 60px rgba(0, 0, 0, 0.3);
+}
+
+.error-dialog-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 1.5rem 2rem;
+  border-bottom: 2px solid var(--border);
+  background: var(--bg-tertiary);
+}
+
+.error-dialog-title {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  color: #ef4444;
+}
+
+.error-dialog-title h3 {
+  margin: 0;
+  font-size: 1.25rem;
+  font-weight: 600;
+  color: var(--text-primary);
+}
+
+.error-dialog-close {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0.5rem;
+  background: transparent;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  color: var(--text-secondary);
+  cursor: pointer;
+  transition: all 0.2s;
+}
+
+.error-dialog-close:hover {
+  background: var(--bg-primary);
+  border-color: #ef4444;
+  color: #ef4444;
+}
+
+.error-dialog-body {
+  flex: 1;
+  overflow-y: auto;
+  padding: 2rem;
+}
+
+.error-info-section {
+  background: var(--bg-tertiary);
+  border-radius: 8px;
+  padding: 1.5rem;
+  margin-bottom: 1.5rem;
+  border: 1px solid var(--border);
+}
+
+.error-info-item {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+  margin-bottom: 1rem;
+}
+
+.error-info-item:last-child {
+  margin-bottom: 0;
+}
+
+.error-info-label {
+  font-size: 0.875rem;
+  font-weight: 600;
+  color: var(--text-secondary);
+}
+
+.error-info-value {
+  font-size: 0.9375rem;
+  color: var(--text-primary);
+}
+
+.error-message {
+  padding: 1rem;
+  background: rgba(239, 68, 68, 0.1);
+  border: 1px solid rgba(239, 68, 68, 0.3);
+  border-radius: 6px;
+  color: #ef4444;
+  font-weight: 500;
+  word-break: break-word;
+}
+
+.error-events-section h4 {
+  margin: 0 0 1rem 0;
+  font-size: 1rem;
+  font-weight: 600;
+  color: var(--text-primary);
+}
+
+.error-events-list {
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+}
+
+.error-event-item {
+  background: var(--bg-tertiary);
+  border-radius: 8px;
+  padding: 1rem;
+  border: 1px solid var(--border);
+}
+
+.error-event-item.event-error {
+  border-color: rgba(239, 68, 68, 0.3);
+  background: rgba(239, 68, 68, 0.05);
+}
+
+.event-header {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  margin-bottom: 0.5rem;
+  flex-wrap: wrap;
+}
+
+.event-stage {
+  font-weight: 600;
+  color: var(--text-primary);
+  font-size: 0.9375rem;
+}
+
+.event-status {
+  padding: 0.25rem 0.625rem;
+  background: var(--bg-primary);
+  border-radius: 4px;
+  font-size: 0.75rem;
+  font-weight: 600;
+  color: var(--text-secondary);
+}
+
+.event-error .event-status {
+  background: rgba(239, 68, 68, 0.1);
+  color: #ef4444;
+}
+
+.event-time {
+  margin-left: auto;
+  font-size: 0.8125rem;
+  color: var(--text-secondary);
+}
+
+.event-message {
+  font-size: 0.875rem;
+  color: var(--text-primary);
+  margin-bottom: 0.5rem;
+}
+
+.event-error,
+.event-stack {
+  margin-top: 0.75rem;
+  padding: 0.75rem;
+  background: var(--bg-primary);
+  border-radius: 6px;
+  font-size: 0.8125rem;
+}
+
+.event-error {
+  color: #ef4444;
+  border: 1px solid rgba(239, 68, 68, 0.3);
+}
+
+.event-stack {
+  border: 1px solid var(--border);
+}
+
+.event-stack pre {
+  margin: 0.5rem 0 0 0;
+  padding: 0.75rem;
+  background: var(--bg-tertiary);
+  border-radius: 4px;
+  overflow-x: auto;
+  font-size: 0.75rem;
+  font-family: 'Courier New', monospace;
+  color: var(--text-secondary);
+  line-height: 1.4;
+}
+
+.dialog-fade-enter-active,
+.dialog-fade-leave-active {
+  transition: opacity 0.3s ease;
+}
+
+.dialog-fade-enter-from,
+.dialog-fade-leave-to {
+  opacity: 0;
+}
+
+.dialog-fade-enter-active .error-dialog,
+.dialog-fade-leave-active .error-dialog {
+  transition: transform 0.3s ease;
+}
+
+.dialog-fade-enter-from .error-dialog,
+.dialog-fade-leave-to .error-dialog {
+  transform: scale(0.9);
 }
 
 /* 滚动条样式 */

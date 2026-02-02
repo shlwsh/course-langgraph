@@ -88,6 +88,7 @@
 
 <script setup lang="ts">
 import { ref } from 'vue';
+import { API_BASE } from '../config/api';
 
 interface SearchResult {
   query: string;
@@ -119,8 +120,6 @@ const options = ref({
   highlightQuery: true,
   searchMode: 'hybrid'
 });
-
-const API_BASE = 'http://localhost:3000/api';
 
 async function performSearch() {
   if (!searchQuery.value.trim()) return;

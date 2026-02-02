@@ -32,6 +32,23 @@ export class DocumentChunker {
         const chunks: ParsedChunk[] = [];
         const { chunkSize, chunkOverlap, minChunkSize } = this.options;
 
+        // 如果内容为空,返回空数组
+        if (!content || content.trim().length === 0) {
+            return chunks;
+        }
+
+        // 如果内容很短,直接作为一个块返回
+        if (content.length <= chunkSize) {
+            chunks.push({
+                content: content.trim(),
+                startOffset: 0,
+                endOffset: content.length,
+                chunkType: 'text',
+                metadata: {},
+            });
+            return chunks;
+        }
+
         // 首先按段落分割
         const paragraphs = this.splitIntoParagraphs(content);
 

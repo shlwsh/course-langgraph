@@ -3,7 +3,7 @@
 # 知识库模块 API 测试脚本
 # 使用方法: bash test-api.sh
 
-API_BASE="http://localhost:3000/api/knowledge"
+API_BASE="http://localhost:8910/api/knowledge"
 
 echo "🧪 知识库模块 API 测试"
 echo "======================="

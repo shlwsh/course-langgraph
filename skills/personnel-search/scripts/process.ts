@@ -9,7 +9,7 @@ export async function execute(params: any) {
     const { query } = params;
 
     // Call the Rust MCP Server
-    const mcpUrl = process.env.MCP_PERSONNEL_URL || "http://localhost:3001";
+    const mcpUrl = process.env.MCP_PERSONNEL_URL || "http://localhost:8913";
     const response = await fetch(`${mcpUrl}/messages`, {
         method: "POST",
         headers: {

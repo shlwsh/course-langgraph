@@ -7,10 +7,10 @@
 Write-Host "🔍 正在检查端口占用情况..." -ForegroundColor Cyan
 
 # 尝试从 .env 获取端口，如果失败则使用默认值
-$API_PORT = 3000
-$WEB_PORT = 5173
-$KNOWLEDGE_PORT = 3100
-$MCP_PERSONNEL_PORT = 3001
+$API_PORT = 8910
+$WEB_PORT = 8911
+$KNOWLEDGE_PORT = 8912
+$MCP_PERSONNEL_PORT = 8913
 
 if (Test-Path ".env") {
     $envContent = Get-Content ".env"

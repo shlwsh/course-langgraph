@@ -105,9 +105,10 @@
 </template>
 
 <script setup lang="ts">
-import { ref, onMounted } from 'vue';
+import { Edit2, FileText, Search, Trash2, Upload } from 'lucide-vue-next';
+import { onMounted, ref } from 'vue';
 import { useRouter } from 'vue-router';
-import { FileText, Upload, Search, Edit2, Trash2 } from 'lucide-vue-next';
+import { API_BASE } from '../config/api';
 
 interface Dataset {
   id: string;
@@ -129,8 +130,6 @@ const form = ref({
   description: '',
   accessLevel: 'private'
 });
-
-const API_BASE = 'http://localhost:3000/api';
 
 onMounted(() => {
   loadDatasets();

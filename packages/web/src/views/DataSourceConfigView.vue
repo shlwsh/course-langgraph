@@ -259,13 +259,12 @@
 </template>
 
 <script setup lang="ts">
-import { ref, reactive, onMounted, computed, watch } from 'vue';
+import { computed, onMounted, reactive, ref } from 'vue';
 import { useRoute } from 'vue-router';
+import { API_BASE } from '../config/api';
 
 const route = useRoute();
 const datasetId = computed(() => route.params.id as string);
-
-const API_BASE = 'http://localhost:3000/api';
 
 const config = reactive({
   type: 'file_upload' as 'file_upload' | 'notion' | 'web_crawl' | 'api',

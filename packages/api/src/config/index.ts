@@ -1,11 +1,11 @@
-import { z } from "zod";
 import * as dotenv from "dotenv";
 import * as path from "path";
+import { z } from "zod";
+import { AVAILABLE_MODELS, isValidModel } from "../utils/helpers";
+import { LogLevel, configureLogger } from "../utils/logger";
 
 // 加载根目录 .env
 dotenv.config({ path: path.join(__dirname, "../../../../.env") });
-import { AVAILABLE_MODELS, isValidModel } from "../utils/helpers";
-import { LogLevel, configureLogger } from "../utils/logger";
 
 const configSchema = z.object({
     DASHSCOPE_API_KEY: z.string().min(1, "DASHSCOPE_API_KEY 是必需的"),
@@ -18,8 +18,8 @@ const configSchema = z.object({
     REQUEST_TIMEOUT: z.string().default("60000").transform((val) => parseInt(val)),
     LOG_LEVEL: z.enum(["DEBUG", "INFO", "WARN", "ERROR"]).default("INFO"),
     LOG_TO_FILE: z.string().default("true").transform((val) => val === "true"),
-    API_PORT: z.string().default("3000").transform((val) => parseInt(val)),
-    WEB_PORT: z.string().default("5173").transform((val) => parseInt(val)),
+    API_PORT: z.string().default("8910").transform((val) => parseInt(val)),
+    WEB_PORT: z.string().default("8911").transform((val) => parseInt(val)),
     // 追踪系统配置
     NODE_ENV: z.enum(["development", "production", "test"]).default("development"),
     TRACES_FILE_PATH: z.string().default("./logs/traces.jsonl"),
@@ -29,7 +29,7 @@ const configSchema = z.object({
     LANGFUSE_HOST: z.string().url().default("https://cloud.langfuse.com"),
     // 工具和 MCP 服务
     DB_TOOL_PATH: z.string().optional(),
-    MCP_PERSONNEL_URL: z.string().url().default("http://localhost:3001"),
+    MCP_PERSONNEL_URL: z.string().url().default("http://localhost:8913"),
     MCP_PERSONNEL_PATH: z.string().optional(),
     // Embedding 配置
     EMBEDDING_PROVIDER: z.enum(["openai", "ollama"]).default("ollama"),

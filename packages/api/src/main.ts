@@ -345,7 +345,7 @@ api.route('/monitor', monitor)
 api.route('/version', versionApi)
 
 // 知识库服务代理 - 转发到独立的知识库服务
-const KNOWLEDGE_SERVICE_URL = process.env.KNOWLEDGE_SERVICE_URL || 'http://localhost:3100';
+const KNOWLEDGE_SERVICE_URL = process.env.KNOWLEDGE_SERVICE_URL || 'http://localhost:8912';
 
 // 代理知识库相关请求到知识库服务
 api.all('/datasets/*', async (c: Context) => {

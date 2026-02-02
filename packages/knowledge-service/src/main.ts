@@ -43,7 +43,7 @@ await runMigrations().catch(err => {
 });
 
 // 启动服务
-const port = parseInt(process.env.KNOWLEDGE_PORT || '3100');
+const port = parseInt(process.env.KNOWLEDGE_PORT || '8912');
 logger.info('知识库服务已启动', { port });
 
 export default {
