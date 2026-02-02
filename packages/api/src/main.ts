@@ -10,8 +10,6 @@ import { getHealthCheckService, runHealthCheck } from './config/health-check'
 import { config, logger } from './config/index'
 import { runMigrations } from './config/migration'
 import { initializeVersionConfig } from './config/version'
-import { knowledgeApi } from './knowledge/api'
-import { datasourceApi } from './knowledge/datasource-api'
 import { monitor } from './monitor'
 import { appendToSession, generateSessionId, getSessionMessages, getSessionStats, setSessionMessages } from './session'
 import { getLocalISOTime } from './utils/helpers'
@@ -346,9 +344,117 @@ api.route('/monitor', monitor)
 // 挂载版本管理路由
 api.route('/version', versionApi)
 
-// 挂载知识库路由
-api.route('/', knowledgeApi)
-api.route('/', datasourceApi)
+// 知识库服务代理 - 转发到独立的知识库服务
+const KNOWLEDGE_SERVICE_URL = process.env.KNOWLEDGE_SERVICE_URL || 'http://localhost:3100';
+
+// 代理知识库相关请求到知识库服务
+api.all('/datasets/*', async (c: Context) => {
+    const path = c.req.path.replace('/api', '');
+    const url = `${KNOWLEDGE_SERVICE_URL}/api${path}`;
+
+    try {
+        const response = await fetch(url, {
+            method: c.req.method,
+            headers: c.req.header(),
+            body: c.req.method !== 'GET' && c.req.method !== 'HEAD' ? await c.req.raw.clone().text() : undefined,
+        });
+
+        const data = await response.text();
+        return new Response(data, {
+            status: response.status,
+            headers: response.headers,
+        });
+    } catch (error: any) {
+        logger.error('知识库服务代理失败', { error: error.message, url });
+        return c.json({
+            success: false,
+            error: '知识库服务不可用'
+        }, 503);
+    }
+});
+
+api.all('/documents/*', async (c: Context) => {
+    const path = c.req.path.replace('/api', '');
+    const url = `${KNOWLEDGE_SERVICE_URL}/api${path}`;
+
+    try {
+        const response = await fetch(url, {
+            method: c.req.method,
+            headers: c.req.header(),
+            body: c.req.method !== 'GET' && c.req.method !== 'HEAD' ? await c.req.raw.clone().text() : undefined,
+        });
+
+        const data = await response.text();
+        return new Response(data, {
+            status: response.status,
+            headers: response.headers,
+        });
+    } catch (error: any) {
+        logger.error('知识库服务代理失败', { error: error.message, url });
+        return c.json({
+            success: false,
+            error: '知识库服务不可用'
+        }, 503);
+    }
+});
+
+api.all('/search/*', async (c: Context) => {
+    const path = c.req.path.replace('/api', '');
+    const url = `${KNOWLEDGE_SERVICE_URL}/api${path}`;
+
+    try {
+        const response = await fetch(url, {
+            method: c.req.method,
+            headers: c.req.header(),
+            body: c.req.method !== 'GET' && c.req.method !== 'HEAD' ? await c.req.raw.clone().text() : undefined,
+        });
+
+        // 对于 SSE 流式响应，直接返回
+        if (response.headers.get('content-type')?.includes('text/event-stream')) {
+            return new Response(response.body, {
+                status: response.status,
+                headers: response.headers,
+            });
+        }
+
+        const data = await response.text();
+        return new Response(data, {
+            status: response.status,
+            headers: response.headers,
+        });
+    } catch (error: any) {
+        logger.error('知识库服务代理失败', { error: error.message, url });
+        return c.json({
+            success: false,
+            error: '知识库服务不可用'
+        }, 503);
+    }
+});
+
+api.all('/datasources/*', async (c: Context) => {
+    const path = c.req.path.replace('/api', '');
+    const url = `${KNOWLEDGE_SERVICE_URL}/api${path}`;
+
+    try {
+        const response = await fetch(url, {
+            method: c.req.method,
+            headers: c.req.header(),
+            body: c.req.method !== 'GET' && c.req.method !== 'HEAD' ? await c.req.raw.clone().text() : undefined,
+        });
+
+        const data = await response.text();
+        return new Response(data, {
+            status: response.status,
+            headers: response.headers,
+        });
+    } catch (error: any) {
+        logger.error('知识库服务代理失败', { error: error.message, url });
+        return c.json({
+            success: false,
+            error: '知识库服务不可用'
+        }, 503);
+    }
+});
 
 // 挂载 API
 app.route('/', api)
@@ -407,8 +513,8 @@ await validateAllTools([
     // process.exit(1);  // 临时禁用以测试 LanceDB
 });
 
-// 3. 执行系统健康检查（启动阶段跳过 API 服务自检）
-await runHealthCheck({ skipApiCheck: true }).catch(err => {
+// 3. 执行系统健康检查（启动阶段跳过 API 服务、知识库服务和 MCP 服务自检）
+await runHealthCheck({ skipApiCheck: true, skipKnowledgeCheck: true, skipMcpCheck: true }).catch(err => {
     logger.error('健康检查执行失败', { error: err.message });
     logger.warn('健康检查失败不影响系统启动');
 });

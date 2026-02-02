@@ -1,0 +1,39 @@
+{
+    "name": "@bun-langgraph/knowledge-service",
+    "version": "1.0.0",
+    "description": "知识库服务 - 文档管理、向量搜索、嵌入生成",
+    "type": "module",
+    "scripts": {
+        "dev": "bun --watch src/main.ts",
+        "start": "bun src/main.ts",
+        "build": "bun build src/main.ts --outdir dist --target bun",
+        "migrate": "bun run scripts/migrate.ts",
+        "test": "bun test"
+    },
+    "dependencies": {
+        "@langchain/community": "^0.3.18",
+        "@langchain/core": "^0.3.24",
+        "@langchain/ollama": "^0.1.2",
+        "@lancedb/lancedb": "^0.10.0",
+        "@notionhq/client": "^2.2.15",
+        "axios": "^1.7.9",
+        "cheerio": "^1.0.0",
+        "dotenv": "^17.2.3",
+        "franc-min": "^6.2.0",
+        "fs-extra": "^11.2.0",
+        "hono": "^4.6.14",
+        "mammoth": "^1.8.0",
+        "natural": "^8.0.1",
+        "node-cron": "^3.0.3",
+        "pdf-parse": "^1.1.1",
+        "pdfjs-dist": "^4.9.155",
+        "pg": "^8.13.1",
+        "vectordb": "^0.10.0",
+        "zod": "^3.24.1"
+    },
+    "devDependencies": {
+        "@types/node": "^22.10.2",
+        "@types/pg": "^8.11.10",
+        "typescript": "^5.7.2"
+    }
+}

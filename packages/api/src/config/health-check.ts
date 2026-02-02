@@ -28,14 +28,18 @@ export interface HealthCheckResult {
 export class HealthCheckService {
     private results: HealthCheckResult[] = [];
     private skipApiCheck: boolean = false;
+    private skipKnowledgeCheck: boolean = false;
+    private skipMcpCheck: boolean = false;
 
     /**
      * 执行所有健康检查
      * @param options 检查选项
      */
-    async checkAll(options?: { skipApiCheck?: boolean }): Promise<HealthCheckResult[]> {
+    async checkAll(options?: { skipApiCheck?: boolean; skipKnowledgeCheck?: boolean; skipMcpCheck?: boolean }): Promise<HealthCheckResult[]> {
         this.results = [];
         this.skipApiCheck = options?.skipApiCheck || false;
+        this.skipKnowledgeCheck = options?.skipKnowledgeCheck || false;
+        this.skipMcpCheck = options?.skipMcpCheck || false;
 
         logger.info('========================================');
         logger.info('开始系统健康检查');
@@ -48,8 +52,9 @@ export class HealthCheckService {
             this.checkVectorStore(),
             this.checkDatabase(),
             this.checkDbTool(),
-            this.checkMcpPersonnel(),
+            this.skipMcpCheck ? this.skipMcpPersonnelCheck() : this.checkMcpPersonnel(),
             this.checkOllamaService(),
+            this.skipKnowledgeCheck ? this.skipKnowledgeServiceCheck() : this.checkKnowledgeService(),
             this.skipApiCheck ? this.skipApiServiceCheck() : this.checkApiService(),
             this.checkWebService(),
         ]);
@@ -219,6 +224,8 @@ export class HealthCheckService {
             logger.info(`检查 ${serviceName}...`, { path: config.MCP_PERSONNEL_PATH, url: config.MCP_PERSONNEL_URL });
             let binaryCheckPassed = false;
             let binaryVersion = 'unknown';
+
+            // 二进制检查 (可选)
             if (config.MCP_PERSONNEL_PATH) {
                 try {
                     const resolvedPath = path.resolve(config.MCP_PERSONNEL_PATH);
@@ -229,35 +236,101 @@ export class HealthCheckService {
                     if (response.success) {
                         binaryCheckPassed = true;
                         binaryVersion = response.data?.version || 'unknown';
+                        logger.info(`${serviceName} 二进制检查通过`, { version: binaryVersion });
                     }
                 } catch (error: any) {
-                    logger.warn(`${serviceName} 二进制检查失败`, { error: error.message });
+                    // 二进制检查失败不影响整体判断,因为服务可能已经在运行
+                    logger.debug(`${serviceName} 二进制检查失败 (可能不支持 --check 参数)`, { error: error.message });
                 }
             }
+
+            // HTTP 服务检查 (主要检查)
             let serviceCheckPassed = false;
             if (config.MCP_PERSONNEL_URL) {
                 try {
-                    const response = await fetch(config.MCP_PERSONNEL_URL, { signal: AbortSignal.timeout(5000) });
-                    if (response.ok || response.status === 404) {
-                        serviceCheckPassed = true;
-                    }
+                    // 尝试连接服务,任何响应都表示服务在运行
+                    const response = await fetch(config.MCP_PERSONNEL_URL, {
+                        signal: AbortSignal.timeout(3000),
+                        method: 'GET'
+                    });
+                    // 任何 HTTP 响应都表示服务正在运行 (包括 404, 405 等)
+                    serviceCheckPassed = true;
+                    logger.info(`${serviceName} HTTP 检查通过`, { status: response.status });
                 } catch (error: any) {
-                    logger.warn(`${serviceName} HTTP 检查失败`, { error: error.message });
+                    // 只有连接失败才表示服务未运行
+                    if (error.name === 'TypeError' || error.code === 'ECONNREFUSED') {
+                        logger.debug(`${serviceName} HTTP 检查失败 (服务未运行)`, { error: error.message });
+                    } else {
+                        // 其他错误(如超时)也可能表示服务在运行但响应慢
+                        logger.debug(`${serviceName} HTTP 检查异常`, { error: error.message });
+                    }
                 }
             }
+
             const duration = Date.now() - startTime;
-            const isHealthy = (config.MCP_PERSONNEL_PATH ? binaryCheckPassed : true) && (config.MCP_PERSONNEL_URL ? serviceCheckPassed : true);
-            if (isHealthy) {
-                this.addResult({ service: serviceName, status: 'healthy', message: '服务正常', details: { path: config.MCP_PERSONNEL_PATH, url: config.MCP_PERSONNEL_URL, version: binaryVersion, binaryCheck: binaryCheckPassed ? '通过' : '未检查', serviceCheck: serviceCheckPassed ? '通过' : '未检查' }, duration });
-                logger.info(`✓ ${serviceName} 健康检查通过`, { version: binaryVersion, duration: `${duration}ms` });
+
+            // 判断逻辑: HTTP 检查通过即可,二进制检查是额外信息
+            if (serviceCheckPassed) {
+                this.addResult({
+                    service: serviceName,
+                    status: 'healthy',
+                    message: '服务正常',
+                    details: {
+                        url: config.MCP_PERSONNEL_URL,
+                        path: config.MCP_PERSONNEL_PATH,
+                        version: binaryVersion,
+                        binaryCheck: binaryCheckPassed ? '通过' : '未检查'
+                    },
+                    duration
+                });
+                logger.info(`✓ ${serviceName} 健康检查通过`, { duration: `${duration}ms` });
             } else {
-                throw new Error('服务检查未通过');
+                // 服务未运行时标记为已禁用,而不是异常
+                this.addResult({
+                    service: serviceName,
+                    status: 'disabled',
+                    message: '服务未启动',
+                    details: {
+                        url: config.MCP_PERSONNEL_URL,
+                        path: config.MCP_PERSONNEL_PATH,
+                        note: '这是可选服务,不影响核心功能'
+                    },
+                    duration
+                });
+                logger.info(`○ ${serviceName} 服务未启动 (可选服务)`, { duration: `${duration}ms` });
             }
         } catch (error: any) {
             const duration = Date.now() - startTime;
-            this.addResult({ service: serviceName, status: 'unhealthy', message: '服务异常', error: error.message, details: { path: config.MCP_PERSONNEL_PATH, url: config.MCP_PERSONNEL_URL }, duration });
-            logger.error(`✗ ${serviceName} 健康检查失败`, { error: error.message, duration: `${duration}ms` });
+            // 捕获异常时也标记为已禁用
+            this.addResult({
+                service: serviceName,
+                status: 'disabled',
+                message: '服务未启动',
+                error: error.message,
+                details: {
+                    url: config.MCP_PERSONNEL_URL,
+                    path: config.MCP_PERSONNEL_PATH,
+                    note: '这是可选服务,不影响核心功能'
+                },
+                duration
+            });
+            logger.info(`○ ${serviceName} 服务未启动 (可选服务)`, { error: error.message, duration: `${duration}ms` });
         }
+    }
+
+    private async skipMcpPersonnelCheck(): Promise<void> {
+        const serviceName = 'MCP Personnel 服务';
+        this.addResult({
+            service: serviceName,
+            status: 'disabled',
+            message: '启动阶段跳过自检',
+            details: {
+                url: config.MCP_PERSONNEL_URL,
+                path: config.MCP_PERSONNEL_PATH,
+                note: '服务启动后可通过 Web 界面或 API 接口重新检查'
+            }
+        });
+        logger.info(`○ ${serviceName} 启动阶段跳过自检`);
     }
 
     private async checkOllamaService(): Promise<void> {
@@ -278,6 +351,60 @@ export class HealthCheckService {
             this.addResult({ service: serviceName, status: 'unhealthy', message: '服务异常', error: error.message, details: { baseUrl: config.OLLAMA_BASE_URL }, duration });
             logger.error(`✗ ${serviceName} 健康检查失败`, { error: error.message, duration: `${duration}ms` });
         }
+    }
+
+    private async checkKnowledgeService(): Promise<void> {
+        const startTime = Date.now();
+        const serviceName = '知识库服务';
+        const knowledgeUrl = process.env.KNOWLEDGE_SERVICE_URL || 'http://localhost:3100';
+        try {
+            logger.info(`检查 ${serviceName}...`, { url: knowledgeUrl });
+            const response = await fetch(`${knowledgeUrl}/health`, { signal: AbortSignal.timeout(5000) });
+            if (!response.ok) throw new Error(`HTTP ${response.status}`);
+            const data = await response.json();
+            const duration = Date.now() - startTime;
+            this.addResult({
+                service: serviceName,
+                status: 'healthy',
+                message: '服务正常',
+                details: {
+                    url: knowledgeUrl,
+                    serviceStatus: data.status,
+                    timestamp: data.timestamp
+                },
+                duration
+            });
+            logger.info(`✓ ${serviceName} 健康检查通过`, { duration: `${duration}ms` });
+        } catch (error: any) {
+            const duration = Date.now() - startTime;
+            this.addResult({
+                service: serviceName,
+                status: 'unhealthy',
+                message: '服务异常',
+                error: error.message,
+                details: {
+                    url: knowledgeUrl,
+                    note: '请确保知识库服务已启动 (cd packages/knowledge-service && bun run dev)'
+                },
+                duration
+            });
+            logger.error(`✗ ${serviceName} 健康检查失败`, { error: error.message, duration: `${duration}ms` });
+        }
+    }
+
+    private async skipKnowledgeServiceCheck(): Promise<void> {
+        const serviceName = '知识库服务';
+        const knowledgeUrl = process.env.KNOWLEDGE_SERVICE_URL || 'http://localhost:3100';
+        this.addResult({
+            service: serviceName,
+            status: 'disabled',
+            message: '启动阶段跳过自检',
+            details: {
+                url: knowledgeUrl,
+                note: '服务启动后可通过 Web 界面或 API 接口重新检查'
+            }
+        });
+        logger.info(`○ ${serviceName} 启动阶段跳过自检`);
     }
 
     private async checkApiService(): Promise<void> {
@@ -377,7 +504,7 @@ export function getHealthCheckService(): HealthCheckService {
     return healthCheckServiceInstance;
 }
 
-export async function runHealthCheck(options?: { skipApiCheck?: boolean }): Promise<HealthCheckResult[]> {
+export async function runHealthCheck(options?: { skipApiCheck?: boolean; skipKnowledgeCheck?: boolean; skipMcpCheck?: boolean }): Promise<HealthCheckResult[]> {
     const service = getHealthCheckService();
     return await service.checkAll(options);
 }

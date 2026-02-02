@@ -21,7 +21,7 @@
 ```
 my-langgraph-app/
 ├── packages/
-│   ├── api/                    # 后端 API 服务
+│   ├── api/                    # 主 API 服务 (端口 3000)
 │   │   ├── src/
 │   │   ├── agents/         # 多智能体逻辑：图定义与工具绑定
 │   │   ├── config/         # 配置管理：模型实例化与环境验证
@@ -31,12 +31,20 @@ my-langgraph-app/
 │   │   ├── utils/          # 通用工具：包含工具校验器 (tool-validator.ts)
 │   │   ├── main.ts         # 服务入口：Hono 路由、启动时工具效验
 │   │   └── session.ts      # 会话管理：多轮对话上下文持久化
-│   └── web/                    # 前端 Vue 3 + Vite 应用
+│   ├── knowledge-service/      # 知识库服务 (端口 3100)
+│   │   ├── src/
+│   │   ├── core/           # 核心功能：文档管理、向量搜索、嵌入生成
+│   │   ├── config/         # 服务配置：数据库、日志、环境变量
+│   │   ├── migrations/     # 数据库迁移脚本
+│   │   ├── data/           # 数据目录：uploads、lancedb
+│   │   └── main.ts         # 服务入口
+│   └── web/                    # 前端 Vue 3 + Vite 应用 (端口 5173)
 ├── skills/                     # 插件式技能包
 ├── tools/                      # 核心 CLI 工具链
 │   └── db-tool/               # Rust 实现：高性能数据库操作命令行
-├── mcp-server-personnel/       # [新增] MCP 服务：Rust + Axum 人员信息服务
-├── .env                        # [新增] 全局统一配置文件
+├── mcp-server-personnel/       # MCP 服务：Rust + Axum 人员信息服务
+├── .env                        # 全局统一配置文件
+├── start-all.bat               # 一键启动所有服务（Windows）
 ├── scripts/                    # 自动化脚本：运维、提交、清理
 └── docs/                       # 系统详细设计与操作手册
     └── conventions/            # 接口与开发规范
@@ -48,6 +56,122 @@ my-langgraph-app/
 
 ### 1. 环境准备
 确保已安装 [Bun](https://bun.sh/)。
+
+### 2. 安装依赖
+
+```bash
+# 根目录安装
+bun install
+
+# 各服务安装
+cd packages/api && bun install
+cd packages/knowledge-service && bun install
+cd packages/web && bun install
+```
+
+### 3. 配置环境变量
+
+**重要**：项目使用统一的配置文件管理所有服务。
+
+复制 `.env.example` 到 `.env` 并配置：
+
+```bash
+cp .env.example .env
+```
+
+主要配置项：
+- `KNOWLEDGE_PORT=3100` - 知识库服务端口
+- `API_PORT=3000` - 主 API 服务端口
+- `WEB_PORT=5173` - 前端服务端口
+- `DATABASE_URL` - PostgreSQL 数据库连接
+- `OLLAMA_BASE_URL` - Ollama 服务地址
+- `EMBEDDING_MODEL` - 嵌入模型
+- `RERANKER_MODEL` - 重排序模型
+
+### 4. 编译 MCP 服务（首次运行）
+
+MCP Personnel 服务使用 Rust 编写,首次运行需要编译:
+
+```bash
+# 编译 MCP 服务
+bun run build:mcp
+
+# 或手动编译
+cd mcp-server-personnel
+cargo build --release
+```
+
+### 5. 启动服务
+
+#### 方式一：一键启动所有服务（推荐）
+
+```bash
+bun run dev
+```
+
+这将同时启动:
+- 知识库服务 (3100端口)
+- MCP Personnel 服务 (3001端口)
+- API 服务 (3000端口)
+- Web 前端服务 (5173端口)
+
+#### 方式二：手动启动
+
+```bash
+# 终端 1：启动知识库服务
+cd packages/knowledge-service
+bun run dev
+
+# 终端 2：启动主 API 服务
+cd packages/api
+bun run dev
+
+# 终端 3：启动前端服务
+cd packages/web
+bun run dev
+```
+
+### 5. 访问应用
+
+- 前端界面：http://localhost:5173
+- 主 API：http://localhost:3000
+- 知识库服务：http://localhost:3100
+
+---
+
+## 🏗️ 架构说明
+
+### 微服务架构
+
+项目采用微服务架构，各服务职责清晰：
+
+1. **主 API 服务** (3000)
+   - Agent 对话和任务分派
+   - 技能系统执行
+   - 会话管理
+   - 监控和追踪
+   - 代理知识库服务请求
+
+2. **知识库服务** (3100)
+   - 文档上传和解析
+   - 向量嵌入生成
+   - 混合搜索（向量 + 关键词 + PageIndex）
+   - 查询预处理和优化
+   - 数据源同步
+
+3. **前端服务** (5173)
+   - Vue 3 单页应用
+   - 实时流式对话
+   - 知识库管理界面
+   - 系统监控面板
+
+### 服务通信
+
+- 前端 → 主 API：直接调用
+- 前端 → 知识库：通过主 API 代理
+- 主 API → 知识库：HTTP 代理转发
+
+---
 
 ### 2. 安装依赖
 ```bash

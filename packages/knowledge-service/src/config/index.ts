@@ -1,0 +1,42 @@
+/**
+ * 知识库服务配置
+ * 从项目根目录的 .env 文件读取配置
+ */
+
+import { createLogger } from './logger';
+
+// 创建日志实例
+export const logger = createLogger('knowledge-service');
+
+// 配置对象
+export const config = {
+    // 服务端口
+    KNOWLEDGE_PORT: parseInt(process.env.KNOWLEDGE_PORT || '3100'),
+
+    // 数据库配置
+    DATABASE_URL: process.env.DATABASE_URL || '',
+    DB_HOST: process.env.DB_HOST || 'localhost',
+    DB_PORT: parseInt(process.env.DB_PORT || '5432'),
+    DB_USER: process.env.DB_USER || 'postgres',
+    DB_PASSWORD: process.env.DB_PASSWORD || 'postgres',
+    DB_NAME: process.env.DB_NAME || 'personnel_db',
+
+    // Ollama 配置
+    OLLAMA_BASE_URL: process.env.OLLAMA_BASE_URL || 'http://localhost:11434',
+    OLLAMA_EMBEDDING_MODEL: process.env.EMBEDDING_MODEL || 'qllama/bge-m3:f16',
+    OLLAMA_RERANKER_MODEL: process.env.RERANKER_MODEL || 'qllama/bge-reranker-v2-m3:latest',
+    OLLAMA_LLM_MODEL: process.env.DASHSCOPE_MODEL || 'qwen2.5:14b',
+
+    // 文件上传配置
+    UPLOAD_DIR: process.env.UPLOAD_DIR || './data/uploads',
+    MAX_FILE_SIZE: parseInt(process.env.MAX_FILE_SIZE || '52428800'), // 50MB
+
+    // LanceDB 配置
+    LANCEDB_PATH: process.env.LANCEDB_PATH || './data/lancedb',
+
+    // 日志配置
+    LOG_LEVEL: process.env.LOG_LEVEL || 'info',
+    LOG_DIR: process.env.LOG_DIR || './logs',
+};
+
+export default config;

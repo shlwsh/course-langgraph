@@ -11,16 +11,20 @@ echo 🔍 正在检查端口占用情况...
 REM 设置默认端口
 set API_PORT=3000
 set WEB_PORT=5173
+set KNOWLEDGE_PORT=3100
+set MCP_PERSONNEL_PORT=3001
 
 REM 尝试从 .env 文件读取端口配置
 if exist .env (
     for /f "tokens=1,2 delims==" %%a in (.env) do (
         if "%%a"=="API_PORT" set API_PORT=%%b
         if "%%a"=="WEB_PORT" set WEB_PORT=%%b
+        if "%%a"=="KNOWLEDGE_PORT" set KNOWLEDGE_PORT=%%b
+        if "%%a"=="MCP_PERSONNEL_PORT" set MCP_PERSONNEL_PORT=%%b
     )
 )
 
-echo 检查端口: API_PORT=%API_PORT%, WEB_PORT=%WEB_PORT%
+echo 检查端口: API_PORT=%API_PORT%, WEB_PORT=%WEB_PORT%, KNOWLEDGE_PORT=%KNOWLEDGE_PORT%, MCP_PERSONNEL_PORT=%MCP_PERSONNEL_PORT%
 
 REM 清理 API 端口
 echo.
@@ -74,30 +78,56 @@ if "%found_web%"=="false" (
     echo 稳定: 端口 %WEB_PORT% 已经空闲
 )
 
-REM 清理 3001 端口
+REM 清理知识库服务端口
 echo.
-echo 检查端口 3001...
-set "found_extra=false"
-for /f "tokens=1,2,3,4,5" %%a in ('netstat -ano ^| findstr ":3001 " ^| findstr "LISTENING"') do (
+echo 检查端口 %KNOWLEDGE_PORT%...
+set "found_knowledge=false"
+for /f "tokens=1,2,3,4,5" %%a in ('netstat -ano ^| findstr ":%KNOWLEDGE_PORT% " ^| findstr "LISTENING"') do (
     if not "%%e"=="0" (
-        set "found_extra=true"
-        echo 发现进程 %%e 占用端口 3001. 正在强制清理...
+        set "found_knowledge=true"
+        echo 发现进程 %%e 占用端口 %KNOWLEDGE_PORT%. 正在强制清理...
         taskkill /PID %%e /F /T >nul 2>&1
         if !errorlevel! equ 0 (
-            echo ✅ 成功清理端口 3001 ^(PID: %%e^)
+            echo ✅ 成功清理端口 %KNOWLEDGE_PORT% ^(PID: %%e^)
         ) else (
-            echo ❌ 清理端口 3001 ^(PID: %%e^) 失败，尝试强制终止...
+            echo ❌ 清理端口 %KNOWLEDGE_PORT% ^(PID: %%e^) 失败，尝试强制终止...
             wmic process where "ProcessId=%%e" delete >nul 2>&1
             if !errorlevel! equ 0 (
-                echo ✅ 强制清理端口 3001 ^(PID: %%e^) 成功
+                echo ✅ 强制清理端口 %KNOWLEDGE_PORT% ^(PID: %%e^) 成功
             ) else (
-                echo ❌ 无法清理端口 3001 ^(PID: %%e^)
+                echo ❌ 无法清理端口 %KNOWLEDGE_PORT% ^(PID: %%e^)
             )
         )
     )
 )
-if "%found_extra%"=="false" (
-    echo 稳定: 端口 3001 已经空闲
+if "%found_knowledge%"=="false" (
+    echo 稳定: 端口 %KNOWLEDGE_PORT% 已经空闲
+)
+
+REM 清理 MCP Personnel 服务端口
+echo.
+echo 检查端口 %MCP_PERSONNEL_PORT%...
+set "found_mcp=false"
+for /f "tokens=1,2,3,4,5" %%a in ('netstat -ano ^| findstr ":%MCP_PERSONNEL_PORT% " ^| findstr "LISTENING"') do (
+    if not "%%e"=="0" (
+        set "found_mcp=true"
+        echo 发现进程 %%e 占用端口 %MCP_PERSONNEL_PORT%. 正在强制清理...
+        taskkill /PID %%e /F /T >nul 2>&1
+        if !errorlevel! equ 0 (
+            echo ✅ 成功清理端口 %MCP_PERSONNEL_PORT% ^(PID: %%e^)
+        ) else (
+            echo ❌ 清理端口 %MCP_PERSONNEL_PORT% ^(PID: %%e^) 失败，尝试强制终止...
+            wmic process where "ProcessId=%%e" delete >nul 2>&1
+            if !errorlevel! equ 0 (
+                echo ✅ 强制清理端口 %MCP_PERSONNEL_PORT% ^(PID: %%e^) 成功
+            ) else (
+                echo ❌ 无法清理端口 %MCP_PERSONNEL_PORT% ^(PID: %%e^)
+            )
+        )
+    )
+)
+if "%found_mcp%"=="false" (
+    echo 稳定: 端口 %MCP_PERSONNEL_PORT% 已经空闲
 )
 
 echo.

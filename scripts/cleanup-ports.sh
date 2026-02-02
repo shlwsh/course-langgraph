@@ -12,13 +12,17 @@ echo "🔍 正在检查端口占用情况..."
 if [ -f .env ]; then
     API_PORT=$(grep API_PORT .env | cut -d '=' -f2)
     WEB_PORT=$(grep WEB_PORT .env | cut -d '=' -f2)
+    KNOWLEDGE_PORT=$(grep KNOWLEDGE_PORT .env | cut -d '=' -f2)
+    MCP_PERSONNEL_PORT=$(grep MCP_PERSONNEL_PORT .env | cut -d '=' -f2)
 fi
 
 # 设置默认值
 API_PORT=${API_PORT:-3000}
 WEB_PORT=${WEB_PORT:-5173}
+KNOWLEDGE_PORT=${KNOWLEDGE_PORT:-3100}
+MCP_PERSONNEL_PORT=${MCP_PERSONNEL_PORT:-3001}
 
-PORTS=($API_PORT $WEB_PORT 3001)
+PORTS=($API_PORT $WEB_PORT $KNOWLEDGE_PORT $MCP_PERSONNEL_PORT)
 
 for PORT in "${PORTS[@]}"
 do

@@ -9,6 +9,8 @@ Write-Host "🔍 正在检查端口占用情况..." -ForegroundColor Cyan
 # 尝试从 .env 获取端口，如果失败则使用默认值
 $API_PORT = 3000
 $WEB_PORT = 5173
+$KNOWLEDGE_PORT = 3100
+$MCP_PERSONNEL_PORT = 3001
 
 if (Test-Path ".env") {
     $envContent = Get-Content ".env"
@@ -19,10 +21,16 @@ if (Test-Path ".env") {
         if ($line -match "^WEB_PORT=(.+)$") {
             $WEB_PORT = [int]$matches[1]
         }
+        if ($line -match "^KNOWLEDGE_PORT=(.+)$") {
+            $KNOWLEDGE_PORT = [int]$matches[1]
+        }
+        if ($line -match "^MCP_PERSONNEL_PORT=(.+)$") {
+            $MCP_PERSONNEL_PORT = [int]$matches[1]
+        }
     }
 }
 
-$PORTS = @($API_PORT, $WEB_PORT, 3001)
+$PORTS = @($API_PORT, $WEB_PORT, $KNOWLEDGE_PORT, $MCP_PERSONNEL_PORT)
 
 foreach ($PORT in $PORTS) {
     # 查找占用端口的进程

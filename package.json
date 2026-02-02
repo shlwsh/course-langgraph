@@ -7,8 +7,10 @@
     "scripts": {
         "dev:api": "cd packages/api && bun run dev",
         "dev:web": "cd packages/web && bun run dev",
+        "dev:knowledge": "cd packages/knowledge-service && bun run dev",
         "dev:mcp": "cd mcp-server-personnel && cargo run --release",
-        "dev": "bun x concurrently \"bun run dev:api\" \"bun run dev:web\" \"bun run dev:mcp\"",
+        "build:mcp": "cd mcp-server-personnel && cargo build --release",
+        "dev": "bun x concurrently -n \"知识库,MCP,API,前端\" -c \"blue,magenta,green,cyan\" \"bun run dev:knowledge\" \"bun run dev:mcp\" \"bun run dev:api\" \"bun run dev:web\"",
         "clean": "sh scripts/cleanup-ports.sh",
         "mygit": "bun run scripts/git-auto-commit.ts",
         "savesession": "bun run scripts/session-tool.ts save",
