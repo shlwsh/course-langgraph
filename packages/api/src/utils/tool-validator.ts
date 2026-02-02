@@ -68,8 +68,12 @@ export async function validateTool(name: string, toolPath: string, checkCommand:
 export async function validateHttpService(name: string, url: string, retries = 5): Promise<ValidationResult> {
     for (let i = 0; i < retries; i++) {
         try {
-            // 使用简化的 fetch 检查
-            const response = await fetch(url).catch(() => null);
+            // 使用简化的 fetch 检查，添加超时控制
+            const response = await fetch(url, {
+                signal: AbortSignal.timeout(2000)
+            }).catch(() => null);
+            
+            // 任何响应（包括 404）都表示服务在运行
             if (response) {
                 return { name, success: true };
             }

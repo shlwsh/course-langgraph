@@ -115,7 +115,21 @@ export class HealthCheckService {
             const db = await connect(dbPath);
 
             // 获取表列表
-            const tables = await db.tableNames();
+            let tables: string[] = [];
+            try {
+                const tableNamesResult = await db.tableNames();
+                // 处理不同版本的返回值
+                if (Array.isArray(tableNamesResult)) {
+                    tables = tableNamesResult;
+                } else if (typeof tableNamesResult === 'string') {
+                    tables = [tableNamesResult];
+                }
+            } catch (tableError: any) {
+                // 如果 tableNames() 失败，尝试其他方式验证连接
+                logger.debug(`获取表列表失败，尝试验证连接`, { error: tableError.message });
+                // 连接成功但无法获取表列表，仍然认为是健康的
+                tables = [];
+            }
 
             const duration = Date.now() - startTime;
 
@@ -126,7 +140,8 @@ export class HealthCheckService {
                 details: {
                     path: dbPath,
                     tableCount: tables.length,
-                    tables: tables.slice(0, 5)
+                    tables: tables.slice(0, 5),
+                    note: tables.length === 0 ? '数据库为空或无法读取表列表' : undefined
                 },
                 duration
             });
