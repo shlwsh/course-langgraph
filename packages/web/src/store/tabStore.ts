@@ -44,11 +44,26 @@ export function useTabs() {
         } else if (route.path === '/knowledge') {
             title = 'Knowledge'
             icon = 'Database'
+        } else if (route.path === '/knowledge/search') {
+            title = 'Search'
+            icon = 'Search'
+        } else if (route.path === '/health') {
+            title = '健康检查'
+            icon = 'Heart'
         } else if (route.path === '/monitor') {
             title = 'Monitor'
             icon = 'Activity'
         } else if (route.path.startsWith('/monitor/trace/')) {
             title = `Trace ${route.params.id}`.slice(0, 14)
+            icon = 'Search'
+        } else if (route.path.startsWith('/datasets/') && route.path.includes('/documents')) {
+            title = 'Documents'
+            icon = 'Database'
+        } else if (route.path.startsWith('/datasets/') && route.path.includes('/datasource')) {
+            title = 'Data Source'
+            icon = 'Database'
+        } else if (route.path.startsWith('/documents/') && route.path.includes('/preview')) {
+            title = 'Preview'
             icon = 'Search'
         }
 

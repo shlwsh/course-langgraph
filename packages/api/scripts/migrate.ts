@@ -16,14 +16,37 @@ const { fileURLToPath } = url;
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = dirname(__filename);
 
-// 数据库连接配置
-const dbConfig = {
-    host: process.env.DB_HOST || 'localhost',
-    port: parseInt(process.env.DB_PORT || '5432'),
-    database: process.env.DB_NAME || 'postgres',
-    user: process.env.DB_USER || 'postgres',
-    password: process.env.DB_PASSWORD || 'postgres',
-};
+/**
+ * 获取数据库配置
+ */
+function getDatabaseConfig() {
+    const databaseUrl = process.env.DATABASE_URL;
+    
+    if (databaseUrl) {
+        try {
+            const urlObj = new URL(databaseUrl);
+            return {
+                host: urlObj.hostname,
+                port: parseInt(urlObj.port) || 5432,
+                database: urlObj.pathname.slice(1),
+                user: urlObj.username,
+                password: urlObj.password,
+            };
+        } catch (error) {
+            console.error('❌ DATABASE_URL 格式错误，使用默认配置');
+        }
+    }
+    
+    return {
+        host: process.env.DB_HOST || 'localhost',
+        port: parseInt(process.env.DB_PORT || '5432'),
+        database: process.env.DB_NAME || 'personnel_db',
+        user: process.env.DB_USER || 'postgres',
+        password: process.env.DB_PASSWORD || 'postgres',
+    };
+}
+
+const dbConfig = getDatabaseConfig();
 
 /**
  * 执行 SQL 文件

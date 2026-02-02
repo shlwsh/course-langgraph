@@ -1,8 +1,8 @@
 <script setup lang="ts">
+import { Activity, Database, Heart, MessageSquare, Monitor, Moon, Search, Settings, Sun } from 'lucide-vue-next'
 import { ref } from 'vue'
-import { useRouter, useRoute } from 'vue-router'
-import { MessageSquare, Activity, Settings, Moon, Sun, Monitor, Database, Search } from 'lucide-vue-next'
-import { useTheme, themeState } from '../store/themeStore'
+import { useRoute, useRouter } from 'vue-router'
+import { themeState, useTheme } from '../store/themeStore'
 
 const router = useRouter()
 const route = useRoute()
@@ -13,7 +13,8 @@ const navItems = [
     { id: 'chat', label: 'Chat', icon: MessageSquare, path: '/' },
     { id: 'search', label: 'Search', icon: Search, path: '/knowledge/search' },
     { id: 'knowledge', label: 'Knowledge', icon: Database, path: '/knowledge' },
-    { id: 'monitor', label: 'Monitor', icon: Activity, path: '/monitor' }
+    { id: 'monitor', label: 'Monitor', icon: Activity, path: '/monitor' },
+    { id: 'health', label: '健康检查', icon: Heart, path: '/health' }
 ]
 
 const navigate = (path: string) => {

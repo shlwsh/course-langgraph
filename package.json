@@ -14,10 +14,18 @@
         "savesession": "bun run scripts/session-tool.ts save",
         "loadsession": "bun run scripts/session-tool.ts load",
         "updateproject": "bun run scripts/update-project.ts",
-        "install:all": "bun install"
+        "install:all": "bun install",
+        "typecheck": "cd packages/api && bunx tsc --noEmit && cd ../web && bunx vue-tsc --noEmit",
+        "typecheck:api": "cd packages/api && bunx tsc --noEmit",
+        "typecheck:web": "cd packages/web && bunx vue-tsc --noEmit",
+        "verify:lsp": "bun run scripts/verify-lsp-config.ts",
+        "lsp:summary": "bun run scripts/show-lsp-summary.ts",
+        "lsp:done": "bun run scripts/lsp-done.ts",
+        "lsp:complete": "bun run scripts/lsp-complete.ts"
     },
     "devDependencies": {
-        "concurrently": "^8.2.2"
+        "concurrently": "^8.2.2",
+        "typescript": "^5.3.0"
     },
     "dependencies": {
         "@langchain/core": "^1.1.17",

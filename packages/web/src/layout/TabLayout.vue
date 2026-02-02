@@ -1,10 +1,10 @@
 <script setup lang="ts">
-import { ref, watch, onMounted } from 'vue'
+import { Activity, Box, Database, Heart, MessageSquare, Search, X } from 'lucide-vue-next'
+import { onMounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
-import { tabState, useTabs, type Tab } from '../store/tabStore'
-import { X, MessageSquare, Activity, Search, Box, Database } from 'lucide-vue-next'
 import AppSidebar from '../components/AppSidebar.vue'
 import VersionDisplay from '../components/VersionDisplay.vue'
+import { tabState, useTabs, type Tab } from '../store/tabStore'
 import { useTheme } from '../store/themeStore'
 
 const route = useRoute()
@@ -67,6 +67,7 @@ const resolveIcon = (iconName?: string) => {
     if (iconName === 'Activity') return Activity
     if (iconName === 'Search') return Search
     if (iconName === 'Database') return Database
+    if (iconName === 'Heart') return Heart
     return Box
 }
 </script>

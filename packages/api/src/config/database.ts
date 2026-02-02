@@ -1,30 +1,67 @@
 /**
  * 数据库连接池配置
+ * 统一管理数据库配置，支持 DATABASE_URL 和单独配置两种方式
  */
 
 import { Pool } from 'pg';
 
-// 数据库配置
-const databaseUrl = process.env.DATABASE_URL;
+/**
+ * 数据库配置接口
+ */
+export interface DatabaseConfig {
+    host: string;
+    port: number;
+    database: string;
+    user: string;
+    password: string;
+}
 
-// 创建连接池
-export const pool = databaseUrl
-    ? new Pool({
-        connectionString: databaseUrl,
-        max: 20,
-        idleTimeoutMillis: 30000,
-        connectionTimeoutMillis: 5000, // 增加到 5s
-    })
-    : new Pool({
+/**
+ * 解析 DATABASE_URL 或使用环境变量配置
+ */
+function getDatabaseConfig(): DatabaseConfig {
+    const databaseUrl = process.env.DATABASE_URL;
+    
+    if (databaseUrl) {
+        // 解析 DATABASE_URL: postgres://user:password@host:port/database
+        try {
+            const url = new URL(databaseUrl);
+            return {
+                host: url.hostname,
+                port: parseInt(url.port) || 5432,
+                database: url.pathname.slice(1), // 移除开头的 /
+                user: url.username,
+                password: url.password,
+            };
+        } catch (error) {
+            console.error('❌ DATABASE_URL 格式错误，使用默认配置');
+        }
+    }
+    
+    // 使用单独的环境变量
+    return {
         host: process.env.DB_HOST || 'localhost',
         port: parseInt(process.env.DB_PORT || '5432'),
-        database: process.env.DB_NAME || 'postgres',
+        database: process.env.DB_NAME || 'personnel_db',
         user: process.env.DB_USER || 'postgres',
         password: process.env.DB_PASSWORD || 'postgres',
-        max: 20,
-        idleTimeoutMillis: 30000,
-        connectionTimeoutMillis: 5000,
-    });
+    };
+}
+
+// 导出数据库配置
+export const dbConfig = getDatabaseConfig();
+
+// 创建连接池
+export const pool = new Pool({
+    host: dbConfig.host,
+    port: dbConfig.port,
+    database: dbConfig.database,
+    user: dbConfig.user,
+    password: dbConfig.password,
+    max: 20,
+    idleTimeoutMillis: 30000,
+    connectionTimeoutMillis: 5000,
+});
 
 // 连接池事件监听
 pool.on('connect', (client) => {

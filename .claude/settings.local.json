@@ -1,0 +1,13 @@
+{
+  "permissions": {
+    "allow": [
+      "Bash(cat:*)",
+      "Bash(bun pm:*)",
+      "Bash(bun add:*)",
+      "Bash(bunx tsc:*)",
+      "Bash(bunx vue-tsc:*)",
+      "Bash(chmod:*)",
+      "Bash(bun run:*)"
+    ]
+  }
+}

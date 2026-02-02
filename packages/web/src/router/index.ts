@@ -5,6 +5,7 @@ const routes = [
     { path: '/', component: ChatView },
     { path: '/monitor', component: () => import('../views/MonitorView.vue') },
     { path: '/monitor/trace/:id', component: () => import('../views/TraceDetailView.vue') },
+    { path: '/health', component: () => import('../views/HealthCheckView.vue') },
     { path: '/knowledge', component: () => import('../views/KnowledgeBaseView.vue') },
     { path: '/knowledge/search', component: () => import('../views/KnowledgeSearchView.vue') },
     { path: '/datasets/:id/documents', component: () => import('../views/DocumentsView.vue') },

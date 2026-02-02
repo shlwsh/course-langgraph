@@ -91,7 +91,23 @@ bun run dev
 
 > **注**：API 启动时会自动检测 `db-tool` 的可用性以及 `mcp-server-personnel` 的网络连通性。如果依赖服务未就绪，系统会进行重试探测，超时则安全退出。
 
-### 5. 端口清理
+### 5. TypeScript 开发环境（可选）
+如果使用 VSCode 进行开发，项目已配置完整的 TypeScript LSP 支持：
+
+```bash
+# 验证 TypeScript LSP 配置
+bun run verify:lsp
+
+# 查看配置总结
+bun run lsp:summary
+
+# 运行类型检查
+bun run typecheck
+```
+
+详细信息请参考：[TypeScript LSP 快速开始](./docs/TYPESCRIPT_LSP_QUICKSTART.md)
+
+### 6. 端口清理
 ```bash
 bun run clean
 ```
@@ -160,6 +176,13 @@ description: "技能描述"
 - [MCP 服务技术架构](./mcp-server-personnel/README.md)
 - [技术架构说明](./ARCHITECTURE.md)
 
+### TypeScript 开发 ⭐ 新增
+- [TypeScript LSP 快速开始](./docs/TYPESCRIPT_LSP_QUICKSTART.md) - 5分钟配置指南
+- [TypeScript LSP 完整指南](./docs/TYPESCRIPT_LSP_GUIDE.md) - 详细配置和故障排查
+- [TypeScript LSP 快速参考](./docs/TYPESCRIPT_LSP_QUICK_REF.md) - 快捷键和命令速查
+- [TypeScript LSP 使用指南](./docs/TYPESCRIPT_LSP_USAGE.md) - 日常使用技巧
+- [TypeScript LSP 配置报告](./docs/TYPESCRIPT_LSP_REPORT.md) - 完整配置报告
+
 ### 监控与工具
 - [监控与观测性指南](./docs/monitor-guide.md)
 - [Tools 外部工具库指南](./docs/tools-guide.md)
@@ -187,10 +210,20 @@ description: "技能描述"
 ## 🤖 自动化运维
 
 ```bash
-bun run mygit         # AI 智能提交
-bun run clean         # 端口清理
-bun run savesession   # 总结并保存会话 (工作流: /savesession)
+bun run mygit          # AI 智能提交
+bun run clean          # 端口清理
+bun run savesession    # 总结并保存会话 (工作流: /savesession)
 bun run loadsession    # 加载最近会话 (工作流: /loadsession)
+bun run updateproject  # 升级项目版本
+```
+
+### TypeScript 开发命令 ⭐ 新增
+```bash
+bun run verify:lsp     # 验证 TypeScript LSP 配置
+bun run lsp:summary    # 显示 LSP 配置总结
+bun run typecheck      # 检查所有包的类型错误
+bun run typecheck:api  # 仅检查 API 包
+bun run typecheck:web  # 仅检查 Web 包
 ```
 
 ---

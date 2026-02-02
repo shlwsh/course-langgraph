@@ -1,21 +1,22 @@
-import { Hono, type Context } from 'hono'
-import { cors } from 'hono/cors'
-import { serveStatic } from 'hono/bun'
-import { stream } from 'hono/streaming'
-import { graph, invokeWithTracing, streamWithTracing } from './agents/graph'
-import { HumanMessage, AIMessage } from '@langchain/core/messages'
-import { logger, config } from './config/index'
-import { getOrCreateSession, appendToSession, getSessionMessages, getSessionStats, generateSessionId, setSessionMessages } from './session'
-import { monitor } from './monitor'
-import { getLocalISOTime } from './utils/helpers'
-import { versionApi } from './version/version-api'
-import { initializeVersionConfig } from './config/version'
+import { AIMessage, HumanMessage } from '@langchain/core/messages'
 import * as fs from 'fs'
+import { Hono, type Context } from 'hono'
+import { serveStatic } from 'hono/bun'
+import { cors } from 'hono/cors'
+import { stream } from 'hono/streaming'
 import * as path from 'path'
-import { validateAllTools } from './utils/tool-validator'
+import { graph, invokeWithTracing } from './agents/graph'
+import { getHealthCheckService, runHealthCheck } from './config/health-check'
+import { config, logger } from './config/index'
+import { runMigrations } from './config/migration'
+import { initializeVersionConfig } from './config/version'
 import { knowledgeApi } from './knowledge/api'
 import { datasourceApi } from './knowledge/datasource-api'
-import { runMigrations } from './config/migration'
+import { monitor } from './monitor'
+import { appendToSession, generateSessionId, getSessionMessages, getSessionStats, setSessionMessages } from './session'
+import { getLocalISOTime } from './utils/helpers'
+import { validateAllTools } from './utils/tool-validator'
+import { versionApi } from './version/version-api'
 
 const app = new Hono()
 
@@ -248,6 +249,67 @@ api.get('/sessions', async (c: Context) => {
     return c.json({ status: 'success', data: getSessionStats() })
 })
 
+// 健康检查接口
+api.get('/health', async (c: Context) => {
+    try {
+        const healthCheckService = getHealthCheckService();
+        const results = healthCheckService.getResults();
+
+        // 如果还没有执行过健康检查，返回提示
+        if (results.length === 0) {
+            return c.json({
+                status: 'success',
+                message: '健康检查尚未执行',
+                data: { results: [] }
+            });
+        }
+
+        // 统计信息
+        const summary = {
+            total: results.length,
+            healthy: results.filter(r => r.status === 'healthy').length,
+            unhealthy: results.filter(r => r.status === 'unhealthy').length,
+            disabled: results.filter(r => r.status === 'disabled').length,
+        };
+
+        return c.json({
+            status: 'success',
+            data: {
+                summary,
+                results,
+                timestamp: new Date().toISOString(),
+            }
+        });
+    } catch (error: any) {
+        return c.json({ status: 'error', message: error.message }, 500);
+    }
+})
+
+// 重新执行健康检查接口
+api.post('/health/check', async (c: Context) => {
+    try {
+        const results = await runHealthCheck();
+
+        const summary = {
+            total: results.length,
+            healthy: results.filter(r => r.status === 'healthy').length,
+            unhealthy: results.filter(r => r.status === 'unhealthy').length,
+            disabled: results.filter(r => r.status === 'disabled').length,
+        };
+
+        return c.json({
+            status: 'success',
+            data: {
+                summary,
+                results,
+                timestamp: new Date().toISOString(),
+            }
+        });
+    } catch (error: any) {
+        return c.json({ status: 'error', message: error.message }, 500);
+    }
+})
+
 // 获取特定会话详情
 api.get('/session/:id', async (c: Context) => {
     const id = c.req.param('id')
@@ -343,6 +405,12 @@ await validateAllTools([
     logger.error('启动效验未通过，进程退出', { error: err.message });
     logger.warn('临时忽略启动验证失败，继续运行');
     // process.exit(1);  // 临时禁用以测试 LanceDB
+});
+
+// 3. 执行系统健康检查（启动阶段跳过 API 服务自检）
+await runHealthCheck({ skipApiCheck: true }).catch(err => {
+    logger.error('健康检查执行失败', { error: err.message });
+    logger.warn('健康检查失败不影响系统启动');
 });
 
 // 启动服务

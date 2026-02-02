@@ -5,7 +5,8 @@
   "private": true,
   "scripts": {
     "dev": "bun --watch src/main.ts",
-    "server": "bun run src/main.ts"
+    "server": "bun run src/main.ts",
+    "health": "bun run scripts/test-health-check.ts"
   },
   "devDependencies": {
     "@types/bun": "latest",
@@ -14,7 +15,7 @@
     "@types/node-cron": "^3.0.11"
   },
   "peerDependencies": {
-    "typescript": "^5"
+    "typescript": "^5.3.0"
   },
   "dependencies": {
     "@lancedb/lancedb": "^0.23.0",
@@ -34,7 +35,6 @@
     "mammoth": "^1.11.0",
     "natural": "^8.1.0",
     "node-cron": "^4.2.1",
-    "nodejieba": "^3.5.2",
     "pdf-parse": "^2.4.5",
     "pdf2json": "^4.0.2",
     "pdfjs-dist": "^5.4.530",
