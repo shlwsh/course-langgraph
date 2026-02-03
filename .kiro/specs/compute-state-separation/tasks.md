@@ -54,7 +54,7 @@
 - [x] 3. 检查点 1 - 验证状态持久化
   - 确保所有测试通过，询问用户是否有问题
 
-- [-] 4. 技能元数据缓存实现
+- [x] 4. 技能元数据缓存实现
   - [x] 4.1 实现技能缓存服务
     - 创建 `packages/agent-service/src/skills/cache.ts`
     - 实现 `SkillCache` 类
@@ -86,33 +86,33 @@
     - 自动更新缓存
     - _需求: 2.1, 2.3_
   
-  - [ ] 4.5 设计技能管理前端页面
+  - [x] 4.5 设计技能管理前端页面
     - 创建 `packages/web/src/views/SkillManagement.vue`
     - 实现技能列表展示（表格形式）
     - 实现技能搜索和过滤功能
     - 实现技能详情查看
     - _需求: 2.2_
   
-  - [ ] 4.6 实现技能导入前端功能
+  - [x] 4.6 实现技能导入前端功能
     - 在技能管理页面添加"导入技能"按钮
     - 实现文件夹路径输入表单
     - 实现导入进度显示
     - 实现导入结果反馈
     - _需求: 2.3_
   
-  - [ ] 4.7 实现技能编辑前端功能
+  - [x] 4.7 实现技能编辑前端功能
     - 实现技能信息编辑表单
     - 支持修改技能名称、描述等元数据
     - 实现保存和取消操作
     - _需求: 2.3_
   
-  - [ ] 4.8 实现技能缓存刷新前端功能
+  - [x] 4.8 实现技能缓存刷新前端功能
     - 在技能管理页面添加"刷新缓存"按钮
     - 实现刷新操作确认对话框
     - 显示刷新结果提示
     - _需求: 2.3_
 
-- [ ] 5. PostgreSQL 追踪日志实现
+- [x] 5. PostgreSQL 追踪日志实现
   - [x] 5.1 实现 PostgreSQL 追踪器
     - 创建 `packages/agent-service/src/tracing/postgres-tracer.ts`
     - 实现 `PostgresTracer` 类继承 `BaseCallbackHandler`
@@ -133,21 +133,21 @@
     - 添加按 run_id、type、时间范围查询
     - _需求: 3.2_
   
-  - [ ] 5.4 设计追踪日志查看前端页面
+  - [x] 5.4 设计追踪日志查看前端页面
     - 创建 `packages/web/src/views/TraceLogs.vue`
     - 实现日志列表展示（表格形式）
     - 实现搜索和过滤功能（按类型、时间范围）
     - 实现日志详情查看（展开显示 input/output）
     - _需求: 3.2_
   
-  - [ ] 5.5 实现追踪日志可视化
+  - [x] 5.5 实现追踪日志可视化
     - 在追踪日志页面添加执行流程图
     - 展示节点执行顺序和耗时
     - 使用时间线展示事件流
     - _需求: 3.2_
 
-- [ ] 6. 分布式锁实现
-  - [ ] 6.1 实现 PostgreSQL 分布式锁
+- [x] 6. 分布式锁实现
+  - [x] 6.1 实现 PostgreSQL 分布式锁
     - 创建 `packages/agent-service/src/utils/distributed-lock.ts`
     - 实现 `DistributedLock` 类
     - 实现 `acquire()` 方法（使用 INSERT ... ON CONFLICT）
@@ -156,23 +156,23 @@
     - 实现 `cleanupExpiredLocks()` 方法
     - _需求: 7.1, 7.2, 7.3, 7.4_
   
-  - [ ] 6.2 在路由中集成分布式锁
+  - [x] 6.2 在路由中集成分布式锁
     - 修改 `packages/agent-service/src/routes/chat.ts`
     - 在请求处理前获取锁
     - 在请求处理后释放锁
     - 添加锁获取失败的错误处理
     - _需求: 7.1, 7.2, 7.3_
   
-  - [ ] 6.3 添加锁清理定时任务
+  - [x] 6.3 添加锁清理定时任务
     - 在 `packages/agent-service/src/main.ts` 中添加定时任务
     - 每分钟清理过期的锁
     - _需求: 7.4_
 
-- [ ] 7. 检查点 2 - 验证并发控制
+- [x] 7. 检查点 2 - 验证并发控制
   - 确保所有测试通过，询问用户是否有问题
 
-- [ ] 8. 优雅停机和健康检查
-  - [ ] 8.1 实现优雅停机管理器
+- [x] 8. 优雅停机和健康检查
+  - [x] 8.1 实现优雅停机管理器
     - 创建 `packages/agent-service/src/utils/graceful-shutdown.ts`
     - 实现 `GracefulShutdownManager` 类
     - 实现请求注册和注销机制
@@ -180,20 +180,20 @@
     - 实现等待逻辑和超时处理
     - _需求: 8.1, 8.2, 8.3, 8.4_
   
-  - [ ] 8.2 增强健康检查管理器
+  - [x] 8.2 增强健康检查管理器
     - 修改 `packages/agent-service/src/utils/health-check.ts`
     - 添加 PostgreSQL 连接检查
     - 添加向量存储服务检查
     - 实现优雅停机状态检查
     - _需求: 9.1, 9.3, 9.4, 9.5_
   
-  - [ ] 8.3 更新健康检查路由
+  - [x] 8.3 更新健康检查路由
     - 修改 `packages/agent-service/src/routes/health.ts`
     - 实现 /health/liveness 接口
     - 实现 /health/readiness 接口
     - _需求: 9.1, 9.2, 9.3, 9.4, 9.5_
   
-  - [ ] 8.4 集成优雅停机到主服务
+  - [x] 8.4 集成优雅停机到主服务
     - 修改 `packages/agent-service/src/main.ts`
     - 初始化 GracefulShutdownManager
     - 在路由中注册请求

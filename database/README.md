@@ -62,7 +62,35 @@
 
 ## 恢复方法
 
+### 快速恢复（推荐）
+
+#### Linux/Mac 系统
+
+```bash
+# 使用自动化脚本
+cd database
+./restore.sh
+```
+
+#### Windows 系统
+
+```powershell
+# 使用 PowerShell 脚本（推荐）
+cd database
+.\restore.ps1
+```
+
+或使用批处理脚本：
+
+```cmd
+# 使用批处理脚本
+cd database
+restore.bat
+```
+
 ### 方法 1: 使用二进制备份恢复（推荐）
+
+#### Linux/Mac
 
 ```bash
 # 1. 创建新数据库（如果不存在）
@@ -75,7 +103,41 @@ PGPASSWORD=postgres pg_restore -h localhost -U postgres -d personnel_db -v datab
 PGPASSWORD=postgres psql -h localhost -U postgres -d personnel_db -c "\dt"
 ```
 
+#### Windows (PowerShell)
+
+```powershell
+# 1. 设置密码环境变量
+$env:PGPASSWORD = "postgres"
+
+# 2. 创建新数据库（如果不存在）
+createdb -h localhost -U postgres personnel_db
+
+# 3. 恢复数据
+pg_restore -h localhost -U postgres -d personnel_db -v database/personnel_db_backup_20260203_100325.dump
+
+# 4. 验证恢复
+psql -h localhost -U postgres -d personnel_db -c "\dt"
+```
+
+#### Windows (CMD)
+
+```cmd
+REM 1. 设置密码环境变量
+set PGPASSWORD=postgres
+
+REM 2. 创建新数据库（如果不存在）
+createdb -h localhost -U postgres personnel_db
+
+REM 3. 恢复数据
+pg_restore -h localhost -U postgres -d personnel_db -v database\personnel_db_backup_20260203_100325.dump
+
+REM 4. 验证恢复
+psql -h localhost -U postgres -d personnel_db -c "\dt"
+```
+
 ### 方法 2: 使用 SQL 文件恢复
+
+#### Linux/Mac
 
 ```bash
 # 1. 创建新数据库（如果不存在）
@@ -88,7 +150,25 @@ PGPASSWORD=postgres psql -h localhost -U postgres -d personnel_db -f database/pe
 PGPASSWORD=postgres psql -h localhost -U postgres -d personnel_db -c "\dt"
 ```
 
+#### Windows (PowerShell)
+
+```powershell
+# 1. 设置密码环境变量
+$env:PGPASSWORD = "postgres"
+
+# 2. 创建新数据库（如果不存在）
+createdb -h localhost -U postgres personnel_db
+
+# 3. 恢复数据
+psql -h localhost -U postgres -d personnel_db -f database/personnel_db_backup_20260203_100325.sql
+
+# 4. 验证恢复
+psql -h localhost -U postgres -d personnel_db -c "\dt"
+```
+
 ### 方法 3: 恢复到不同的数据库
+
+#### Linux/Mac
 
 ```bash
 # 恢复到新数据库 personnel_db_test
@@ -96,25 +176,56 @@ PGPASSWORD=postgres createdb -h localhost -U postgres personnel_db_test
 PGPASSWORD=postgres pg_restore -h localhost -U postgres -d personnel_db_test database/personnel_db_backup_20260203_100325.dump
 ```
 
+#### Windows (PowerShell)
+
+```powershell
+# 恢复到新数据库 personnel_db_test
+$env:PGPASSWORD = "postgres"
+createdb -h localhost -U postgres personnel_db_test
+pg_restore -h localhost -U postgres -d personnel_db_test database/personnel_db_backup_20260203_100325.dump
+```
+
 ## 部分恢复
 
 ### 只恢复特定表
 
+#### Linux/Mac
 ```bash
 # 只恢复 trace_events 表
 PGPASSWORD=postgres pg_restore -h localhost -U postgres -d personnel_db -t trace_events database/personnel_db_backup_20260203_100325.dump
 ```
 
+#### Windows (PowerShell)
+```powershell
+# 只恢复 trace_events 表
+$env:PGPASSWORD = "postgres"
+pg_restore -h localhost -U postgres -d personnel_db -t trace_events database/personnel_db_backup_20260203_100325.dump
+```
+
 ### 只恢复表结构（不含数据）
 
+#### Linux/Mac
 ```bash
 PGPASSWORD=postgres pg_restore -h localhost -U postgres -d personnel_db -s database/personnel_db_backup_20260203_100325.dump
 ```
 
+#### Windows (PowerShell)
+```powershell
+$env:PGPASSWORD = "postgres"
+pg_restore -h localhost -U postgres -d personnel_db -s database/personnel_db_backup_20260203_100325.dump
+```
+
 ### 只恢复数据（不含表结构）
 
+#### Linux/Mac
 ```bash
 PGPASSWORD=postgres pg_restore -h localhost -U postgres -d personnel_db -a database/personnel_db_backup_20260203_100325.dump
+```
+
+#### Windows (PowerShell)
+```powershell
+$env:PGPASSWORD = "postgres"
+pg_restore -h localhost -U postgres -d personnel_db -a database/personnel_db_backup_20260203_100325.dump
 ```
 
 ## 查看备份内容

@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { Activity, Database, Heart, MessageSquare, Monitor, Moon, Search, Settings, Sun } from 'lucide-vue-next'
+import { Activity, Database, Heart, MessageSquare, Monitor, Moon, Search, Settings, Sun, Zap } from 'lucide-vue-next'
 import { ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { themeState, useTheme } from '../store/themeStore'
@@ -13,6 +13,7 @@ const navItems = [
     { id: 'chat', label: 'Chat', icon: MessageSquare, path: '/' },
     { id: 'search', label: 'Search', icon: Search, path: '/knowledge/search' },
     { id: 'knowledge', label: 'Knowledge', icon: Database, path: '/knowledge' },
+    { id: 'skills', label: '技能管理', icon: Zap, path: '/skills' },
     { id: 'monitor', label: 'Monitor', icon: Activity, path: '/monitor' },
     { id: 'health', label: '健康检查', icon: Heart, path: '/health' }
 ]

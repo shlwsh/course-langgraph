@@ -7,7 +7,7 @@ import { exec } from 'child_process';
 import * as path from 'path';
 import { Client } from 'pg';
 import { promisify } from 'util';
-import { dbConfig } from './database';
+import { dbConfig, pool } from './database';
 import { config, logger } from './index';
 import { llm } from './model';
 
@@ -27,6 +27,22 @@ export class HealthCheckService {
     private skipApiCheck: boolean = false;
     private skipKnowledgeCheck: boolean = false;
     private skipMcpCheck: boolean = false;
+    private healthy: boolean = true;
+
+    /**
+     * 设置为不健康（用于优雅停机）
+     */
+    setUnhealthy(): void {
+        this.healthy = false;
+        logger.info('健康检查状态已设置为不健康（优雅停机）');
+    }
+
+    /**
+     * 检查是否健康
+     */
+    isHealthy(): boolean {
+        return this.healthy;
+    }
 
     /**
      * 执行所有健康检查
@@ -58,6 +74,126 @@ export class HealthCheckService {
 
         this.printSummary();
         return this.results;
+    }
+
+    /**
+     * 执行集群环境的健康检查
+     * 检查所有外部依赖的连接状态和优雅停机状态
+     * 用于 Kubernetes 就绪探针
+     */
+    async check(): Promise<{
+        status: 'healthy' | 'unhealthy';
+        checks: {
+            postgres: { status: 'fulfilled' | 'rejected'; value?: void; reason?: any };
+            vectorStore: { status: 'fulfilled' | 'rejected'; value?: void; reason?: any };
+            shutdownStatus: { status: 'fulfilled' | 'rejected'; value?: void; reason?: any };
+        };
+        timestamp: string;
+        reason?: string;
+    }> {
+        // 如果正在关闭，直接返回不健康
+        if (!this.healthy) {
+            return {
+                status: 'unhealthy',
+                checks: {
+                    postgres: { status: 'rejected', reason: '服务正在关闭' },
+                    vectorStore: { status: 'rejected', reason: '服务正在关闭' },
+                    shutdownStatus: { status: 'rejected', reason: '服务正在关闭' }
+                },
+                timestamp: new Date().toISOString(),
+                reason: '服务正在关闭'
+            };
+        }
+
+        const checks = await Promise.allSettled([
+            this.checkPostgreSQLConnection(),
+            this.checkVectorStoreConnection(),
+            this.checkShutdownStatus(),
+        ]);
+
+        const results = {
+            postgres: checks[0],
+            vectorStore: checks[1],
+            shutdownStatus: checks[2],
+        };
+
+        // 任何依赖失败都返回不健康
+        const allHealthy = checks.every(c => c.status === 'fulfilled');
+
+        return {
+            status: allHealthy ? 'healthy' : 'unhealthy',
+            checks: results,
+            timestamp: new Date().toISOString(),
+        };
+    }
+
+    /**
+     * 检查 PostgreSQL 连接
+     * 用于集群环境的健康检查
+     */
+    private async checkPostgreSQLConnection(): Promise<void> {
+        const client = await pool.connect();
+        try {
+            await client.query('SELECT 1');
+            logger.debug('PostgreSQL 连接检查通过');
+        } catch (error: any) {
+            logger.error('PostgreSQL 连接检查失败', { error: error.message });
+            throw new Error(`PostgreSQL 不可用: ${error.message}`);
+        } finally {
+            client.release();
+        }
+    }
+
+    /**
+     * 检查向量存储服务连接
+     * 用于集群环境的健康检查
+     */
+    private async checkVectorStoreConnection(): Promise<void> {
+        try {
+            // 检查向量存储服务健康状态
+            const vectorStoreUrl = process.env.VECTOR_STORE_SERVICE_URL;
+
+            if (!vectorStoreUrl) {
+                // 如果未配置向量存储服务 URL，检查本地 LanceDB
+                const { connect } = await import('@lancedb/lancedb');
+                const dbPath = process.env.LANCEDB_PATH || './data/lancedb';
+                const db = await connect(dbPath);
+
+                // 尝试获取表列表以验证连接
+                try {
+                    await db.tableNames();
+                    logger.debug('LanceDB 本地连接检查通过');
+                } catch (error: any) {
+                    // 数据库为空时可能失败，但连接是有效的
+                    logger.debug('LanceDB 连接有效（数据库可能为空）');
+                }
+            } else {
+                // 检查远程向量存储服务
+                const response = await fetch(`${vectorStoreUrl}/health`, {
+                    signal: AbortSignal.timeout(5000)
+                });
+
+                if (!response.ok) {
+                    throw new Error(`向量存储服务返回状态码 ${response.status}`);
+                }
+
+                logger.debug('向量存储服务连接检查通过');
+            }
+        } catch (error: any) {
+            logger.error('向量存储服务连接检查失败', { error: error.message });
+            throw new Error(`向量存储服务不可用: ${error.message}`);
+        }
+    }
+
+    /**
+     * 检查优雅停机状态
+     * 用于集群环境的健康检查
+     */
+    private async checkShutdownStatus(): Promise<void> {
+        if (!this.healthy) {
+            throw new Error('服务正在优雅停机');
+        }
+        logger.debug('优雅停机状态检查通过');
     }
 
     private async checkLLM(): Promise<void> {
@@ -117,7 +253,7 @@ export class HealthCheckService {
             // 获取表列表
             let tables: string[] = [];
             let tableListAvailable = true;
-            
+
             try {
                 const tableNamesResult = await db.tableNames();
                 // 处理不同版本的返回值
@@ -156,11 +292,11 @@ export class HealthCheckService {
                 details,
                 duration
             });
-            
-            logger.info(`✓ ${serviceName} 健康检查通过`, { 
-                tableCount: tables.length, 
+
+            logger.info(`✓ ${serviceName} 健康检查通过`, {
+                tableCount: tables.length,
                 isEmpty: tables.length === 0,
-                duration: `${duration}ms` 
+                duration: `${duration}ms`
             });
         } catch (error: any) {
             const duration = Date.now() - startTime;

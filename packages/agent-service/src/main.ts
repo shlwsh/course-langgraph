@@ -6,12 +6,14 @@ import { cors } from 'hono/cors'
 import { stream } from 'hono/streaming'
 import * as path from 'path'
 import { graph, invokeWithTracing } from './agents/graph'
-import { getHealthCheckService, runHealthCheck } from './config/health-check'
+import { runHealthCheck } from './config/health-check'
 import { config, logger } from './config/index'
 import { runMigrations } from './config/migration'
 import { initializeVersionConfig } from './config/version'
 import { monitor } from './monitor'
-import { appendToSession, generateSessionId, getSessionMessages, getSessionStats, setSessionMessages } from './session'
+import { generateSessionId, getSessionMessages, getSessionStats, setSessionMessages } from './session'
+import { distributedLock, startLockCleanupTask } from './utils/distributed-lock-example'
+import { getShutdownManager, initializeShutdownManager } from './utils/graceful-shutdown'
 import { getLocalISOTime } from './utils/helpers'
 import { validateAllTools } from './utils/tool-validator'
 import { versionApi } from './version/version-api'
@@ -30,55 +32,134 @@ const api = new Hono().basePath('/api')
 
 // 聊天接口（非流式）
 api.post('/chat', async (c: Context) => {
+    const shutdownManager = getShutdownManager();
+
+    // 检查是否正在停机
+    if (shutdownManager.isShutdown()) {
+        logger.warn('服务正在停机，拒绝新请求');
+        return c.json({
+            status: 'error',
+            message: '服务正在停机，请稍后重试'
+        }, 503);
+    }
+
+    // 生成请求 ID
+    const requestId = `chat_${Date.now()}_${Math.random().toString(36).substring(7)}`;
+
+    let lockToken: string | null = null;
+    let thread_id: string = '';
+
     try {
+        // 注册请求
+        shutdownManager.registerRequest(requestId);
+
         const body = await c.req.json()
         let { message, sessionId, threadId } = body
-        
+
         // 使用 threadId 作为主要标识符，sessionId 作为备选
-        const thread_id = threadId || sessionId || generateSessionId()
+        thread_id = threadId || sessionId || generateSessionId()
 
         if (!message) return c.json({ status: 'error', message: '消息内容不能为空' }, 400)
 
-        logger.info('收到用户消息', { message, thread_id })
+        logger.info('收到用户消息', { message, thread_id, requestId })
 
+        // 1. 获取分布式锁（验证需求 7.1）
+        lockToken = await distributedLock.acquire(thread_id, 5000);
+
+        if (!lockToken) {
+            // 锁获取失败，返回 503 状态码（验证需求 7.2）
+            logger.warn('获取分布式锁失败，会话正在被其他节点处理', { thread_id });
+            return c.json({
+                status: 'error',
+                message: '会话正在被其他节点处理，请稍后重试'
+            }, 503);
+        }
+
+        logger.debug('成功获取分布式锁', { thread_id, lockToken });
+
+        // 2. 处理请求
         // 使用 LangGraph Checkpointer，不再需要手动管理历史消息
         const newMessage = new HumanMessage(message)
 
-        const result = await invokeWithTracing([newMessage], { 
+        const result = await invokeWithTracing([newMessage], {
             configurable: { thread_id }
         })
-        
+
         const lastMessage = result.messages[result.messages.length - 1]
         const reply = lastMessage.content.toString()
 
-        logger.info('Agent 回复完成', { replyLength: reply.length, thread_id })
-        return c.json({ 
-            status: 'success', 
-            data: { 
-                reply, 
+        logger.info('Agent 回复完成', { replyLength: reply.length, thread_id, requestId })
+        return c.json({
+            status: 'success',
+            data: {
+                reply,
                 sessionId: thread_id,  // 保持向后兼容
-                threadId: thread_id 
-            } 
+                threadId: thread_id
+            }
         })
     } catch (error: any) {
-        logger.error('API 处理出错', { error: error.message })
+        logger.error('API 处理出错', { error: error.message, thread_id, requestId })
         return c.json({ status: 'error', message: '服务器内部错误' }, 500)
+    } finally {
+        // 3. 释放锁（验证需求 7.3）
+        if (lockToken && thread_id) {
+            await distributedLock.release(thread_id, lockToken);
+            logger.debug('已释放分布式锁', { thread_id, lockToken });
+        }
+
+        // 注销请求
+        shutdownManager.unregisterRequest(requestId);
     }
 })
 
 // 聊天接口（流式）
 api.post('/chat/stream', async (c: Context) => {
+    const shutdownManager = getShutdownManager();
+
+    // 检查是否正在停机
+    if (shutdownManager.isShutdown()) {
+        logger.warn('服务正在停机，拒绝新请求');
+        return c.json({
+            status: 'error',
+            message: '服务正在停机，请稍后重试'
+        }, 503);
+    }
+
+    // 生成请求 ID
+    const requestId = `stream_${Date.now()}_${Math.random().toString(36).substring(7)}`;
+
+    let lockToken: string | null = null;
+    let thread_id: string = '';
+
     try {
+        // 注册请求
+        shutdownManager.registerRequest(requestId);
+
         const body = await c.req.json()
         let { message, sessionId, threadId } = body
-        
+
         // 使用 threadId 作为主要标识符
-        const thread_id = threadId || sessionId || generateSessionId()
+        thread_id = threadId || sessionId || generateSessionId()
 
         if (!message) return c.json({ status: 'error', message: '消息内容不能为空' }, 400)
 
-        logger.info('收到用户消息（流式 - V2）', { message, thread_id })
+        logger.info('收到用户消息（流式 - V2）', { message, thread_id, requestId })
 
+        // 1. 获取分布式锁（验证需求 7.1）
+        lockToken = await distributedLock.acquire(thread_id, 5000);
+
+        if (!lockToken) {
+            // 锁获取失败，返回 503 状态码（验证需求 7.2）
+            logger.warn('获取分布式锁失败，会话正在被其他节点处理', { thread_id });
+            return c.json({
+                status: 'error',
+                message: '会话正在被其他节点处理，请稍后重试'
+            }, 503);
+        }
+
+        logger.debug('成功获取分布式锁', { thread_id, lockToken });
+
+        // 2. 处理请求
         // 使用 LangGraph Checkpointer，不再需要手动管理历史消息
         const newMessage = new HumanMessage(message)
 
@@ -87,10 +168,10 @@ api.post('/chat/stream', async (c: Context) => {
                 const startTime = Date.now()
                 let finalReply = ''
 
-                await streamWriter.writeln(`data: ${JSON.stringify({ 
-                    type: 'session', 
+                await streamWriter.writeln(`data: ${JSON.stringify({
+                    type: 'session',
                     sessionId: thread_id,
-                    threadId: thread_id 
+                    threadId: thread_id
                 })}`)
 
                 const eventStream = await graph.streamEvents(
@@ -228,14 +309,29 @@ api.post('/chat/stream', async (c: Context) => {
                     threadId: thread_id
                 })}`)
 
-                logger.info('流式响应完成 (V2)', { totalDuration, thread_id })
+                logger.info('流式响应完成 (V2)', { totalDuration, thread_id, requestId })
             } catch (error: any) {
-                logger.error('流式处理出错', { error: error.message })
+                logger.error('流式处理出错', { error: error.message, requestId })
                 await streamWriter.writeln(`data: ${JSON.stringify({ type: 'error', message: error.message })}`)
+            } finally {
+                // 3. 释放锁（验证需求 7.3）
+                if (lockToken && thread_id) {
+                    await distributedLock.release(thread_id, lockToken);
+                    logger.debug('已释放分布式锁', { thread_id, lockToken });
+                }
+
+                // 注销请求
+                shutdownManager.unregisterRequest(requestId);
             }
         })
     } catch (error: any) {
-        logger.error('API 处理出错', { error: error.message })
+        logger.error('API 处理出错', { error: error.message, thread_id, requestId })
+        // 如果在 stream 之前出错，也要释放锁和注销请求
+        if (lockToken && thread_id) {
+            await distributedLock.release(thread_id, lockToken);
+            logger.debug('已释放分布式锁（异常情况）', { thread_id, lockToken });
+        }
+        shutdownManager.unregisterRequest(requestId);
         return c.json({ status: 'error', message: '服务器内部错误' }, 500)
     }
 })
@@ -258,66 +354,11 @@ api.get('/sessions', async (c: Context) => {
     return c.json({ status: 'success', data: getSessionStats() })
 })
 
-// 健康检查接口
-api.get('/health', async (c: Context) => {
-    try {
-        const healthCheckService = getHealthCheckService();
-        const results = healthCheckService.getResults();
-
-        // 如果还没有执行过健康检查，返回提示
-        if (results.length === 0) {
-            return c.json({
-                status: 'success',
-                message: '健康检查尚未执行',
-                data: { results: [] }
-            });
-        }
-
-        // 统计信息
-        const summary = {
-            total: results.length,
-            healthy: results.filter(r => r.status === 'healthy').length,
-            unhealthy: results.filter(r => r.status === 'unhealthy').length,
-            disabled: results.filter(r => r.status === 'disabled').length,
-        };
-
-        return c.json({
-            status: 'success',
-            data: {
-                summary,
-                results,
-                timestamp: new Date().toISOString(),
-            }
-        });
-    } catch (error: any) {
-        return c.json({ status: 'error', message: error.message }, 500);
-    }
-})
-
-// 重新执行健康检查接口
-api.post('/health/check', async (c: Context) => {
-    try {
-        const results = await runHealthCheck();
-
-        const summary = {
-            total: results.length,
-            healthy: results.filter(r => r.status === 'healthy').length,
-            unhealthy: results.filter(r => r.status === 'unhealthy').length,
-            disabled: results.filter(r => r.status === 'disabled').length,
-        };
-
-        return c.json({
-            status: 'success',
-            data: {
-                summary,
-                results,
-                timestamp: new Date().toISOString(),
-            }
-        });
-    } catch (error: any) {
-        return c.json({ status: 'error', message: error.message }, 500);
-    }
-})
+// 旧的健康检查接口已迁移到 routes/health.ts
+// 新的健康检查接口支持 Kubernetes 探针：
+// - GET /api/health/liveness - 存活探针
+// - GET /api/health/readiness - 就绪探针
+// - GET /api/health - 通用健康检查（向后兼容）
 
 // 获取特定会话详情
 api.get('/session/:id', async (c: Context) => {
@@ -354,6 +395,10 @@ api.route('/monitor', monitor)
 
 // 挂载版本管理路由
 api.route('/version', versionApi)
+
+// 挂载健康检查路由
+import health from './routes/health'
+api.route('/health', health)
 
 // 挂载技能管理路由
 import { skills } from './routes/skills'
@@ -537,6 +582,15 @@ await runHealthCheck({ skipApiCheck: true, skipKnowledgeCheck: true, skipMcpChec
     logger.error('健康检查执行失败', { error: err.message });
     logger.warn('健康检查失败不影响系统启动');
 });
+
+// 4. 初始化优雅停机管理器（在健康检查之后）
+logger.info('初始化优雅停机管理器...');
+initializeShutdownManager();
+logger.info('优雅停机管理器已初始化并注册信号处理器');
+
+// 5. 启动分布式锁清理定时任务
+startLockCleanupTask();
+logger.info('分布式锁清理定时任务已启动');
 
 // 启动服务
 const port = config.API_PORT;

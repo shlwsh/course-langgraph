@@ -10,7 +10,9 @@ const routes = [
     { path: '/knowledge/search', component: () => import('../views/KnowledgeSearchView.vue') },
     { path: '/datasets/:id/documents', component: () => import('../views/DocumentsView.vue') },
     { path: '/datasets/:id/datasource', component: () => import('../views/DataSourceConfigView.vue') },
-    { path: '/documents/:id/preview', component: () => import('../views/DocumentPreviewView.vue') }
+    { path: '/documents/:id/preview', component: () => import('../views/DocumentPreviewView.vue') },
+    { path: '/skills', component: () => import('../views/SkillManagement.vue') },
+    { path: '/logs', component: () => import('../views/TraceLogs.vue') }
 ]
 
 const router = createRouter({

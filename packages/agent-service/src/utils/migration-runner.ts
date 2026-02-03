@@ -56,7 +56,7 @@ export class MigrationRunner {
                 CREATE INDEX IF NOT EXISTS idx_sys_migrations_executed_at 
                 ON sys_migrations(executed_at DESC);
             `);
-            
+
             logger.debug('迁移历史表初始化完成');
         } finally {
             client.release();
@@ -83,11 +83,26 @@ export class MigrationRunner {
     private async getExecutedMigrations(): Promise<Set<string>> {
         const client = await this.pool.connect();
         try {
-            const result = await client.query(
-                'SELECT filename FROM sys_migrations WHERE status = $1',
-                ['completed']
-            );
-            return new Set(result.rows.map(row => row.filename));
+            // 检查 status 列是否存在
+            const columnCheck = await client.query(`
+                SELECT column_name 
+                FROM information_schema.columns 
+                WHERE table_name = 'sys_migrations' AND column_name = 'status'
+            `);
+
+            if (columnCheck.rows.length > 0) {
+                const result = await client.query(
+                    'SELECT filename FROM sys_migrations WHERE status = $1',
+                    ['completed']
+                );
+                return new Set(result.rows.map(row => row.filename));
+            } else {
+                // 旧版本表结构，没有 status 列
+                const result = await client.query(
+                    'SELECT filename FROM sys_migrations'
+                );
+                return new Set(result.rows.map(row => row.filename));
+            }
         } finally {
             client.release();
         }
@@ -98,20 +113,20 @@ export class MigrationRunner {
      */
     async getMigrationStatus(): Promise<MigrationInfo[]> {
         await this.initializeMigrationTable();
-        
+
         const files = this.getMigrationFiles();
         const executed = await this.getExecutedMigrations();
-        
+
         const client = await this.pool.connect();
         try {
             const result = await client.query(
                 'SELECT filename, executed_at FROM sys_migrations'
             );
-            
+
             const executionMap = new Map(
                 result.rows.map(row => [row.filename, row.executed_at])
             );
-            
+
             return files.map(filename => ({
                 filename,
                 executedAt: executionMap.get(filename) || null,
@@ -127,12 +142,12 @@ export class MigrationRunner {
      */
     async runPendingMigrations(): Promise<MigrationResult> {
         logger.info('开始执行数据库迁移');
-        
+
         await this.initializeMigrationTable();
-        
+
         const files = this.getMigrationFiles();
         const executed = await this.getExecutedMigrations();
-        
+
         const result: MigrationResult = {
             success: true,
             executed: [],
@@ -180,16 +195,16 @@ export class MigrationRunner {
     private async executeMigration(filename: string): Promise<void> {
         const filePath = path.join(this.migrationsDir, filename);
         const sql = fs.readFileSync(filePath, 'utf-8');
-        
+
         const startTime = Date.now();
         const client = await this.pool.connect();
-        
+
         try {
             await client.query('BEGIN');
-            
+
             // 执行 SQL
             await client.query(sql);
-            
+
             // 记录执行成功
             const executionTime = Date.now() - startTime;
             await client.query(
@@ -197,9 +212,9 @@ export class MigrationRunner {
                  VALUES ($1, $2, $3)`,
                 [filename, executionTime, 'completed']
             );
-            
+
             await client.query('COMMIT');
-            
+
             logger.debug(`迁移执行耗时: ${executionTime}ms`, { filename });
         } catch (error) {
             await client.query('ROLLBACK');
@@ -214,7 +229,7 @@ export class MigrationRunner {
      */
     async rollbackLastMigration(): Promise<boolean> {
         const client = await this.pool.connect();
-        
+
         try {
             // 获取最后一次执行的迁移
             const result = await client.query(
@@ -223,24 +238,24 @@ export class MigrationRunner {
                  ORDER BY executed_at DESC 
                  LIMIT 1`
             );
-            
+
             if (result.rows.length === 0) {
                 logger.warn('没有可回滚的迁移');
                 return false;
             }
-            
+
             const lastMigration = result.rows[0].filename;
             const rollbackFile = lastMigration.replace('.sql', '_rollback.sql');
             const rollbackPath = path.join(this.migrationsDir, rollbackFile);
-            
+
             if (!fs.existsSync(rollbackPath)) {
                 logger.warn(`回滚脚本不存在: ${rollbackFile}`);
                 return false;
             }
-            
+
             logger.info(`执行回滚脚本: ${rollbackFile}`);
             const sql = fs.readFileSync(rollbackPath, 'utf-8');
-            
+
             await client.query('BEGIN');
             await client.query(sql);
             await client.query(
@@ -248,7 +263,7 @@ export class MigrationRunner {
                 [lastMigration]
             );
             await client.query('COMMIT');
-            
+
             logger.info(`回滚成功: ${lastMigration}`);
             return true;
         } catch (error: any) {
