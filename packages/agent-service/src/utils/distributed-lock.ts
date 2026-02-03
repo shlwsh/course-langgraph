@@ -48,6 +48,7 @@ export class DistributedLock {
      * 
      * **验证需求 7.1**: 计算节点开始处理会话时尝试获取分布式锁
      * **验证需求 7.2**: 锁已被其他节点持有时等待或返回错误
+     * **验证需求 12.4**: 记录分布式锁等待时间指标
      */
     async acquire(key: string, maxWaitMs = 5000): Promise<string | null> {
         const lockKey = `lock:${key}`;
@@ -74,11 +75,17 @@ export class DistributedLock {
                 );
 
                 if (result.rowCount && result.rowCount > 0) {
+                    // 记录锁等待时间指标（秒）
+                    const waitTimeSeconds = (Date.now() - startTime) / 1000;
+                    const { recordLockWait } = await import('./metrics');
+                    recordLockWait(waitTimeSeconds);
+
                     logger.info('获取分布式锁成功', {
                         key,
                         token,
                         nodeId: this.nodeId,
                         expiresAt,
+                        waitTimeSeconds,
                     });
                     return token;
                 }
@@ -97,6 +104,11 @@ export class DistributedLock {
                 await new Promise(resolve => setTimeout(resolve, 100));
             }
         }
+
+        // 即使获取失败，也记录等待时间
+        const waitTimeSeconds = (Date.now() - startTime) / 1000;
+        const { recordLockWait } = await import('./metrics');
+        recordLockWait(waitTimeSeconds);
 
         logger.warn('获取分布式锁超时', {
             key,

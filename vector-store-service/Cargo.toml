@@ -1,0 +1,45 @@
+[package]
+name = "vector-store-service"
+version = "0.1.0"
+edition = "2021"
+authors = ["Your Name <your.email@example.com>"]
+description = "统一向量存储服务，支持多种向量数据库后端"
+
+[dependencies]
+# Web 框架
+axum = "0.7"
+tokio = { version = "1", features = ["full"] }
+tower = "0.4"
+tower-http = { version = "0.5", features = ["cors", "trace"] }
+
+# 序列化
+serde = { version = "1.0", features = ["derive"] }
+serde_json = "1.0"
+
+# 错误处理
+anyhow = "1.0"
+thiserror = "1.0"
+
+# 日志
+tracing = "0.1"
+tracing-subscriber = { version = "0.3", features = ["env-filter"] }
+
+# 异步特性
+async-trait = "0.1"
+
+# 向量数据库后端（可选依赖）
+# lancedb = { version = "0.4", optional = true }
+
+[features]
+default = ["lancedb-backend"]
+lancedb-backend = []
+# weaviate-backend = []
+# qdrant-backend = []
+
+[[bin]]
+name = "vector-store-service"
+path = "src/main.rs"
+
+[lib]
+name = "vector_store_service"
+path = "src/lib.rs"

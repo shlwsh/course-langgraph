@@ -32,6 +32,7 @@ const api = new Hono().basePath('/api')
 
 // 聊天接口（非流式）
 api.post('/chat', async (c: Context) => {
+    const startTime = Date.now();
     const shutdownManager = getShutdownManager();
 
     // 检查是否正在停机
@@ -48,6 +49,7 @@ api.post('/chat', async (c: Context) => {
 
     let lockToken: string | null = null;
     let thread_id: string = '';
+    let statusCode = 200;
 
     try {
         // 注册请求
@@ -59,7 +61,10 @@ api.post('/chat', async (c: Context) => {
         // 使用 threadId 作为主要标识符，sessionId 作为备选
         thread_id = threadId || sessionId || generateSessionId()
 
-        if (!message) return c.json({ status: 'error', message: '消息内容不能为空' }, 400)
+        if (!message) {
+            statusCode = 400;
+            return c.json({ status: 'error', message: '消息内容不能为空' }, 400);
+        }
 
         logger.info('收到用户消息', { message, thread_id, requestId })
 
@@ -69,6 +74,7 @@ api.post('/chat', async (c: Context) => {
         if (!lockToken) {
             // 锁获取失败，返回 503 状态码（验证需求 7.2）
             logger.warn('获取分布式锁失败，会话正在被其他节点处理', { thread_id });
+            statusCode = 503;
             return c.json({
                 status: 'error',
                 message: '会话正在被其他节点处理，请稍后重试'
@@ -89,6 +95,7 @@ api.post('/chat', async (c: Context) => {
         const reply = lastMessage.content.toString()
 
         logger.info('Agent 回复完成', { replyLength: reply.length, thread_id, requestId })
+        statusCode = 200;
         return c.json({
             status: 'success',
             data: {
@@ -99,6 +106,7 @@ api.post('/chat', async (c: Context) => {
         })
     } catch (error: any) {
         logger.error('API 处理出错', { error: error.message, thread_id, requestId })
+        statusCode = 500;
         return c.json({ status: 'error', message: '服务器内部错误' }, 500)
     } finally {
         // 3. 释放锁（验证需求 7.3）
@@ -109,11 +117,17 @@ api.post('/chat', async (c: Context) => {
 
         // 注销请求
         shutdownManager.unregisterRequest(requestId);
+
+        // 4. 记录请求指标（验证需求 12.2）
+        const durationSeconds = (Date.now() - startTime) / 1000;
+        const { recordRequest } = await import('./utils/metrics');
+        recordRequest('POST', '/api/chat', statusCode, durationSeconds);
     }
 })
 
 // 聊天接口（流式）
 api.post('/chat/stream', async (c: Context) => {
+    const startTime = Date.now();
     const shutdownManager = getShutdownManager();
 
     // 检查是否正在停机
@@ -130,6 +144,7 @@ api.post('/chat/stream', async (c: Context) => {
 
     let lockToken: string | null = null;
     let thread_id: string = '';
+    let statusCode = 200;
 
     try {
         // 注册请求
@@ -141,7 +156,10 @@ api.post('/chat/stream', async (c: Context) => {
         // 使用 threadId 作为主要标识符
         thread_id = threadId || sessionId || generateSessionId()
 
-        if (!message) return c.json({ status: 'error', message: '消息内容不能为空' }, 400)
+        if (!message) {
+            statusCode = 400;
+            return c.json({ status: 'error', message: '消息内容不能为空' }, 400);
+        }
 
         logger.info('收到用户消息（流式 - V2）', { message, thread_id, requestId })
 
@@ -151,6 +169,7 @@ api.post('/chat/stream', async (c: Context) => {
         if (!lockToken) {
             // 锁获取失败，返回 503 状态码（验证需求 7.2）
             logger.warn('获取分布式锁失败，会话正在被其他节点处理', { thread_id });
+            statusCode = 503;
             return c.json({
                 status: 'error',
                 message: '会话正在被其他节点处理，请稍后重试'
@@ -312,6 +331,7 @@ api.post('/chat/stream', async (c: Context) => {
                 logger.info('流式响应完成 (V2)', { totalDuration, thread_id, requestId })
             } catch (error: any) {
                 logger.error('流式处理出错', { error: error.message, requestId })
+                statusCode = 500;
                 await streamWriter.writeln(`data: ${JSON.stringify({ type: 'error', message: error.message })}`)
             } finally {
                 // 3. 释放锁（验证需求 7.3）
@@ -322,16 +342,28 @@ api.post('/chat/stream', async (c: Context) => {
 
                 // 注销请求
                 shutdownManager.unregisterRequest(requestId);
+
+                // 4. 记录请求指标（验证需求 12.2）
+                const durationSeconds = (Date.now() - startTime) / 1000;
+                const { recordRequest } = await import('./utils/metrics');
+                recordRequest('POST', '/api/chat/stream', statusCode, durationSeconds);
             }
         })
     } catch (error: any) {
         logger.error('API 处理出错', { error: error.message, thread_id, requestId })
+        statusCode = 500;
         // 如果在 stream 之前出错，也要释放锁和注销请求
         if (lockToken && thread_id) {
             await distributedLock.release(thread_id, lockToken);
             logger.debug('已释放分布式锁（异常情况）', { thread_id, lockToken });
         }
         shutdownManager.unregisterRequest(requestId);
+
+        // 记录请求指标
+        const durationSeconds = (Date.now() - startTime) / 1000;
+        const { recordRequest } = await import('./utils/metrics');
+        recordRequest('POST', '/api/chat/stream', statusCode, durationSeconds);
+
         return c.json({ status: 'error', message: '服务器内部错误' }, 500)
     }
 })
@@ -407,6 +439,10 @@ api.route('/skills', skills)
 // 挂载追踪日志路由
 import logs from './routes/logs'
 api.route('/logs', logs)
+
+// 挂载指标暴露路由
+import metrics from './routes/metrics'
+api.route('/metrics', metrics)
 
 // 知识库服务代理 - 转发到独立的知识库服务
 const KNOWLEDGE_SERVICE_URL = process.env.KNOWLEDGE_SERVICE_URL || 'http://localhost:8912';
@@ -591,6 +627,40 @@ logger.info('优雅停机管理器已初始化并注册信号处理器');
 // 5. 启动分布式锁清理定时任务
 startLockCleanupTask();
 logger.info('分布式锁清理定时任务已启动');
+
+// 6. 启动活跃会话统计定时任务（验证需求 12.3）
+async function updateActiveSessionsMetric() {
+    try {
+        const { updateActiveSessions } = await import('./utils/metrics');
+        const { checkpointerPool } = await import('./config/checkpointer');
+
+        // 查询最近 30 分钟内有活动的会话数
+        const result = await checkpointerPool.query(`
+            SELECT COUNT(DISTINCT thread_id) as count
+            FROM checkpoints
+            WHERE checkpoint_id IN (
+                SELECT MAX(checkpoint_id)
+                FROM checkpoints
+                GROUP BY thread_id
+                HAVING MAX(created_at) > NOW() - INTERVAL '30 minutes'
+            )
+        `);
+
+        const activeCount = parseInt(result.rows[0]?.count || '0');
+        updateActiveSessions(activeCount);
+
+        logger.debug('更新活跃会话数指标', { activeCount });
+    } catch (error: any) {
+        logger.error('更新活跃会话数指标失败', { error: error.message });
+    }
+}
+
+// 立即执行一次
+updateActiveSessionsMetric();
+
+// 每 30 秒更新一次活跃会话数
+setInterval(updateActiveSessionsMetric, 30000);
+logger.info('活跃会话统计定时任务已启动');
 
 // 启动服务
 const port = config.API_PORT;

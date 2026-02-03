@@ -199,87 +199,87 @@
     - 在路由中注册请求
     - _需求: 8.5_
 
-- [ ] 9. 向量存储服务实现（Rust）
-  - [ ] 9.1 创建 Rust 项目结构
+- [x] 9. 向量存储服务实现（Rust）
+  - [x] 9.1 创建 Rust 项目结构
     - 创建 `vector-store-service/Cargo.toml`
     - 创建项目目录结构
     - 添加依赖（axum, tokio, serde, lancedb）
     - _需求: 4.1_
   
-  - [ ] 9.2 实现统一向量存储接口
+  - [x] 9.2 实现统一向量存储接口
     - 创建 `vector-store-service/src/interface.rs`
     - 定义 `VectorStore` trait
     - 定义请求和响应数据结构
     - _需求: 4.1_
   
-  - [ ] 9.3 实现 LanceDB 后端
+  - [x] 9.3 实现 LanceDB 后端
     - 创建 `vector-store-service/src/backends/lancedb.rs`
     - 实现 `LanceDBBackend` 结构体
     - 实现 `VectorStore` trait 的所有方法
     - _需求: 4.1, 4.2_
   
-  - [ ] 9.4 实现 HTTP API 服务
+  - [x] 9.4 实现 HTTP API 服务
     - 创建 `vector-store-service/src/api.rs`
     - 实现路由处理器
     - 添加错误处理
     - _需求: 4.1, 4.4_
   
-  - [ ] 9.5 实现 TypeScript 客户端
+  - [x] 9.5 实现 TypeScript 客户端
     - 创建 `packages/knowledge-service/src/core/vector-store-client.ts`
     - 实现 `VectorStoreClient` 类
     - 实现所有 API 调用方法
     - _需求: 4.1, 4.2_
   
-  - [ ] 9.6 迁移现有向量存储代码
+  - [x] 9.6 迁移现有向量存储代码
     - 修改 `packages/knowledge-service/src/core/document-service.ts`
     - 替换 lanceDBVectorStore 为 vectorStoreClient
     - 修改 `packages/knowledge-service/src/core/vector-search-service.ts`
     - 更新所有向量操作调用
     - _需求: 4.1, 4.2_
 
-- [ ] 10. 检查点 3 - 验证向量存储服务
+- [x] 10. 检查点 3 - 验证向量存储服务
   - 确保所有测试通过，询问用户是否有问题
 
-- [ ] 11. 监控和可观测性
-  - [ ] 11.1 实现 Prometheus 指标
+- [x] 11. 监控和可观测性
+  - [x] 11.1 实现 Prometheus 指标
     - 创建 `packages/agent-service/src/utils/metrics.ts`
     - 定义指标（请求计数、延迟、活跃会话、锁等待时间）
     - 实现指标收集逻辑
     - _需求: 12.1, 12.2, 12.3, 12.4, 12.5_
   
-  - [ ] 11.2 添加指标暴露接口
+  - [x] 11.2 添加指标暴露接口
     - 在 `packages/agent-service/src/routes/metrics.ts` 中添加 GET /metrics 接口
     - 返回 Prometheus 格式的指标
     - 添加 GET /metrics/json 接口（返回 JSON 格式，供前端使用）
     - _需求: 12.1_
   
-  - [ ] 11.3 集成指标到关键路径
+  - [x] 11.3 集成指标到关键路径
     - 在路由中添加指标记录
     - 在分布式锁中记录等待时间
     - 在 Checkpointer 中记录会话数
     - _需求: 12.2, 12.3, 12.4_
   
-  - [ ] 11.4 设计监控仪表板前端页面
+  - [x] 11.4 设计监控仪表板前端页面
     - 创建 `packages/web/src/views/Monitoring.vue`
     - 实现实时指标展示（使用图表）
     - 展示活跃会话数、请求 QPS、平均延迟
     - 展示分布式锁等待时间分布
     - _需求: 12.2, 12.3, 12.4_
   
-  - [ ] 11.5 实现系统健康状态展示
+  - [x] 11.5 实现系统健康状态展示
     - 在监控页面添加健康状态卡片
     - 展示 PostgreSQL 连接状态
     - 展示向量存储服务状态
     - 展示各计算节点状态（如果有多节点）
     - _需求: 9.1, 9.2, 9.3_
   
-  - [ ] 11.6 实现历史数据查询功能
+  - [x] 11.6 实现历史数据查询功能
     - 添加时间范围选择器
     - 实现历史指标数据查询
     - 使用图表展示趋势（ECharts 或 Chart.js）
     - _需求: 12.2, 12.3, 12.4_
   
-  - [ ] 11.7 实现告警规则配置（可选）
+  - [x] 11.7 实现告警规则配置（可选）
     - 添加告警阈值配置界面
     - 实现告警触发逻辑
     - 展示告警历史记录
