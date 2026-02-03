@@ -1,0 +1,16 @@
+# 忽略所有备份文件
+*.dump
+*.sql
+*.backup
+*.tar
+*.gz
+
+# 但保留示例文件和脚本
+!README.md
+!backup.sh
+!restore.sh
+!.gitignore
+
+# 保留最新的一个备份作为示例（可选）
+# !personnel_db_backup_20260203_100325.dump
+# !personnel_db_backup_20260203_100325.sql

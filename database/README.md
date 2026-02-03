@@ -1,0 +1,180 @@
+# 数据库备份说明
+
+## 备份文件
+
+本目录包含 PostgreSQL 数据库 `personnel_db` 的完整备份。
+
+### 备份文件列表
+
+- `personnel_db_backup_20260203_100325.dump` - 二进制格式备份（347KB）
+  - 使用 `pg_restore` 恢复
+  - 支持并行恢复
+  - 文件更小，恢复更快
+  
+- `personnel_db_backup_20260203_100325.sql` - SQL 文本格式备份（1.6MB）
+  - 使用 `psql` 恢复
+  - 可读性强，便于查看和编辑
+  - 跨平台兼容性好
+
+## 数据库信息
+
+- **数据库名**: personnel_db
+- **用户名**: postgres
+- **密码**: postgres
+- **主机**: localhost
+- **端口**: 5432
+- **备份时间**: 2026-02-03 10:03:25
+
+## 包含的表
+
+### 核心业务表
+- `personnel` - 人员信息
+- `product` - 产品信息
+- `product_category` - 产品分类
+- `departments` - 部门信息
+
+### 知识库相关表
+- `knowledge_bases` - 知识库
+- `knowledge_datasets` - 数据集
+- `knowledge_documents` - 文档
+- `page_index_entries` - 页面索引
+
+### 系统管理表
+- `sys_user` - 系统用户
+- `sys_role` - 角色
+- `sys_menu` - 菜单
+- `sys_dict` - 字典
+- `sys_config` - 系统配置
+- `sys_migrations` - 系统迁移记录
+
+### 计算状态分离相关表
+- `checkpoints` - LangGraph 检查点（会话状态）
+- `checkpoint_writes` - 检查点写入记录
+- `checkpoint_blobs` - 检查点二进制数据
+- `skills_metadata` - 技能元数据缓存
+- `distributed_locks` - 分布式锁
+- `trace_events` - 追踪事件日志
+
+### 其他表
+- `sync_jobs` - 同步任务
+- `template_data_source` - 模板数据源
+- `schema_migrations` - 数据库迁移记录
+
+## 恢复方法
+
+### 方法 1: 使用二进制备份恢复（推荐）
+
+```bash
+# 1. 创建新数据库（如果不存在）
+PGPASSWORD=postgres createdb -h localhost -U postgres personnel_db
+
+# 2. 恢复数据
+PGPASSWORD=postgres pg_restore -h localhost -U postgres -d personnel_db -v database/personnel_db_backup_20260203_100325.dump
+
+# 3. 验证恢复
+PGPASSWORD=postgres psql -h localhost -U postgres -d personnel_db -c "\dt"
+```
+
+### 方法 2: 使用 SQL 文件恢复
+
+```bash
+# 1. 创建新数据库（如果不存在）
+PGPASSWORD=postgres createdb -h localhost -U postgres personnel_db
+
+# 2. 恢复数据
+PGPASSWORD=postgres psql -h localhost -U postgres -d personnel_db -f database/personnel_db_backup_20260203_100325.sql
+
+# 3. 验证恢复
+PGPASSWORD=postgres psql -h localhost -U postgres -d personnel_db -c "\dt"
+```
+
+### 方法 3: 恢复到不同的数据库
+
+```bash
+# 恢复到新数据库 personnel_db_test
+PGPASSWORD=postgres createdb -h localhost -U postgres personnel_db_test
+PGPASSWORD=postgres pg_restore -h localhost -U postgres -d personnel_db_test database/personnel_db_backup_20260203_100325.dump
+```
+
+## 部分恢复
+
+### 只恢复特定表
+
+```bash
+# 只恢复 trace_events 表
+PGPASSWORD=postgres pg_restore -h localhost -U postgres -d personnel_db -t trace_events database/personnel_db_backup_20260203_100325.dump
+```
+
+### 只恢复表结构（不含数据）
+
+```bash
+PGPASSWORD=postgres pg_restore -h localhost -U postgres -d personnel_db -s database/personnel_db_backup_20260203_100325.dump
+```
+
+### 只恢复数据（不含表结构）
+
+```bash
+PGPASSWORD=postgres pg_restore -h localhost -U postgres -d personnel_db -a database/personnel_db_backup_20260203_100325.dump
+```
+
+## 查看备份内容
+
+### 查看二进制备份的内容
+
+```bash
+pg_restore -l database/personnel_db_backup_20260203_100325.dump
+```
+
+### 查看 SQL 备份的内容
+
+```bash
+less database/personnel_db_backup_20260203_100325.sql
+# 或
+head -100 database/personnel_db_backup_20260203_100325.sql
+```
+
+## 定期备份建议
+
+建议设置定期备份任务：
+
+```bash
+# 每天凌晨 2 点备份
+0 2 * * * PGPASSWORD=postgres pg_dump -h localhost -U postgres -d personnel_db -F c -f /path/to/backup/personnel_db_$(date +\%Y\%m\%d).dump
+```
+
+## 注意事项
+
+1. **密码安全**: 生产环境不要在命令行中直接使用密码，建议使用 `.pgpass` 文件
+2. **备份验证**: 定期验证备份文件的完整性和可恢复性
+3. **存储位置**: 将备份文件存储在安全的位置，最好是异地备份
+4. **保留策略**: 建议保留最近 7 天的每日备份和最近 4 周的周备份
+5. **恢复测试**: 定期在测试环境中测试恢复流程
+
+## 故障排查
+
+### 恢复时出现权限错误
+
+```bash
+# 使用超级用户恢复
+PGPASSWORD=postgres pg_restore -h localhost -U postgres -d personnel_db --no-owner --no-privileges database/personnel_db_backup_20260203_100325.dump
+```
+
+### 恢复时出现对象已存在错误
+
+```bash
+# 清理现有对象后恢复
+PGPASSWORD=postgres pg_restore -h localhost -U postgres -d personnel_db -c database/personnel_db_backup_20260203_100325.dump
+```
+
+### 查看详细错误信息
+
+```bash
+# 使用 verbose 模式
+PGPASSWORD=postgres pg_restore -h localhost -U postgres -d personnel_db -v database/personnel_db_backup_20260203_100325.dump 2>&1 | tee restore.log
+```
+
+## 相关文档
+
+- [PostgreSQL 备份和恢复官方文档](https://www.postgresql.org/docs/current/backup.html)
+- [pg_dump 命令参考](https://www.postgresql.org/docs/current/app-pgdump.html)
+- [pg_restore 命令参考](https://www.postgresql.org/docs/current/app-pgrestore.html)
