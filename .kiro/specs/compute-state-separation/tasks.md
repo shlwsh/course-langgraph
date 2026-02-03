@@ -79,7 +79,7 @@
       - DELETE /skills/:id - 删除技能
     - _需求: 2.3_
   
-  - [ ] 4.4 实现技能导入功能
+  - [x] 4.4 实现技能导入功能
     - 在 `packages/agent-service/src/skills/importer.ts` 中实现技能导入逻辑
     - 支持从指定文件夹扫描并导入技能
     - 验证技能定义格式

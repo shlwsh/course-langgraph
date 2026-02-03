@@ -10,6 +10,7 @@ import {
     getSkillsCacheStats,
     skillCache 
 } from '../skills/loader';
+import { SkillImporter } from '../skills/importer';
 
 const skills = new Hono();
 
@@ -204,6 +205,82 @@ skills.post('/clear', async (c) => {
         return c.json({
             status: 'error',
             message: '清空技能缓存失败',
+            error: error.message
+        }, 500);
+    }
+});
+
+/**
+ * POST /skills/import - 从文件夹导入技能
+ */
+skills.post('/import', async (c) => {
+    try {
+        const body = await c.req.json();
+        const { path: skillsPath } = body;
+        
+        if (!skillsPath) {
+            return c.json({
+                status: 'error',
+                message: '请提供技能文件夹路径'
+            }, 400);
+        }
+        
+        logger.info('开始导入技能', { skillsPath });
+        
+        const importer = new SkillImporter(skillCache);
+        const result = await importer.importFromFolder(skillsPath);
+        
+        if (!result.success) {
+            return c.json({
+                status: 'error',
+                message: '技能导入失败',
+                error: result.error,
+                data: result
+            }, 500);
+        }
+        
+        return c.json({
+            status: 'success',
+            message: '技能导入成功',
+            data: result
+        });
+    } catch (error: any) {
+        logger.error('技能导入失败', { error: error.message });
+        return c.json({
+            status: 'error',
+            message: '技能导入失败',
+            error: error.message
+        }, 500);
+    }
+});
+
+/**
+ * POST /skills/import/stats - 获取技能文件夹统计信息
+ */
+skills.post('/import/stats', async (c) => {
+    try {
+        const body = await c.req.json();
+        const { path: skillsPath } = body;
+        
+        if (!skillsPath) {
+            return c.json({
+                status: 'error',
+                message: '请提供技能文件夹路径'
+            }, 400);
+        }
+        
+        const importer = new SkillImporter(skillCache);
+        const stats = await importer.getSkillsFolderStats(skillsPath);
+        
+        return c.json({
+            status: 'success',
+            data: stats
+        });
+    } catch (error: any) {
+        logger.error('获取文件夹统计失败', { error: error.message });
+        return c.json({
+            status: 'error',
+            message: '获取文件夹统计失败',
             error: error.message
         }, 500);
     }
