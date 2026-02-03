@@ -1,0 +1,20 @@
+{
+  "name": "@bun-langgraph/vector-store-service",
+  "version": "1.0.0",
+  "description": "统一向量存储服务 - TypeScript 实现",
+  "main": "src/main.ts",
+  "scripts": {
+    "dev": "bun run --hot src/main.ts",
+    "start": "bun run src/main.ts",
+    "build": "bun build src/main.ts --outdir dist --target bun",
+    "test": "bun test"
+  },
+  "dependencies": {
+    "hono": "^4.11.5",
+    "vectordb": "^0.10.0",
+    "zod": "^4.3.6"
+  },
+  "devDependencies": {
+    "@types/bun": "latest"
+  }
+}

@@ -27,14 +27,24 @@ tracing-subscriber = { version = "0.3", features = ["env-filter"] }
 # 异步特性
 async-trait = "0.1"
 
-# 向量数据库后端（可选依赖）
-# lancedb = { version = "0.4", optional = true }
+# HTTP 客户端
+reqwest = { version = "0.12", features = ["json"] }
+
+# 向量数据库后端
+vectordb = "0.4"  # LanceDB Rust 客户端
+arrow-array = "50"
+arrow-schema = "50"
+
+# 环境变量
+dotenvy = "0.15"
+
+# 时间处理
+chrono = "0.4"
 
 [features]
-default = ["lancedb-backend"]
+default = ["lancedb-backend", "weaviate-backend"]
 lancedb-backend = []
-# weaviate-backend = []
-# qdrant-backend = []
+weaviate-backend = []
 
 [[bin]]
 name = "vector-store-service"

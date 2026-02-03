@@ -1,0 +1,1 @@
+LanceDB is a high-performance vector database designed for AI applications. It provides fast similarity search and efficient storage.

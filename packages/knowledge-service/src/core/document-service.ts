@@ -648,9 +648,10 @@ export class DocumentService {
 
             // 动态导入服务
             const { getEmbeddingService } = await import('./embedding-service');
-            const { lanceDBVectorStore } = await import('./lancedb-vector-store');
+            const { getVectorStore } = await import('./vector-store-factory');
 
             const embeddingService = getEmbeddingService();
+            const vectorStore = getVectorStore();
 
             // 批量生成嵌入（分批处理，避免超时）
             const BATCH_SIZE = 10;
@@ -742,7 +743,7 @@ export class DocumentService {
                     { metadata: { vectorCount: allVectorRecords.length } }
                 );
 
-                await lanceDBVectorStore.addVectors(allVectorRecords);
+                await vectorStore.addVectors(allVectorRecords);
                 
                 progressManager.sendProgress(
                     documentId,
