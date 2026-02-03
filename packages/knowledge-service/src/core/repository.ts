@@ -4,6 +4,7 @@
  */
 
 import { Pool, PoolClient } from 'pg';
+import { cleanText } from './utils/text-cleaner';
 import type {
     Dataset,
     Document,
@@ -396,6 +397,9 @@ export class KnowledgeRepository {
             await client.query('BEGIN');
 
             for (const chunk of chunks) {
+                // 清理内容中的无效 Unicode 字符
+                const cleanContent = cleanText(chunk.content);
+                
                 await client.query(
                     `INSERT INTO document_chunks 
            (document_id, chunk_index, content, content_hash, start_offset, end_offset, chunk_type, metadata, token_count)
@@ -403,7 +407,7 @@ export class KnowledgeRepository {
                     [
                         chunk.documentId,
                         chunk.chunkIndex,
-                        chunk.content,
+                        cleanContent,
                         chunk.contentHash,
                         chunk.startOffset,
                         chunk.endOffset,

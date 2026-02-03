@@ -17,8 +17,8 @@ async function verifyDatabase() {
                 'distributed_locks',
                 'skills_metadata',
                 'trace_events',
-                'checkpoints',
-                'checkpoint_writes'
+                'checkpoint_blobs',
+                'checkpoint_migrations'
             ];
 
             logger.info('检查表是否存在...');

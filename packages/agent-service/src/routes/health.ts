@@ -109,12 +109,18 @@ health.get('/', async (c) => {
 
         const healthCheckService = getHealthCheckService();
         
-        // 执行完整的健康检查
-        const results = await healthCheckService.checkAll({
+        // 使用 Promise.race 添加总超时控制（15秒）
+        const checkPromise = healthCheckService.checkAll({
             skipApiCheck: true,  // 跳过 API 自检
             skipKnowledgeCheck: false,
             skipMcpCheck: false
         });
+
+        const timeoutPromise = new Promise<never>((_, reject) => {
+            setTimeout(() => reject(new Error('健康检查超时')), 15000);
+        });
+
+        const results = await Promise.race([checkPromise, timeoutPromise]);
 
         // 统计各状态数量
         let healthyCount = 0;

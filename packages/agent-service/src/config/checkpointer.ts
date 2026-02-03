@@ -44,10 +44,11 @@ export const checkpointerPool = createCheckpointerPool();
 
 /**
  * 初始化 Checkpointer
+ * 使用 PostgresSaver v1.0.0 的新表结构（checkpoint_blobs）
  */
 export async function initializeCheckpointer(): Promise<PostgresSaver> {
     try {
-        logger.info('初始化 LangGraph Checkpointer');
+        logger.info('初始化 LangGraph Checkpointer (PostgreSQL)');
 
         // 创建 PostgresSaver 实例
         const checkpointer = PostgresSaver.fromConnString(
@@ -55,10 +56,10 @@ export async function initializeCheckpointer(): Promise<PostgresSaver> {
             `postgresql://${process.env.DB_USER || 'postgres'}:${process.env.DB_PASSWORD || 'postgres'}@${process.env.DB_HOST || 'localhost'}:${process.env.DB_PORT || '5432'}/${process.env.DB_NAME || 'personnel_db'}`
         );
 
-        // 初始化表结构
+        // 初始化表结构（创建 checkpoint_blobs 和 checkpoint_migrations 表）
         await checkpointer.setup();
 
-        logger.info('Checkpointer 初始化完成');
+        logger.info('Checkpointer 初始化完成 (PostgreSQL 持久化存储)');
         return checkpointer;
     } catch (error: any) {
         logger.error('Checkpointer 初始化失败', { error: error.message });

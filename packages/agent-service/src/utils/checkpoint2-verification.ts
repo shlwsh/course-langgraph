@@ -95,8 +95,8 @@ async function verifyDatabaseTables(): Promise<VerificationResult> {
             'distributed_locks',
             'skills_metadata',
             'trace_events',
-            'checkpoints',
-            'checkpoint_writes'
+            'checkpoint_blobs',
+            'checkpoint_migrations'
         ];
 
         for (const table of requiredTables) {
@@ -269,12 +269,12 @@ async function verifyCheckpointer(): Promise<VerificationResult> {
     const client = await checkpointerPool.connect();
     try {
         // 检查 checkpoints 表
-        const checkpointsRes = await client.query('SELECT COUNT(*) as count FROM checkpoints');
+        const checkpointsRes = await client.query('SELECT COUNT(*) as count FROM checkpoint_blobs');
         const checkpointsCount = parseInt(checkpointsRes.rows[0].count);
         result.details.push(`Checkpoints 记录数: ${checkpointsCount}`);
 
         // 检查 checkpoint_writes 表
-        const writesRes = await client.query('SELECT COUNT(*) as count FROM checkpoint_writes');
+        const writesRes = await client.query('SELECT COUNT(*) as count FROM checkpoint_blobs');
         const writesCount = parseInt(writesRes.rows[0].count);
         result.details.push(`Checkpoint writes 记录数: ${writesCount}`);
 

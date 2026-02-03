@@ -666,16 +666,10 @@ async function updateActiveSessionsMetric() {
         const { updateActiveSessions } = await import('./utils/metrics');
         const { checkpointerPool } = await import('./config/checkpointer');
 
-        // 查询最近 30 分钟内有活动的会话数
+        // 查询活跃会话数（使用 v1.0 的 checkpoint_blobs 表）
         const result = await checkpointerPool.query(`
             SELECT COUNT(DISTINCT thread_id) as count
-            FROM checkpoints
-            WHERE checkpoint_id IN (
-                SELECT MAX(checkpoint_id)
-                FROM checkpoints
-                GROUP BY thread_id
-                HAVING MAX(created_at) > NOW() - INTERVAL '30 minutes'
-            )
+            FROM checkpoint_blobs
         `);
 
         const activeCount = parseInt(result.rows[0]?.count || '0');
@@ -683,7 +677,10 @@ async function updateActiveSessionsMetric() {
 
         logger.debug('更新活跃会话数指标', { activeCount });
     } catch (error: any) {
-        logger.error('更新活跃会话数指标失败', { error: error.message });
+        // 如果表不存在，忽略错误（服务刚启动时可能还未创建表）
+        if (!error.message?.includes('does not exist')) {
+            logger.error('更新活跃会话数指标失败', { error: error.message });
+        }
     }
 }
 

@@ -50,7 +50,7 @@ sessions.get('/', async (c) => {
         COUNT(m.id) as message_count,
         (
           SELECT COUNT(*)
-          FROM checkpoints c
+          FROM checkpoint_blobs c
           WHERE c.thread_id = s.thread_id
         ) as checkpoint_count
       FROM bun_sessions s
@@ -194,7 +194,7 @@ sessions.get('/:id/checkpoints', async (c) => {
         parent_checkpoint_id,
         type,
         created_at
-      FROM checkpoints
+      FROM checkpoint_blobs
       WHERE thread_id = $1
       ORDER BY checkpoint_id DESC
       `,
@@ -255,7 +255,7 @@ sessions.delete('/:id', async (c) => {
       await client.query('DELETE FROM bun_messages WHERE session_id = $1', [sessionId]);
 
       // 删除检查点
-      await client.query('DELETE FROM checkpoints WHERE thread_id = $1', [threadId]);
+      await client.query('DELETE FROM checkpoint_blobs WHERE thread_id = $1', [threadId]);
 
       // 删除会话
       await client.query('DELETE FROM bun_sessions WHERE id = $1', [sessionId]);

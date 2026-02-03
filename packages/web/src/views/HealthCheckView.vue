@@ -46,8 +46,8 @@ const categories: Category[] = [
 const serviceCategories: Record<string, CategoryType> = {
     '大语言模型 (LLM)': 'model',
     '嵌入模型 (Embedding)': 'model',
-    '重排序模型 (Reranker)': 'model',
-    '向量数据库 (LanceDB)': 'database',
+    'Reranker 排序模型': 'model',
+    'LanceDB 向量库': 'database',
     'PostgreSQL 数据库': 'database',
     'MCP Personnel 服务': 'mcp',
     'DB Tool 工具': 'tool',

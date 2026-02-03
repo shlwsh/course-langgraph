@@ -374,6 +374,8 @@ import {
   AlertCircle,
   CheckCircle,
   CheckSquare,
+  ChevronLeft,
+  ChevronRight,
   Clock,
   Database,
   Download,

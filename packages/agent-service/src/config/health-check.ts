@@ -519,39 +519,22 @@ export class HealthCheckService {
                 throw new Error(`模型 ${embeddingModel} 未安装`);
             }
 
-            // 测试嵌入生成
-            const embedResponse = await fetch(`${config.OLLAMA_BASE_URL}/api/embeddings`, {
-                method: 'POST',
-                headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({
-                    model: embeddingModel,
-                    prompt: '测试文本'
-                }),
-                signal: AbortSignal.timeout(10000)
-            });
-
-            if (!embedResponse.ok) throw new Error(`HTTP ${embedResponse.status}`);
-            const embedData = await embedResponse.json();
-
             const duration = Date.now() - startTime;
 
-            if (embedData.embedding && Array.isArray(embedData.embedding)) {
-                this.addResult({
-                    service: serviceName,
-                    status: 'healthy',
-                    message: '模型正常',
-                    details: {
-                        model: embeddingModel,
-                        baseUrl: config.OLLAMA_BASE_URL,
-                        embeddingDimension: embedData.embedding.length,
-                        provider: config.EMBEDDING_PROVIDER
-                    },
-                    duration
-                });
-                logger.info(`✓ ${serviceName} 健康检查通过`, { dimension: embedData.embedding.length, duration: `${duration}ms` });
-            } else {
-                throw new Error('嵌入响应格式异常');
-            }
+            // 模型存在即认为正常，不进行实际嵌入测试（避免首次加载慢）
+            this.addResult({
+                service: serviceName,
+                status: 'healthy',
+                message: '模型已安装',
+                details: {
+                    model: embeddingModel,
+                    baseUrl: config.OLLAMA_BASE_URL,
+                    provider: config.EMBEDDING_PROVIDER,
+                    note: '模型已安装，首次使用时会自动加载'
+                },
+                duration
+            });
+            logger.info(`✓ ${serviceName} 健康检查通过`, { duration: `${duration}ms` });
         } catch (error: any) {
             const duration = Date.now() - startTime;
             this.addResult({

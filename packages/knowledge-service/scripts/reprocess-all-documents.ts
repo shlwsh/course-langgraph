@@ -85,7 +85,7 @@ async function reprocessAllDocuments() {
             });
             
             // 检查文件是否存在
-            const uploadsDir = path.join(process.cwd(), 'data', 'uploads');
+            const uploadsDir = path.join(process.cwd(), 'packages', 'knowledge-service', 'data', 'uploads');
             const filePath = path.join(uploadsDir, doc.filename);
             
             if (!fs.existsSync(filePath)) {

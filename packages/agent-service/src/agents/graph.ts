@@ -96,6 +96,8 @@ async function supervisorNode(state: typeof AgentState.State) {
 
     const systemPrompt = `你是一个智能项目管理调度员。你具备通过调用各种工具（Skills）来解决复杂任务的能力。
 
+**重要：你可以访问完整的对话历史，能够记住之前的对话内容和用户信息。**
+
 可用工具列表 (API Name): ${skillNames}
 
 可加载技能手册列表 (ID: Description):
@@ -106,15 +108,16 @@ ${formattedSkills}
 路由规则：
 1. 如果用户请求与上述某个技能相关，请回复 "ROUTE:tool_executor"。
 2. 如果你不确定某个技能的具体用法（如参数格式），你可以先路由到工具执行器并建议调用 "get_skill_manual" 来查看手册。
-3. 如果是普通对话，请回复 "ROUTE:end"。
+3. 如果是普通对话（包括需要引用历史对话的情况），请回复 "ROUTE:end"。
 
 你必须在回复的最开始使用以下格式之一指定路由（仅选其一）：
 - ROUTE:tool_executor (用于所有涉及工具调用或技能执行的任务)
-- ROUTE:end (用于直接回复用户)
+- ROUTE:end (用于直接回复用户，包括引用对话历史的回复)
 
 重要规则：
 1. 如果选择 ROUTE:tool_executor，则回复中**仅包含**该标签。
 2. 如果选择 ROUTE:end，请在标签后的**下一行**提供给用户的自然语言回复，且回复正文中**严禁**再次出现任何 "ROUTE:" 标记。
+3. **你可以看到并使用之前的所有对话消息，包括用户提供的个人信息。**
 
 请做出准确判断。`;
     const response = await llm.invoke([
