@@ -3,7 +3,7 @@
  * 统一管理数据库配置，支持 DATABASE_URL 和单独配置两种方式
  */
 
-import { Pool } from 'pg';
+import { Pool, PoolConfig } from 'pg';
 
 /**
  * 数据库配置接口
@@ -48,20 +48,56 @@ function getDatabaseConfig(): DatabaseConfig {
     };
 }
 
+/**
+ * 创建连接池配置
+ */
+function createPoolConfig(config: DatabaseConfig): PoolConfig {
+    return {
+        host: config.host,
+        port: config.port,
+        database: config.database,
+        user: config.user,
+        password: config.password,
+        max: parseInt(process.env.DB_POOL_MAX || '20'),
+        min: parseInt(process.env.DB_POOL_MIN || '2'),
+        idleTimeoutMillis: parseInt(process.env.DB_IDLE_TIMEOUT || '30000'),
+        connectionTimeoutMillis: parseInt(process.env.DB_CONNECTION_TIMEOUT || '5000'),
+        // 启用连接保活
+        keepAlive: true,
+        keepAliveInitialDelayMillis: 10000,
+    };
+}
+
 // 导出数据库配置
 export const dbConfig = getDatabaseConfig();
 
 // 创建连接池
-export const pool = new Pool({
-    host: dbConfig.host,
-    port: dbConfig.port,
-    database: dbConfig.database,
-    user: dbConfig.user,
-    password: dbConfig.password,
-    max: 20,
-    idleTimeoutMillis: 30000,
-    connectionTimeoutMillis: 5000,
-});
+export const pool = new Pool(createPoolConfig(dbConfig));
+
+// 连接池统计信息
+export function getPoolStats() {
+    return {
+        total: pool.totalCount,
+        idle: pool.idleCount,
+        waiting: pool.waitingCount,
+    };
+}
+
+/**
+ * 健康检查：测试数据库连接
+ */
+export async function checkDatabaseHealth(): Promise<boolean> {
+    const client = await pool.connect();
+    try {
+        await client.query('SELECT 1');
+        return true;
+    } catch (error) {
+        console.error('❌ 数据库健康检查失败:', error);
+        return false;
+    } finally {
+        client.release();
+    }
+}
 
 // 连接池事件监听
 pool.on('connect', (client) => {

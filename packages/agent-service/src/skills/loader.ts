@@ -8,6 +8,8 @@ import * as path from "path";
 import { logger } from "../config/index";
 import { parseSkillDefinition, parseSkillMetadata } from "./parser";
 import type { ParsedSkill, SkillMetadata } from "./parser";
+import { SkillCache } from "./cache";
+import { pool } from "../config/database";
 
 export interface Skill extends ParsedSkill {
     id: string;
@@ -19,6 +21,9 @@ export interface SkillBrief {
     name: string;
     description: string;
 }
+
+// 初始化技能缓存
+const skillCache = new SkillCache(pool);
 
 /**
  * 获取技能目录的绝对路径
@@ -67,9 +72,9 @@ function scanSkillsDirectory(skillsDir: string): string[] {
 }
 
 /**
- * 仅加载所有技能的元数据（极速模式）
+ * 从文件系统扫描技能元数据
  */
-export async function loadSkillsMetadata(): Promise<SkillBrief[]> {
+async function scanSkillsFromFileSystem(): Promise<SkillBrief[]> {
     try {
         const skillsDir = getSkillsDirectory();
         const skillPaths = scanSkillsDirectory(skillsDir);
@@ -87,16 +92,84 @@ export async function loadSkillsMetadata(): Promise<SkillBrief[]> {
                 logger.debug("跳过无效技能目录", { skillPath, error: error.message });
             }
         }
+        
+        logger.info('从文件系统扫描到技能', { count: briefs.length });
         return briefs;
     } catch (error: any) {
-        logger.error("加载技能元数据失败", { error: error.message });
+        logger.error("扫描文件系统技能失败", { error: error.message });
         return [];
     }
 }
 
 /**
- * 加载特定技能的详细信息
+ * 仅加载所有技能的元数据（优先从缓存）
  */
+export async function loadSkillsMetadata(): Promise<SkillBrief[]> {
+    try {
+        // 1. 尝试从 PostgreSQL 缓存读取
+        logger.debug('尝试从缓存加载技能元数据');
+        const cached = await skillCache.getSkills();
+        
+        if (cached && cached.length > 0) {
+            logger.info('从缓存加载技能元数据', { count: cached.length });
+            return cached;
+        }
+        
+        // 2. 缓存未命中，扫描文件系统
+        logger.info('缓存未命中，从文件系统扫描技能');
+        const skills = await scanSkillsFromFileSystem();
+        
+        // 3. 更新缓存
+        if (skills.length > 0) {
+            logger.debug('更新技能缓存');
+            await skillCache.setSkills(skills);
+        }
+        
+        return skills;
+    } catch (error: any) {
+        logger.error("加载技能元数据失败", { error: error.message });
+        // 降级：直接从文件系统读取
+        return await scanSkillsFromFileSystem();
+    }
+}
+
+/**
+ * 刷新技能缓存
+ * 强制从文件系统重新扫描并更新缓存
+ */
+export async function refreshSkillsCache(): Promise<SkillBrief[]> {
+    try {
+        logger.info('开始刷新技能缓存');
+        
+        // 从文件系统扫描
+        const skills = await scanSkillsFromFileSystem();
+        
+        // 更新缓存
+        if (skills.length > 0) {
+            await skillCache.setSkills(skills);
+            logger.info('技能缓存刷新成功', { count: skills.length });
+        } else {
+            logger.warn('未扫描到任何技能');
+        }
+        
+        return skills;
+    } catch (error: any) {
+        logger.error('刷新技能缓存失败', { error: error.message });
+        throw error;
+    }
+}
+
+/**
+ * 获取技能缓存统计信息
+ */
+export async function getSkillsCacheStats() {
+    return await skillCache.getStats();
+}
+
+/**
+ * 导出技能缓存实例（供其他模块使用）
+ */
+export { skillCache };
 export async function loadFullSkill(skillId: string): Promise<Skill | null> {
     try {
         const skillsDir = getSkillsDirectory();

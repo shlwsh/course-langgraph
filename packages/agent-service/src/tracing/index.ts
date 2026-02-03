@@ -4,4 +4,5 @@
 
 export * from "./types";
 export * from "./local-file-tracer";
+export * from "./postgres-tracer";
 export * from "./tracer-factory";

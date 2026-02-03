@@ -32,27 +32,34 @@ const api = new Hono().basePath('/api')
 api.post('/chat', async (c: Context) => {
     try {
         const body = await c.req.json()
-        let { message, sessionId } = body
-        if (!sessionId) sessionId = generateSessionId()
+        let { message, sessionId, threadId } = body
+        
+        // 使用 threadId 作为主要标识符，sessionId 作为备选
+        const thread_id = threadId || sessionId || generateSessionId()
 
         if (!message) return c.json({ status: 'error', message: '消息内容不能为空' }, 400)
 
-        logger.info('收到用户消息', { message, sessionId })
+        logger.info('收到用户消息', { message, thread_id })
 
-        // 获取历史消息
-        const historyMessages = getSessionMessages(sessionId)
+        // 使用 LangGraph Checkpointer，不再需要手动管理历史消息
         const newMessage = new HumanMessage(message)
-        const allMessages = [...historyMessages, newMessage]
 
-        const result = await invokeWithTracing(allMessages, { sessionId })
+        const result = await invokeWithTracing([newMessage], { 
+            configurable: { thread_id }
+        })
+        
         const lastMessage = result.messages[result.messages.length - 1]
         const reply = lastMessage.content.toString()
 
-        // 保存到会话
-        appendToSession(sessionId, [newMessage, new AIMessage(reply)])
-
-        logger.info('Agent 回复完成', { replyLength: reply.length, sessionId })
-        return c.json({ status: 'success', data: { reply, sessionId } })
+        logger.info('Agent 回复完成', { replyLength: reply.length, thread_id })
+        return c.json({ 
+            status: 'success', 
+            data: { 
+                reply, 
+                sessionId: thread_id,  // 保持向后兼容
+                threadId: thread_id 
+            } 
+        })
     } catch (error: any) {
         logger.error('API 处理出错', { error: error.message })
         return c.json({ status: 'error', message: '服务器内部错误' }, 500)
@@ -63,29 +70,35 @@ api.post('/chat', async (c: Context) => {
 api.post('/chat/stream', async (c: Context) => {
     try {
         const body = await c.req.json()
-        let { message, sessionId } = body
-        if (!sessionId) sessionId = generateSessionId()
+        let { message, sessionId, threadId } = body
+        
+        // 使用 threadId 作为主要标识符
+        const thread_id = threadId || sessionId || generateSessionId()
 
         if (!message) return c.json({ status: 'error', message: '消息内容不能为空' }, 400)
 
-        logger.info('收到用户消息（流式 - V2）', { message, sessionId })
+        logger.info('收到用户消息（流式 - V2）', { message, thread_id })
 
-        const historyMessages = getSessionMessages(sessionId)
+        // 使用 LangGraph Checkpointer，不再需要手动管理历史消息
         const newMessage = new HumanMessage(message)
-        const allMessages = [...historyMessages, newMessage]
 
         return stream(c, async (streamWriter: any) => {
             try {
                 const startTime = Date.now()
                 let finalReply = ''
 
-                await streamWriter.writeln(`data: ${JSON.stringify({ type: 'session', sessionId })}`)
+                await streamWriter.writeln(`data: ${JSON.stringify({ 
+                    type: 'session', 
+                    sessionId: thread_id,
+                    threadId: thread_id 
+                })}`)
 
                 const eventStream = await graph.streamEvents(
-                    { messages: allMessages },
+                    { messages: [newMessage] },
                     {
                         version: "v2",
-                        metadata: { sessionId, timestamp: getLocalISOTime() }
+                        configurable: { thread_id },
+                        metadata: { thread_id, timestamp: getLocalISOTime() }
                     }
                 );
 
@@ -205,19 +218,17 @@ api.post('/chat/stream', async (c: Context) => {
                     }
                 }
 
-                // Save to session
-                if (finalReply) {
-                    appendToSession(sessionId, [newMessage, new AIMessage(finalReply)])
-                }
+                // 不再需要手动保存到会话，Checkpointer 会自动处理
 
                 const totalDuration = Date.now() - startTime
                 await streamWriter.writeln(`data: ${JSON.stringify({
                     type: 'done',
                     totalDuration,
-                    sessionId
+                    sessionId: thread_id,
+                    threadId: thread_id
                 })}`)
 
-                logger.info('流式响应完成 (V2)', { totalDuration, sessionId })
+                logger.info('流式响应完成 (V2)', { totalDuration, thread_id })
             } catch (error: any) {
                 logger.error('流式处理出错', { error: error.message })
                 await streamWriter.writeln(`data: ${JSON.stringify({ type: 'error', message: error.message })}`)
@@ -343,6 +354,14 @@ api.route('/monitor', monitor)
 
 // 挂载版本管理路由
 api.route('/version', versionApi)
+
+// 挂载技能管理路由
+import { skills } from './routes/skills'
+api.route('/skills', skills)
+
+// 挂载追踪日志路由
+import logs from './routes/logs'
+api.route('/logs', logs)
 
 // 知识库服务代理 - 转发到独立的知识库服务
 const KNOWLEDGE_SERVICE_URL = process.env.KNOWLEDGE_SERVICE_URL || 'http://localhost:8912';

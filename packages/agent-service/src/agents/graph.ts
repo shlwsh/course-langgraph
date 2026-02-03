@@ -245,28 +245,102 @@ function routeAfterTools(state: typeof AgentState.State) {
 // 8. 构建状态图
 logger.debug("构建多智能体协同状态图 (Supervisor + ToolExecutor)");
 
-export const graph = new StateGraph(AgentState)
-    .addNode("supervisor", supervisorNode)
-    .addNode("tool_executor", toolExecutorNode)
-    .addNode("tools", dynamicToolNode)
+// 初始化 Checkpointer
+import { initializeCheckpointer } from "../config/checkpointer";
+import type { PostgresSaver } from '@langchain/langgraph-checkpoint-postgres';
 
-    .addEdge(START, "supervisor")
+let checkpointer: PostgresSaver | null = null;
+let compiledGraph: any = null;
 
-    .addConditionalEdges("supervisor", routeNext, {
-        "tool_executor": "tool_executor",
-        [END]: END
-    })
+/**
+ * 初始化图（包含 Checkpointer）
+ */
+async function initializeGraph() {
+    if (compiledGraph) {
+        return compiledGraph;
+    }
 
-    .addConditionalEdges("tool_executor", routeNext, {
-        "tools": "tools",
-        [END]: END
-    })
+    try {
+        // 初始化 Checkpointer
+        checkpointer = await initializeCheckpointer();
+        
+        // 编译图时传入 checkpointer
+        compiledGraph = new StateGraph(AgentState)
+            .addNode("supervisor", supervisorNode)
+            .addNode("tool_executor", toolExecutorNode)
+            .addNode("tools", dynamicToolNode)
 
-    .addConditionalEdges("tools", routeAfterTools, {
-        "tool_executor": "tool_executor"
-    })
+            .addEdge(START, "supervisor")
 
-    .compile();
+            .addConditionalEdges("supervisor", routeNext, {
+                "tool_executor": "tool_executor",
+                [END]: END
+            })
+
+            .addConditionalEdges("tool_executor", routeNext, {
+                "tools": "tools",
+                [END]: END
+            })
+
+            .addConditionalEdges("tools", routeAfterTools, {
+                "tool_executor": "tool_executor"
+            })
+
+            .compile({ checkpointer });
+
+        logger.info("多智能体状态图构建完成（已启用 Checkpointer）");
+        return compiledGraph;
+    } catch (error: any) {
+        logger.error("图初始化失败", { error: error.message });
+        // 如果 Checkpointer 初始化失败，使用无状态模式
+        logger.warn("降级到无状态模式");
+        compiledGraph = new StateGraph(AgentState)
+            .addNode("supervisor", supervisorNode)
+            .addNode("tool_executor", toolExecutorNode)
+            .addNode("tools", dynamicToolNode)
+
+            .addEdge(START, "supervisor")
+
+            .addConditionalEdges("supervisor", routeNext, {
+                "tool_executor": "tool_executor",
+                [END]: END
+            })
+
+            .addConditionalEdges("tool_executor", routeNext, {
+                "tools": "tools",
+                [END]: END
+            })
+
+            .addConditionalEdges("tools", routeAfterTools, {
+                "tool_executor": "tool_executor"
+            })
+
+            .compile();
+        
+        return compiledGraph;
+    }
+}
+
+// 导出获取图的函数
+export async function getGraph() {
+    return await initializeGraph();
+}
+
+// 保持向后兼容
+export const graph = {
+    invoke: async (...args: any[]) => {
+        const g = await initializeGraph();
+        return g.invoke(...args);
+    },
+    stream: async (...args: any[]) => {
+        const g = await initializeGraph();
+        return g.stream(...args);
+    },
+    streamEvents: async (...args: any[]) => {
+        const g = await initializeGraph();
+        return g.streamEvents(...args);
+    }
+};
 
 logger.debug("多智能体状态图构建完成");
 
@@ -279,16 +353,18 @@ import type { BaseMessage } from "@langchain/core/messages";
  */
 export async function invokeWithTracing(
     messages: BaseMessage[],
-    options?: { sessionId?: string }
+    options?: { sessionId?: string; configurable?: Record<string, any> }
 ) {
     const tracer = await getTracer();
+    const g = await getGraph();
 
-    return graph.invoke(
+    return g.invoke(
         { messages },
         {
             callbacks: [tracer],
+            configurable: options?.configurable || {},
             metadata: {
-                sessionId: options?.sessionId,
+                sessionId: options?.sessionId || options?.configurable?.thread_id,
                 timestamp: new Date().toISOString(),
             },
         }
@@ -300,17 +376,19 @@ export async function invokeWithTracing(
  */
 export async function streamWithTracing(
     messages: BaseMessage[],
-    options?: { sessionId?: string }
+    options?: { sessionId?: string; configurable?: Record<string, any> }
 ) {
     const tracer = await getTracer();
+    const g = await getGraph();
 
-    return graph.stream(
+    return g.stream(
         { messages },
         {
             streamMode: "values" as const,
             callbacks: [tracer],
+            configurable: options?.configurable || {},
             metadata: {
-                sessionId: options?.sessionId,
+                sessionId: options?.sessionId || options?.configurable?.thread_id,
                 timestamp: new Date().toISOString(),
             },
         }
