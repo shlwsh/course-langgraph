@@ -40,6 +40,6 @@
 ---
 
 ## 5. 实施路线图 (Next Steps)
-1. **Node 拆分**：在 `packages/api/src/agents/graph.ts` 中拆分出专家函数。
+1. **Node 拆分**：在 `packages/agent-service/src/agents/graph.ts` 中拆分出专家函数。
 2. **Prompt 调优**：为不同 Agent 编写专注度更高的 System Messages。
 3. **状态增强**：在全局状态中引入 `current_assignee`（当前负责人）字段。

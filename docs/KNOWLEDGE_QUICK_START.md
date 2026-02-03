@@ -21,7 +21,7 @@ DB_PASSWORD=postgres
 ### 2. 执行数据库迁移
 
 ```bash
-cd packages/api
+cd packages/agent-service
 bun run scripts/migrate.ts up
 ```
 
@@ -36,7 +36,7 @@ bun run scripts/migrate.ts up
 
 ### 3. 创建数据库连接池配置
 
-创建文件 `packages/api/src/config/database.ts`:
+创建文件 `packages/agent-service/src/config/database.ts`:
 
 ```typescript
 import { Pool } from 'pg';
@@ -68,7 +68,7 @@ export default pool;
 
 ### 4. 集成服务到主应用
 
-修改 `packages/api/src/main.ts`:
+修改 `packages/agent-service/src/main.ts`:
 
 ```typescript
 import { Hono } from 'hono';
@@ -108,7 +108,7 @@ process.on('SIGTERM', async () => {
 
 ### 5. 创建服务实例
 
-创建文件 `packages/api/src/knowledge/index.ts`:
+创建文件 `packages/agent-service/src/knowledge/index.ts`:
 
 ```typescript
 import pool from '../config/database';
@@ -127,7 +127,7 @@ export * from './types';
 
 ### 6. 更新 API 以使用真实服务
 
-修改 `packages/api/src/knowledge/api.ts`,将 TODO 部分替换为真实调用:
+修改 `packages/agent-service/src/knowledge/api.ts`,将 TODO 部分替换为真实调用:
 
 ```typescript
 import { documentService, searchService } from './index';
@@ -337,7 +337,7 @@ CREATE EXTENSION vector;
 ### 3. 日志查看
 ```bash
 # 查看 API 日志
-tail -f packages/api/logs/*.log
+tail -f packages/agent-service/logs/*.log
 
 # 查看数据库日志
 tail -f /var/log/postgresql/postgresql-*.log

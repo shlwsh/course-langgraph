@@ -32,7 +32,7 @@ Reranker 精排 ← 当前模块
 
 ### 1. 核心组件
 
-**文件**: `packages/api/src/knowledge/rerank-service.ts`
+**文件**: `packages/agent-service/src/knowledge/rerank-service.ts`
 
 **类**: `RerankService`
 
@@ -44,7 +44,7 @@ Reranker 精排 ← 当前模块
 
 ### 2. 集成位置
 
-**文件**: `packages/api/src/knowledge/search-service.ts`
+**文件**: `packages/agent-service/src/knowledge/search-service.ts`
 
 **方法**: `hybridSearch()`
 
@@ -78,7 +78,7 @@ if (rerankService.getInfo().enabled) {
 
 ### 环境变量
 
-在 `packages/api/.env` 中配置：
+在 `packages/agent-service/.env` 中配置：
 
 ```bash
 # Reranker 配置
@@ -123,12 +123,12 @@ ollama list | grep bge-reranker
 
 ### 3. 验证配置
 
-检查 `packages/api/.env` 文件：
+检查 `packages/agent-service/.env` 文件：
 
 ```bash
 # 查看当前配置
-cat packages/api/.env | grep RERANKER
-cat packages/api/.env | grep OLLAMA
+cat packages/agent-service/.env | grep RERANKER
+cat packages/agent-service/.env | grep OLLAMA
 ```
 
 ### 4. 测试 Reranker
@@ -153,7 +153,7 @@ curl -X POST http://localhost:3000/api/search \
 
 ```bash
 # 查看 API 日志
-tail -f packages/api/logs/app.log | grep -i rerank
+tail -f packages/agent-service/logs/app.log | grep -i rerank
 ```
 
 预期日志输出：
@@ -251,10 +251,10 @@ return topResults.map(r => ({
 echo $ENABLE_RERANKER  # 应该是 true
 
 # 2. 检查 .env 文件
-cat packages/api/.env | grep ENABLE_RERANKER
+cat packages/agent-service/.env | grep ENABLE_RERANKER
 
 # 3. 重启 API 服务
-cd packages/api
+cd packages/agent-service
 bun run dev
 ```
 
@@ -274,7 +274,7 @@ ollama list | grep bge-reranker
 ollama pull qllama/bge-reranker-v2-m3
 
 # 4. 检查端口配置
-cat packages/api/.env | grep OLLAMA_BASE_URL
+cat packages/agent-service/.env | grep OLLAMA_BASE_URL
 ```
 
 ### 问题 3: 评分失败
@@ -337,7 +337,7 @@ RERANKER_MODEL=qllama/bge-reranker-base  # 使用 base 版本
 
 ### 自定义候选数量
 
-在 `packages/api/src/knowledge/search-service.ts` 中修改：
+在 `packages/agent-service/src/knowledge/search-service.ts` 中修改：
 
 ```typescript
 // 修改候选数量（默认 50）

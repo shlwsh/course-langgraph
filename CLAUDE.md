@@ -27,7 +27,7 @@ bun run clean
 ### 数据库操作
 ```bash
 # 执行数据库迁移
-cd packages/api
+cd packages/agent-service
 bun run scripts/migrate.ts up
 
 # 导出/导入数据库
@@ -38,7 +38,7 @@ bun run scripts/import-db.sh
 ### 测试
 ```bash
 # 测试知识库模块
-cd packages/api
+cd packages/agent-service
 bun run src/knowledge/test.ts
 
 # 测试查询预处理
@@ -48,7 +48,7 @@ bun run src/knowledge/preprocessing/test-preprocessing.ts
 ### TypeScript 类型检查
 ```bash
 # 检查 API 包类型
-cd packages/api && bunx tsc --noEmit
+cd packages/agent-service && bunx tsc --noEmit
 
 # 检查 Web 包类型
 cd packages/web && bunx vue-tsc --noEmit
@@ -121,13 +121,13 @@ API 服务在启动时会验证所有工具，对网络服务使用重试逻辑�
 ### 多智能体系统（LangGraph）
 - **Supervisor（调度员）**：意图识别和任务路由
 - **ToolExecutor（工具执行器）**：所有技术任务的通用工具执行节点
-- **状态图**：定义在 `packages/api/src/agents/graph.ts`
-- **工具集**：定义在 `packages/api/src/agents/tools.ts`
+- **状态图**：定义在 `packages/agent-service/src/agents/graph.ts`
+- **工具集**：定义在 `packages/agent-service/src/agents/tools.ts`
 
 ### 知识库检索（三阶段架构）
 
 #### 第零阶段：查询预处理（新增）
-位于 `packages/api/src/knowledge/preprocessing/`
+位于 `packages/agent-service/src/knowledge/preprocessing/`
 
 **模块**：
 - **规范化**：停用词过滤（350+ 词）、词干化、大小写规范化
@@ -192,26 +192,26 @@ API 服务在启动时会验证所有工具，对网络服务使用重试逻辑�
 ## 重要文件位置
 
 ### 配置
-- `packages/api/src/config/index.ts` - 环境变量验证（基于 zod）
-- `packages/api/src/config/model.ts` - LLM 模型实例化
-- `packages/api/src/config/logger.ts` - 日志配置
+- `packages/agent-service/src/config/index.ts` - 环境变量验证（基于 zod）
+- `packages/agent-service/src/config/model.ts` - LLM 模型实例化
+- `packages/agent-service/src/config/logger.ts` - 日志配置
 
 ### Agent 系统
-- `packages/api/src/agents/graph.ts` - LangGraph 状态图定义
-- `packages/api/src/agents/tools.ts` - 工具定义和绑定
-- `packages/api/src/session.ts` - 多轮对话管理
+- `packages/agent-service/src/agents/graph.ts` - LangGraph 状态图定义
+- `packages/agent-service/src/agents/tools.ts` - 工具定义和绑定
+- `packages/agent-service/src/session.ts` - 多轮对话管理
 
 ### 知识库
-- `packages/api/src/knowledge/api.ts` - REST API 端点
-- `packages/api/src/knowledge/search-service.ts` - 混合搜索编排
-- `packages/api/src/knowledge/preprocessing/query-preprocessor.ts` - 查询预处理管道
-- `packages/api/src/knowledge/document-service.ts` - 文档处理
-- `packages/api/src/knowledge/rerank-service.ts` - Reranker 集成
+- `packages/agent-service/src/knowledge/api.ts` - REST API 端点
+- `packages/agent-service/src/knowledge/search-service.ts` - 混合搜索编排
+- `packages/agent-service/src/knowledge/preprocessing/query-preprocessor.ts` - 查询预处理管道
+- `packages/agent-service/src/knowledge/document-service.ts` - 文档处理
+- `packages/agent-service/src/knowledge/rerank-service.ts` - Reranker 集成
 
 ### 技能系统
-- `packages/api/src/skills/loader.ts` - 动态技能发现
-- `packages/api/src/skills/parser.ts` - SKILL.md 解析
-- `packages/api/src/skills/executor.ts` - 技能执行引擎
+- `packages/agent-service/src/skills/loader.ts` - 动态技能发现
+- `packages/agent-service/src/skills/parser.ts` - SKILL.md 解析
+- `packages/agent-service/src/skills/executor.ts` - 技能执行引擎
 
 ### 前端
 - `packages/web/src/App.vue` - 主 UI 和 SSE 客户端
@@ -234,7 +234,7 @@ version: "1.0.0"
 4. 重启 API 服务 - 技能自动加载
 
 ### 添加知识库 API 端点
-1. 在 `packages/api/src/knowledge/api.ts` 中添加路由
+1. 在 `packages/agent-service/src/knowledge/api.ts` 中添加路由
 2. 在相应服务中实现逻辑（document-service、search-service 等）
 3. 使用 `repository.ts` 进行数据库操作
 4. 返回标准化 JSON：`{ success: boolean, data: any, message?: string }`
@@ -242,7 +242,7 @@ version: "1.0.0"
 ### 集成新的外部工具
 1. 实现返回 JSON 状态的 `check` 命令
 2. 将工具路径添加到 `.env`：`MY_TOOL_PATH=/path/to/tool`
-3. 在 `packages/api/src/main.ts` 启动检查中添加验证
+3. 在 `packages/agent-service/src/main.ts` 启动检查中添加验证
 4. 在 `skills/` 中创建技能以向 agents 暴露工具
 5. 在 `docs/conventions/tools.md` 中记录
 
@@ -319,7 +319,7 @@ netstat -ano | findstr "3000 5173 3001"
 - `docs/KNOWLEDGE_RETRIEVAL_ARCHITECTURE.md` - 检索系统深度解析
 - `docs/TYPESCRIPT_LSP_GUIDE.md` - TypeScript LSP 完整配置指南
 - `docs/TYPESCRIPT_LSP_QUICK_REF.md` - TypeScript LSP 快速参考
-- `packages/api/src/knowledge/preprocessing/README.md` - 查询预处理指南
+- `packages/agent-service/src/knowledge/preprocessing/README.md` - 查询预处理指南
 - `docs/conventions/tools.md` - 外部工具开发标准
 - `docs/version-management-rules.md` - 版本管理规则
 - `docs/skills-guide.md` - 技能系统指南

@@ -3,7 +3,7 @@
  * 测试嵌入模型和 Reranker 模型是否正常工作
  * 
  * 使用方法:
- * bun run packages/api/scripts/test-ollama.ts
+ * bun run packages/agent-service/scripts/test-ollama.ts
  */
 
 import { config } from 'dotenv';

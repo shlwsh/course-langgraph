@@ -55,7 +55,7 @@ echo ""
 
 # 运行迁移脚本
 echo "🔄 运行数据库迁移..."
-MIGRATION_FILE="packages/api/migrations/001_create_knowledge_base_schema.sql"
+MIGRATION_FILE="packages/agent-service/migrations/001_create_knowledge_base_schema.sql"
 
 if [ ! -f "$MIGRATION_FILE" ]; then
     echo "❌ 迁移文件不存在: $MIGRATION_FILE"
@@ -83,6 +83,6 @@ echo "================================"
 echo "🎉 数据库初始化完成！"
 echo ""
 echo "📊 下一步:"
-echo "   1. 运行系统状态检查: bun run packages/api/scripts/check-system-status.ts"
+echo "   1. 运行系统状态检查: bun run packages/agent-service/scripts/check-system-status.ts"
 echo "   2. 启动 API 服务: bun run dev"
 echo ""

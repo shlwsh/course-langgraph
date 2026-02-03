@@ -3,7 +3,7 @@
 ## 1. 基础设施搭建
 
 - [ ] 1.1 创建预处理模块目录结构
-  - 在 `packages/api/src/knowledge/` 下创建 `preprocessing/` 目录
+  - 在 `packages/agent-service/src/knowledge/` 下创建 `preprocessing/` 目录
   - 创建各个子模块文件
 
 - [ ] 1.2 定义核心类型

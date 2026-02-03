@@ -214,7 +214,7 @@
 ## 📁 文件结构
 
 ```
-packages/api/
+packages/agent-service/
 ├── migrations/
 │   ├── 001_create_knowledge_base_schema.sql  ✅
 │   └── 001_rollback_knowledge_base_schema.sql ✅
@@ -283,7 +283,7 @@ packages/api/
 
 ### 1. 执行数据库迁移
 ```bash
-cd packages/api
+cd packages/agent-service
 bun run scripts/migrate.ts up
 ```
 

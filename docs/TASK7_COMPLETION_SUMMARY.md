@@ -10,7 +10,7 @@
 
 ### 1. 后端 - EmbeddingService 超时和重试机制
 
-**文件**: `packages/api/src/knowledge/embedding-service.ts`
+**文件**: `packages/agent-service/src/knowledge/embedding-service.ts`
 
 **实现内容**:
 ```typescript
@@ -38,7 +38,7 @@ async embedBatch(texts: string[], options: EmbeddingOptions = {})
 
 ### 2. 后端 - DocumentService 批量处理优化
 
-**文件**: `packages/api/src/knowledge/document-service.ts`
+**文件**: `packages/agent-service/src/knowledge/document-service.ts`
 
 **优化内容**:
 ```typescript
@@ -178,7 +178,7 @@ const embeddings = await embeddingService.embedBatch(texts, {
     retryDelay: 2000  // 重试延迟2秒
 }
 
-// 如需调整，编辑 packages/api/src/knowledge/document-service.ts
+// 如需调整，编辑 packages/agent-service/src/knowledge/document-service.ts
 ```
 
 ### 批次大小
@@ -186,7 +186,7 @@ const embeddings = await embeddingService.embedBatch(texts, {
 // 默认批次大小（已在代码中设置）
 const BATCH_SIZE = 10;  // 每批 10 个块
 
-// 如需调整，编辑 packages/api/src/knowledge/document-service.ts
+// 如需调整，编辑 packages/agent-service/src/knowledge/document-service.ts
 ```
 
 ## 测试验证
@@ -227,8 +227,8 @@ const BATCH_SIZE = 10;  // 每批 10 个块
 ## 影响的文件
 
 ### 修改的文件
-- `packages/api/src/knowledge/embedding-service.ts` - 新增超时和重试机制
-- `packages/api/src/knowledge/document-service.ts` - 优化批量处理和错误处理
+- `packages/agent-service/src/knowledge/embedding-service.ts` - 新增超时和重试机制
+- `packages/agent-service/src/knowledge/document-service.ts` - 优化批量处理和错误处理
 
 ### 新增的文件
 - `docs/UPLOAD_ERROR_TRANSPARENCY.md` - 完整技术文档

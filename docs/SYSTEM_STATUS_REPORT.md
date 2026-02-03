@@ -24,7 +24,7 @@
    - btree_gin
 
 5. **LanceDB 向量库** - 存在且正常
-   - 路径: packages/api/data/lancedb
+   - 路径: packages/agent-service/data/lancedb
    - 表: knowledge_embeddings.lance
 
 6. **知识库数据**
@@ -79,10 +79,10 @@ curl http://localhost:11434/api/show -d '{"name":"bge-m3"}'
 
 ```bash
 # 查看最新日志
-tail -f packages/api/logs/app.log
+tail -f packages/agent-service/logs/app.log
 
 # 查看错误日志
-grep ERROR packages/api/logs/app.log | tail -20
+grep ERROR packages/agent-service/logs/app.log | tail -20
 ```
 
 #### 3. 测试文档上传
@@ -181,7 +181,7 @@ try {
 ollama serve
 
 # 启动 API 服务
-cd packages/api
+cd packages/agent-service
 bun run dev
 
 # 启动 Web 服务
@@ -201,7 +201,7 @@ bun run dev
 
 ```bash
 # API 日志
-tail -f packages/api/logs/app.log
+tail -f packages/agent-service/logs/app.log
 
 # 浏览器控制台
 # 打开开发者工具查看网络请求和错误
@@ -234,17 +234,17 @@ EMBEDDING_MODEL=text-embedding-v3
 
 ### 系统状态检查
 ```bash
-bun run packages/api/scripts/check-system-status.ts
+bun run packages/agent-service/scripts/check-system-status.ts
 ```
 
 ### 数据库初始化
 ```bash
-bun run packages/api/scripts/init-database.ts
+bun run packages/agent-service/scripts/init-database.ts
 ```
 
 ### 数据库迁移
 ```bash
-bun run packages/api/scripts/migrate.ts
+bun run packages/agent-service/scripts/migrate.ts
 ```
 
 ## 下一步行动

@@ -126,9 +126,9 @@ scripts\cleanup-ports.bat
 
 ### 代码文件
 - `packages/web/src/config/api.ts` - 前端 API 配置(统一管理端口)
-- `packages/api/src/main.ts` - API 服务主文件
-- `packages/api/src/config/index.ts` - API 配置
-- `packages/api/src/config/health-check.ts` - 健康检查配置
+- `packages/agent-service/src/main.ts` - API 服务主文件
+- `packages/agent-service/src/config/index.ts` - API 配置
+- `packages/agent-service/src/config/health-check.ts` - 健康检查配置
 - `packages/web/src/views/*.vue` - 前端视图文件(使用统一配置)
 - `packages/knowledge-service/src/config/index.ts` - 知识库服务配置
 

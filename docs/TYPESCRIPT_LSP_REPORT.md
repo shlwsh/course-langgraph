@@ -27,7 +27,7 @@
 | 文件 | 状态 | 说明 |
 |------|------|------|
 | `tsconfig.json` | ✅ | 根配置（项目引用） |
-| `packages/api/tsconfig.json` | ✅ | API 包配置（增强路径映射） |
+| `packages/agent-service/tsconfig.json` | ✅ | API 包配置（增强路径映射） |
 | `packages/web/tsconfig.json` | ✅ | Web 包配置（Vue 支持） |
 
 ### 3. 依赖包
@@ -59,7 +59,7 @@
 
 | 文件 | 问题 | 状态 |
 |------|------|------|
-| `packages/api/src/config/health-check.ts` | 模板字符串语法错误 | ✅ 已修复 |
+| `packages/agent-service/src/config/health-check.ts` | 模板字符串语法错误 | ✅ 已修复 |
 
 ---
 
@@ -105,7 +105,7 @@
 
 ## 📊 类型检查状态
 
-### API 包 (`packages/api`)
+### API 包 (`packages/agent-service`)
 - **状态**: ✅ 编译通过
 - **配置**: 严格模式（部分检查已禁用以提高开发体验）
 - **路径别名**: 5 个（@/, @config/, @agents/, @knowledge/, @skills/）
@@ -221,7 +221,7 @@ bun run typecheck:web
 ✓ VSCode 调试配置: .vscode/launch.json 存在
 ✓ VSCode 任务配置: .vscode/tasks.json 存在
 ✓ 根 tsconfig.json: tsconfig.json 存在
-✓ API tsconfig.json: packages/api/tsconfig.json 存在
+✓ API tsconfig.json: packages/agent-service/tsconfig.json 存在
 ✓ Web tsconfig.json: packages/web/tsconfig.json 存在
 ✓ 文档: docs/TYPESCRIPT_LSP_GUIDE.md 存在
 ✓ 文档: docs/TYPESCRIPT_LSP_QUICK_REF.md 存在
@@ -302,7 +302,7 @@ bun run typecheck:web
 - `.vscode/tasks.json`
 
 ### 配置文件（更新）
-- `packages/api/tsconfig.json` - 添加路径映射和严格选项
+- `packages/agent-service/tsconfig.json` - 添加路径映射和严格选项
 - `packages/web/tsconfig.json` - 调整严格选项
 - `package.json` - 添加类型检查和验证脚本
 - `CLAUDE.md` - 添加 TypeScript 相关文档链接
@@ -318,7 +318,7 @@ bun run typecheck:web
 - `scripts/verify-lsp-config.ts` - LSP 配置验证脚本
 
 ### 代码修复
-- `packages/api/src/config/health-check.ts` - 修复模板字符串语法错误
+- `packages/agent-service/src/config/health-check.ts` - 修复模板字符串语法错误
 
 ---
 

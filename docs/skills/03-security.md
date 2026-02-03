@@ -266,7 +266,7 @@ permissions:
 #### 实现：权限检查
 
 ```typescript
-// packages/api/src/skills/executor.ts
+// packages/agent-service/src/skills/executor.ts
 
 export async function executeSkill(skill: Skill, params: any) {
     // 1. 检查权限声明
@@ -320,7 +320,7 @@ type Permission =
 #### 方案 1：Bun Worker 隔离
 
 ```typescript
-// packages/api/src/skills/sandbox.ts
+// packages/agent-service/src/skills/sandbox.ts
 
 import { Worker } from 'worker_threads';
 
@@ -360,7 +360,7 @@ export async function executeSandboxed(
 #### 方案 2：Docker 容器隔离
 
 ```typescript
-// packages/api/src/skills/docker-sandbox.ts
+// packages/agent-service/src/skills/docker-sandbox.ts
 
 import { $ } from 'bun';
 
@@ -426,7 +426,7 @@ export async function executeInDocker(
 #### 实现示例
 
 ```typescript
-// packages/api/src/skills/signature.ts
+// packages/agent-service/src/skills/signature.ts
 
 import crypto from 'crypto';
 import fs from 'fs';
@@ -462,7 +462,7 @@ export function verifySkillSignature(
 #### 实现：详细的操作审计
 
 ```typescript
-// packages/api/src/skills/audit.ts
+// packages/agent-service/src/skills/audit.ts
 
 export interface AuditLog {
     timestamp: string;
@@ -495,7 +495,7 @@ export async function logSkillExecution(log: AuditLog) {
 #### 使用示例
 
 ```typescript
-// packages/api/src/skills/executor.ts
+// packages/agent-service/src/skills/executor.ts
 
 export async function executeSkill(skill: Skill, params: any) {
     const startTime = Date.now();

@@ -22,7 +22,7 @@
 
 | 任务 ID | 任务描述 | 状态 | 实际实现 |
 |---------|---------|------|----------|
-| 1.3 | 创建 TypeScript 数据模型和类型定义 | ✅ 完成 | `packages/api/src/knowledge/types.ts` |
+| 1.3 | 创建 TypeScript 数据模型和类型定义 | ✅ 完成 | `packages/agent-service/src/knowledge/types.ts` |
 | 1.4 | 实现数据库连接和基础设施 | ⚠️ 部分 | 使用文件系统存储，未使用 PostgreSQL |
 | 1.5 | 实现数据访问层 | ⚠️ 部分 | `KnowledgeService` 实现，但使用文件而非数据库 |
 
@@ -36,7 +36,7 @@
 
 | 任务 ID | 任务描述 | 状态 | 实际实现 |
 |---------|---------|------|----------|
-| 4.1 | 实现知识库服务 | ✅ 完成 | `packages/api/src/knowledge/service.ts` |
+| 4.1 | 实现知识库服务 | ✅ 完成 | `packages/agent-service/src/knowledge/service.ts` |
 | 4.3 | 实现文档服务 | ❌ 未实现 | 无 |
 
 **差距分析**:
@@ -49,7 +49,7 @@
 
 | 任务 ID | 任务描述 | 状态 | 实际实现 |
 |---------|---------|------|----------|
-| 7.1 | 实现知识库管理 API 端点 | ✅ 完成 | `packages/api/src/knowledge/api.ts` |
+| 7.1 | 实现知识库管理 API 端点 | ✅ 完成 | `packages/agent-service/src/knowledge/api.ts` |
 | 7.2 | 实现文档管理 API 端点 | ❌ 未实现 | 无 |
 | 7.3 | 实现搜索 API 端点 | ❌ 未实现 | 无 |
 | 7.5 | 实现 SSE 流式搜索协议 | ❌ 未实现 | 无 |

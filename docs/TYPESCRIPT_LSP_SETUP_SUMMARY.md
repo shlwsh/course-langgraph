@@ -14,7 +14,7 @@
 
 ### TypeScript 配置文件
 - ✅ `tsconfig.json` - 根配置（项目引用）
-- ✅ `packages/api/tsconfig.json` - API 包配置（增强路径映射）
+- ✅ `packages/agent-service/tsconfig.json` - API 包配置（增强路径映射）
 - ✅ `packages/web/tsconfig.json` - Web 包配置（Vue 支持）
 
 ### 依赖包
@@ -101,7 +101,7 @@ Web 包：
 这样可以让 Volar 接管所有 TypeScript 处理，提高性能。
 
 ### 4. 测试 LSP 功能
-1. 打开 `packages/api/src/main.ts`
+1. 打开 `packages/agent-service/src/main.ts`
 2. 鼠标悬停在任意变量上，应该看到类型信息
 3. 按 `F12` 跳转到定义
 4. 按 `Ctrl+.` 查看快速修复建议
@@ -110,7 +110,7 @@ Web 包：
 - 按 `Ctrl+Shift+B` 运行默认构建任务
 - 或在终端运行：
   ```bash
-  cd packages/api && bunx tsc --noEmit
+  cd packages/agent-service && bunx tsc --noEmit
   cd packages/web && bunx vue-tsc --noEmit
   ```
 
@@ -186,7 +186,7 @@ Web 包：
 bunx tsc --version
 
 # 2. 检查 API 包类型
-cd packages/api && bunx tsc --noEmit
+cd packages/agent-service && bunx tsc --noEmit
 
 # 3. 检查 Web 包类型
 cd packages/web && bunx vue-tsc --noEmit

@@ -8,7 +8,7 @@
         "baseUrl": ".",
         "paths": {
             "@app/api/*": [
-                "packages/api/src/*"
+                "packages/agent-service/src/*"
             ],
             "@app/web/*": [
                 "packages/web/src/*"
@@ -18,7 +18,7 @@
     "files": [],
     "references": [
         {
-            "path": "packages/api"
+            "path": "packages/agent-service"
         },
         {
             "path": "packages/web"

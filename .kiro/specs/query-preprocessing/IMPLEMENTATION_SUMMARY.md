@@ -15,7 +15,7 @@
 - ✅ 语言自动检测
 - ✅ 自定义停用词支持
 
-**文件**: `packages/api/src/knowledge/preprocessing/normalization-module.ts`
+**文件**: `packages/agent-service/src/knowledge/preprocessing/normalization-module.ts`
 
 #### 1.2 拼写检查模块 (SpellCheckModule)
 - ✅ 拼写错误检测
@@ -23,7 +23,7 @@
 - ✅ 置信度计算
 - ✅ 自定义词典支持
 
-**文件**: `packages/api/src/knowledge/preprocessing/spell-check-module.ts`
+**文件**: `packages/agent-service/src/knowledge/preprocessing/spell-check-module.ts`
 
 #### 1.3 实体识别模块 (EntityRecognitionModule)
 - ✅ 日期时间识别
@@ -32,7 +32,7 @@
 - ✅ 人名、地名、组织名识别（基于规则）
 - ✅ 实体权重计算
 
-**文件**: `packages/api/src/knowledge/preprocessing/entity-recognition-module.ts`
+**文件**: `packages/agent-service/src/knowledge/preprocessing/entity-recognition-module.ts`
 
 #### 1.4 查询扩展模块 (ExpansionModule)
 - ✅ 同义词扩展
@@ -40,7 +40,7 @@
 - ✅ 扩展查询排序
 - ✅ 自定义同义词库
 
-**文件**: `packages/api/src/knowledge/preprocessing/expansion-module.ts`
+**文件**: `packages/agent-service/src/knowledge/preprocessing/expansion-module.ts`
 
 #### 1.5 查询改写模块 (RewriteModule)
 - ✅ 查询质量评估
@@ -48,7 +48,7 @@
 - ✅ LLM 驱动的查询改写
 - ✅ 改写阈值控制
 
-**文件**: `packages/api/src/knowledge/preprocessing/rewrite-module.ts`
+**文件**: `packages/agent-service/src/knowledge/preprocessing/rewrite-module.ts`
 
 #### 1.6 LLM 服务 (LLMService)
 - ✅ DashScope 集成（复用主系统配置）
@@ -56,7 +56,7 @@
 - ✅ 查询改写
 - ✅ 意图识别
 
-**文件**: `packages/api/src/knowledge/preprocessing/llm-service.ts`
+**文件**: `packages/agent-service/src/knowledge/preprocessing/llm-service.ts`
 
 #### 1.7 主控制器 (QueryPreprocessor)
 - ✅ 模块协调
@@ -65,7 +65,7 @@
 - ✅ 配置管理
 - ✅ 错误处理和降级
 
-**文件**: `packages/api/src/knowledge/preprocessing/query-preprocessor.ts`
+**文件**: `packages/agent-service/src/knowledge/preprocessing/query-preprocessor.ts`
 
 ### 2. 数据资源
 
@@ -73,7 +73,7 @@
 - ✅ 英文停用词列表 (150+ 词)
 - ✅ 同义词库 (中英文)
 
-**目录**: `packages/api/src/knowledge/preprocessing/data/`
+**目录**: `packages/agent-service/src/knowledge/preprocessing/data/`
 
 ### 3. 类型定义
 
@@ -83,7 +83,7 @@
 - ✅ 实体类型
 - ✅ 元数据类型
 
-**文件**: `packages/api/src/knowledge/preprocessing/types.ts`
+**文件**: `packages/agent-service/src/knowledge/preprocessing/types.ts`
 
 ### 4. 搜索服务集成
 
@@ -92,7 +92,7 @@
 - ✅ 预处理信息返回
 - ✅ 错误处理和降级
 
-**文件**: `packages/api/src/knowledge/search-service.ts`
+**文件**: `packages/agent-service/src/knowledge/search-service.ts`
 
 ### 5. 配置管理
 
@@ -101,7 +101,7 @@
 - ✅ 配置验证
 - ✅ 默认配置
 
-**文件**: `packages/api/src/knowledge/preprocessing/config.ts`
+**文件**: `packages/agent-service/src/knowledge/preprocessing/config.ts`
 
 ### 6. 文档和示例
 
@@ -111,9 +111,9 @@
 - ✅ API 文档
 
 **文件**: 
-- `packages/api/src/knowledge/preprocessing/README.md`
-- `packages/api/src/knowledge/preprocessing/examples.ts`
-- `packages/api/src/knowledge/preprocessing/test-preprocessing.ts`
+- `packages/agent-service/src/knowledge/preprocessing/README.md`
+- `packages/agent-service/src/knowledge/preprocessing/examples.ts`
+- `packages/agent-service/src/knowledge/preprocessing/test-preprocessing.ts`
 
 ## 📊 性能指标
 
@@ -168,7 +168,7 @@
 ## 📁 文件结构
 
 ```
-packages/api/src/knowledge/preprocessing/
+packages/agent-service/src/knowledge/preprocessing/
 ├── types.ts                          # 类型定义
 ├── config.ts                         # 配置管理
 ├── normalization-module.ts           # 规范化模块
@@ -226,10 +226,10 @@ console.log('预处理信息:', results.preprocessed);
 
 ```bash
 # 运行测试脚本
-bun run packages/api/src/knowledge/preprocessing/test-preprocessing.ts
+bun run packages/agent-service/src/knowledge/preprocessing/test-preprocessing.ts
 
 # 运行示例
-bun run packages/api/src/knowledge/preprocessing/examples.ts
+bun run packages/agent-service/src/knowledge/preprocessing/examples.ts
 ```
 
 ### 测试覆盖
@@ -378,4 +378,4 @@ MIT
 - [需求规格说明](./requirements.md)
 - [设计文档](./design.md)
 - [任务列表](./tasks.md)
-- [模块 README](../../packages/api/src/knowledge/preprocessing/README.md)
+- [模块 README](../../packages/agent-service/src/knowledge/preprocessing/README.md)

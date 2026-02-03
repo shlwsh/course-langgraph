@@ -16,9 +16,9 @@
 ### 1. 数据库架构 (100%)
 
 #### 文件清单
-- `packages/api/migrations/001_create_knowledge_base_schema.sql` - 数据库迁移脚本
-- `packages/api/migrations/001_rollback_knowledge_base_schema.sql` - 回滚脚本
-- `packages/api/scripts/migrate.ts` - 迁移工具
+- `packages/agent-service/migrations/001_create_knowledge_base_schema.sql` - 数据库迁移脚本
+- `packages/agent-service/migrations/001_rollback_knowledge_base_schema.sql` - 回滚脚本
+- `packages/agent-service/scripts/migrate.ts` - 迁移工具
 
 #### 核心内容
 - 7 个数据库表
@@ -31,7 +31,7 @@
 ### 2. TypeScript 类型定义 (100%)
 
 #### 文件清单
-- `packages/api/src/knowledge/types.ts` - 完整的类型定义
+- `packages/agent-service/src/knowledge/types.ts` - 完整的类型定义
 
 #### 核心内容
 - 30+ 个接口定义
@@ -41,7 +41,7 @@
 ### 3. 数据访问层 (100%)
 
 #### 文件清单
-- `packages/api/src/knowledge/repository.ts` - 数据仓库
+- `packages/agent-service/src/knowledge/repository.ts` - 数据仓库
 
 #### 核心功能
 - 知识库 CRUD 操作
@@ -53,9 +53,9 @@
 ### 4. 文档处理模块 (90%)
 
 #### 文件清单
-- `packages/api/src/knowledge/chunker.ts` - 文档分块工具
-- `packages/api/src/knowledge/parser.ts` - 文档解析器
-- `packages/api/src/knowledge/document-service.ts` - 文档服务
+- `packages/agent-service/src/knowledge/chunker.ts` - 文档分块工具
+- `packages/agent-service/src/knowledge/parser.ts` - 文档解析器
+- `packages/agent-service/src/knowledge/document-service.ts` - 文档服务
 
 #### 核心功能
 - 智能文档分块 (支持重叠)
@@ -67,7 +67,7 @@
 ### 5. 搜索功能模块 (85%)
 
 #### 文件清单
-- `packages/api/src/knowledge/search-service.ts` - 搜索服务
+- `packages/agent-service/src/knowledge/search-service.ts` - 搜索服务
 
 #### 核心功能
 - 关键词搜索 (PostgreSQL FTS)
@@ -80,7 +80,7 @@
 ### 6. API 接口 (80%)
 
 #### 文件清单
-- `packages/api/src/knowledge/api.ts` - API 路由 (已扩展)
+- `packages/agent-service/src/knowledge/api.ts` - API 路由 (已扩展)
 
 #### 核心端点
 - 知识库管理 (5 个端点)
@@ -101,7 +101,7 @@
 
 ### 核心代码文件 (9 个)
 ```
-packages/api/
+packages/agent-service/
 ├── migrations/
 │   ├── 001_create_knowledge_base_schema.sql      ✅ 新建
 │   └── 001_rollback_knowledge_base_schema.sql    ✅ 新建
@@ -362,7 +362,7 @@ docs/
 
 ### 数据库迁移
 ```bash
-cd packages/api
+cd packages/agent-service
 bun run scripts/migrate.ts up
 ```
 

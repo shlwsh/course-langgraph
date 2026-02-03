@@ -61,7 +61,7 @@ console.log('  \x1b[32m1. 在 VSCode 中打开项目\x1b[0m');
 console.log('     - 安装推荐扩展（右下角提示）');
 console.log('     - 选择工作区 TypeScript 版本（点击右下角版本号）\n');
 console.log('  \x1b[32m2. 测试 LSP 功能\x1b[0m');
-console.log('     - 打开 packages/api/src/main.ts');
+console.log('     - 打开 packages/agent-service/src/main.ts');
 console.log('     - 鼠标悬停查看类型');
 console.log('     - 按 F12 跳转定义');
 console.log('     - 按 Shift+F12 查找引用');

@@ -39,7 +39,7 @@
 
 ### 3. 路径映射
 
-**API 包** (`packages/api/tsconfig.json`):
+**API 包** (`packages/agent-service/tsconfig.json`):
 ```json
 {
   "paths": {
@@ -166,7 +166,7 @@
 ### 类型检查
 ```bash
 # 检查 API 包
-cd packages/api && bunx tsc --noEmit
+cd packages/agent-service && bunx tsc --noEmit
 
 # 检查 Web 包
 cd packages/web && bunx vue-tsc --noEmit

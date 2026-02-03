@@ -20,7 +20,7 @@
 系统根据 `NODE_ENV` 环境变量自动切换追踪模式：
 
 - **开发环境 (`development`)**：
-  - 数据存储在 `packages/api/logs/traces.jsonl`。
+  - 数据存储在 `packages/agent-service/logs/traces.jsonl`。
   - 零外部依赖，使用 `LocalFileTracer` 记录。
 - **生产环境 (`production`)**：
   - 数据发送至 Langfuse 平台。
@@ -93,4 +93,4 @@ LANGFUSE_HOST=https://cloud.langfuse.com
 ---
 
 ## 6. 自定义分析
-如果您需要开发自定义的分析工具，可以利用 `packages/api/src/monitor/analyzer.ts` 中的 `TraceAnalyzer` 类。它提供了一套完整的异步 API 用于解析和聚类追踪数据。
+如果您需要开发自定义的分析工具，可以利用 `packages/agent-service/src/monitor/analyzer.ts` 中的 `TraceAnalyzer` 类。它提供了一套完整的异步 API 用于解析和聚类追踪数据。

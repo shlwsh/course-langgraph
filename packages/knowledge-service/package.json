@@ -11,10 +11,10 @@
         "test": "bun test"
     },
     "dependencies": {
+        "@lancedb/lancedb": "^0.23.0",
         "@langchain/community": "^0.3.18",
         "@langchain/core": "^0.3.24",
         "@langchain/ollama": "^0.1.2",
-        "@lancedb/lancedb": "^0.10.0",
         "@notionhq/client": "^2.2.15",
         "axios": "^1.7.9",
         "cheerio": "^1.0.0",
@@ -28,6 +28,7 @@
         "pdf-parse": "^1.1.1",
         "pdfjs-dist": "^4.9.155",
         "pg": "^8.13.1",
+        "unzipper": "^0.12.3",
         "vectordb": "^0.10.0",
         "zod": "^3.24.1"
     },

@@ -45,7 +45,7 @@ export const readLogsTool = tool(
     async ({ lines = 10 }) => {
         logger.debug("尝试读取日志文件", { requestedLines: lines });
         try {
-            // 这里的 CWD 应该是 packages/api 文件夹
+            // 这里的 CWD 应该是 packages/agent-service 文件夹
             const logFilePath = path.join(process.cwd(), "logs", "app.log");
 
             if (!fs.existsSync(logFilePath)) {

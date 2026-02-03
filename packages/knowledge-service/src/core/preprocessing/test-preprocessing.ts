@@ -1,6 +1,6 @@
 /**
  * 预处理模块测试脚本
- * 运行: bun run packages/api/src/knowledge/preprocessing/test-preprocessing.ts
+ * 运行: bun run packages/agent-service/src/knowledge/preprocessing/test-preprocessing.ts
  */
 
 import { getQueryPreprocessor } from './query-preprocessor';

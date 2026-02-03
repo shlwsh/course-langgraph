@@ -78,7 +78,7 @@
    - 初期开发
 
 ### 代码文档 (1 个)
-9. **packages/api/src/knowledge/README.md** - 模块说明
+9. **packages/agent-service/src/knowledge/README.md** - 模块说明
    - 模块概述
    - API 文档
    - 使用示例
@@ -98,7 +98,7 @@ docs/
 ├── KNOWLEDGE_TASKS.md                # 任务清单
 └── KNOWLEDGE_PROGRESS_STAGE1.md      # 阶段报告
 
-packages/api/src/knowledge/
+packages/agent-service/src/knowledge/
 └── README.md                          # 模块说明
 ```
 
@@ -109,7 +109,7 @@ packages/api/src/knowledge/
 ### 新用户 (首次使用)
 1. 阅读 `README.md` 的知识库模块章节
 2. 跟随 `KNOWLEDGE_QUICK_START.md` 快速上手
-3. 查看 `packages/api/src/knowledge/README.md` 了解 API
+3. 查看 `packages/agent-service/src/knowledge/README.md` 了解 API
 
 ### 开发者 (深入了解)
 1. 阅读 `KNOWLEDGE_FINAL_REPORT.md` 了解完整功能

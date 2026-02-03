@@ -9,7 +9,7 @@
 
 ### 1. 数据库迁移 ✅
 ```bash
-cd packages/api
+cd packages/agent-service
 bun run scripts/migrate.ts up
 ```
 
@@ -52,7 +52,7 @@ bun run src/knowledge/test.ts
 
 **步骤 1: 安装依赖**
 ```bash
-cd packages/api
+cd packages/agent-service
 bun add pdf-parse mammoth
 ```
 
@@ -697,8 +697,8 @@ await notionSyncService.syncDatabase(databaseId, datasetId);
 
 ### 示例代码
 - 所有示例代码都在本文档中
-- 测试脚本: `packages/api/src/knowledge/test.ts`
-- API 测试: `packages/api/scripts/test-api.sh`
+- 测试脚本: `packages/agent-service/src/knowledge/test.ts`
+- API 测试: `packages/agent-service/scripts/test-api.sh`
 
 ---
 

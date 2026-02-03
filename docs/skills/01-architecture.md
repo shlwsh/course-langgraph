@@ -67,7 +67,7 @@ Skills 系统是基于 LangGraph.js 的模块化能力扩展机制，旨在实�
 - 完整加载：按需加载完整技能定义
 - 路径解析：支持多种路径配置方式
 
-**实现文件**：`packages/api/src/skills/loader.ts`
+**实现文件**：`packages/agent-service/src/skills/loader.ts`
 
 #### 2.2.2 Parser（解析器）
 **职责**：解析 SKILL.md 文件的 YAML frontmatter 和内容
@@ -78,7 +78,7 @@ Skills 系统是基于 LangGraph.js 的模块化能力扩展机制，旨在实�
 - 脚本检测：检查是否存在可执行脚本
 - 验证：确保必需字段存在
 
-**实现文件**：`packages/api/src/skills/parser.ts`
+**实现文件**：`packages/agent-service/src/skills/parser.ts`
 
 #### 2.2.3 Executor（执行器）
 **职责**：动态导入并执行技能脚本
@@ -89,7 +89,7 @@ Skills 系统是基于 LangGraph.js 的模块化能力扩展机制，旨在实�
 - 结果处理：统一的成功/失败响应格式
 - 错误捕获：安全的异常处理机制
 
-**实现文件**：`packages/api/src/skills/executor.ts`
+**实现文件**：`packages/agent-service/src/skills/executor.ts`
 
 ## 3. 数据流
 
@@ -294,7 +294,7 @@ export async function execute(
 技能通过 `tools.ts` 转换为 LangChain Tool 格式：
 
 ```typescript
-// packages/api/src/agents/tools.ts
+// packages/agent-service/src/agents/tools.ts
 
 export async function loadSkillTools() {
     const skills = await loadSkills();
@@ -385,7 +385,7 @@ function getSkillsDirectory(): string {
     
     // 2. 多路径尝试（兼容不同运行位置）
     const possiblePaths = [
-        path.join(cwd, "../../skills"),  // 从 packages/api
+        path.join(cwd, "../../skills"),  // 从 packages/agent-service
         path.join(cwd, "skills"),         // 从项目根目录
     ];
     

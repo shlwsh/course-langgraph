@@ -1,6 +1,6 @@
 # Agent 状态图计算逻辑与流程分析
 
-本文档详细分析了 `packages/api/src/agents/graph.ts` 中定义的多智能体协同工作流逻辑。该系统基于 **LangGraph** 构建，采用 **Supervisor-Worker (调度员-专家)** 架构。
+本文档详细分析了 `packages/agent-service/src/agents/graph.ts` 中定义的多智能体协同工作流逻辑。该系统基于 **LangGraph** 构建，采用 **Supervisor-Worker (调度员-专家)** 架构。
 
 ---
 

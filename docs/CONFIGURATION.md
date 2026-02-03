@@ -40,7 +40,7 @@ bun run dev
 项目根目录/
 ├── .env                 # 实际配置文件（不提交到 Git）
 ├── .env.example         # 配置示例文件（提交到 Git）
-└── packages/api/
+└── packages/agent-service/
     └── src/config/
         └── index.ts     # 配置加载和验证逻辑
 ```
@@ -219,13 +219,13 @@ PREPROCESS_CACHE_TTL=3600
 ### 加载顺序
 
 1. 系统读取根目录的 `.env` 文件
-2. `packages/api/src/config/index.ts` 加载并验证配置
+2. `packages/agent-service/src/config/index.ts` 加载并验证配置
 3. 配置对象导出供其他模块使用
 
 ### 代码示例
 
 ```typescript
-// packages/api/src/config/index.ts
+// packages/agent-service/src/config/index.ts
 import * as dotenv from "dotenv";
 import * as path from "path";
 
@@ -248,7 +248,7 @@ const model = config.DASHSCOPE_MODEL;
 
 ## 📝 常见问题
 
-### Q1: 为什么配置文件在根目录而不是 packages/api 目录？
+### Q1: 为什么配置文件在根目录而不是 packages/agent-service 目录？
 
 **A**: 统一配置管理有以下优势：
 - 避免配置重复
@@ -295,7 +295,7 @@ console.log('当前配置:', config);
 - [项目 README](../README.md)
 - [技术架构说明](../ARCHITECTURE.md)
 - [版本管理规则](./version-management-rules.md)
-- [查询预处理配置](../packages/api/src/knowledge/preprocessing/README.md)
+- [查询预处理配置](../packages/agent-service/src/knowledge/preprocessing/README.md)
 
 ## 📞 获取帮助
 

@@ -21,33 +21,64 @@
 ```
 my-langgraph-app/
 ├── packages/
-│   ├── api/                    # 主 API 服务 (端口 3000)
+│   ├── agent-service/          # Agent 服务（主 API 服务，端口 8910）
 │   │   ├── src/
-│   │   ├── agents/         # 多智能体逻辑：图定义与工具绑定
-│   │   ├── config/         # 配置管理：模型实例化与环境验证
-│   │   ├── monitor/        # 监控系统：分析 API 与实时仪表盘数据源
-│   │   ├── tracing/        # 追踪系统：本地 JSONL 与 Langfuse 适配器
-│   │   ├── skills/         # 技能核心：动态 Skill 加载与执行引擎
-│   │   ├── utils/          # 通用工具：包含工具校验器 (tool-validator.ts)
-│   │   ├── main.ts         # 服务入口：Hono 路由、启动时工具效验
-│   │   └── session.ts      # 会话管理：多轮对话上下文持久化
-│   ├── knowledge-service/      # 知识库服务 (端口 3100)
+│   │   │   ├── agents/         # 多智能体逻辑：图定义与工具绑定
+│   │   │   ├── config/         # 配置管理：模型实例化、环境验证、健康检查
+│   │   │   ├── monitor/        # 监控系统：分析 API 与实时仪表盘数据源
+│   │   │   ├── tracing/        # 追踪系统：本地 JSONL 与 Langfuse 适配器
+│   │   │   ├── skills/         # 技能核心：动态 Skill 加载与执行引擎
+│   │   │   ├── routes/         # API 路由：会话、日志、监控、版本等
+│   │   │   ├── version/        # 版本管理：版本 API、存储、历史记录
+│   │   │   ├── utils/          # 通用工具：包含工具校验器 (tool-validator.ts)
+│   │   │   ├── main.ts         # 服务入口：Hono 路由、启动时工具效验
+│   │   │   └── session.ts      # 会话管理：多轮对话上下文持久化
+│   │   ├── scripts/            # 运维脚本：健康检查、系统状态检查
+│   │   ├── data/               # 数据目录：LanceDB 向量库
+│   │   ├── logs/               # 日志目录：应用日志、追踪日志
+│   │   └── version-backups/    # 版本备份目录
+│   │
+│   ├── knowledge-service/      # 知识库服务（端口 8912）
 │   │   ├── src/
-│   │   ├── core/           # 核心功能：文档管理、向量搜索、嵌入生成
-│   │   ├── config/         # 服务配置：数据库、日志、环境变量
-│   │   ├── migrations/     # 数据库迁移脚本
-│   │   ├── data/           # 数据目录：uploads、lancedb
-│   │   └── main.ts         # 服务入口
-│   └── web/                    # 前端 Vue 3 + Vite 应用 (端口 5173)
+│   │   │   ├── core/           # 核心功能：文档管理、向量搜索、嵌入生成
+│   │   │   │   ├── preprocessing/  # 查询预处理模块 ⭐
+│   │   │   │   ├── parsers/        # 文档解析器（PDF、DOCX）
+│   │   │   │   ├── sync/           # 数据同步（Notion、网页爬虫）
+│   │   │   │   └── utils/          # 工具函数
+│   │   │   ├── config/         # 服务配置：数据库、日志、环境变量
+│   │   │   └── main.ts         # 服务入口
+│   │   ├── migrations/         # 数据库迁移脚本
+│   │   ├── data/               # 数据目录：uploads、lancedb
+│   │   └── logs/               # 日志目录
+│   │
+│   └── web/                    # 前端 Vue 3 + Vite 应用（端口 8911）
+│       ├── src/
+│       │   ├── components/     # UI 组件
+│       │   ├── views/          # 页面视图
+│       │   ├── store/          # 状态管理
+│       │   ├── router/         # 路由配置
+│       │   └── utils/          # 工具函数
+│       └── public/             # 静态资源
+│
 ├── skills/                     # 插件式技能包
+│   ├── example-skill/          # 基础示例
+│   ├── log-viewer/             # 日志查看
+│   ├── file-manager/           # 文件管理
+│   ├── db-departments/         # 部门管理
+│   ├── personnel-search/       # 人员搜索
+│   └── system-monitor/         # 系统监控
+│
 ├── tools/                      # 核心 CLI 工具链
-│   └── db-tool/               # Rust 实现：高性能数据库操作命令行
-├── mcp-server-personnel/       # MCP 服务：Rust + Axum 人员信息服务
-├── .env                        # 全局统一配置文件
-├── start-all.bat               # 一键启动所有服务（Windows）
+│   └── db-tool/                # Rust 实现：高性能数据库操作命令行
+│
+├── mcp-server-personnel/       # MCP 服务：Rust + Axum 人员信息服务（端口 8913）
+│
 ├── scripts/                    # 自动化脚本：运维、提交、清理
-└── docs/                       # 系统详细设计与操作手册
-    └── conventions/            # 接口与开发规范
+├── docs/                       # 系统详细设计与操作手册
+├── sessions/                   # 会话历史存储
+├── .kiro/                      # Kiro IDE 配置
+├── .env                        # 全局统一配置文件
+└── start-all.bat               # 一键启动所有服务（Windows）
 ```
 
 ---
@@ -64,7 +95,7 @@ my-langgraph-app/
 bun install
 
 # 各服务安装
-cd packages/api && bun install
+cd packages/agent-service && bun install
 cd packages/knowledge-service && bun install
 cd packages/web && bun install
 ```
@@ -123,7 +154,7 @@ cd packages/knowledge-service
 bun run dev
 
 # 终端 2：启动主 API 服务
-cd packages/api
+cd packages/agent-service
 bun run dev
 
 # 终端 3：启动前端服务
@@ -145,38 +176,82 @@ bun run dev
 
 项目采用微服务架构，各服务职责清晰：
 
-1. **主 API 服务** (3000)
+1. **Agent 服务** (8910)
    - Agent 对话和任务分派
    - 技能系统执行
    - 会话管理
    - 监控和追踪
-   - 代理知识库服务请求
+   - 版本管理
+   - 健康检查和工具验证
 
-2. **知识库服务** (3100)
-   - 文档上传和解析
-   - 向量嵌入生成
+2. **知识库服务** (8912)
+   - 文档上传和解析（TXT、MD、JSON、PDF、DOCX）
+   - 向量嵌入生成（bge-m3）
    - 混合搜索（向量 + 关键词 + PageIndex）
-   - 查询预处理和优化
-   - 数据源同步
+   - 查询预处理和优化（规范化、扩展、实体识别、拼写纠错）
+   - Reranker 精排（bge-reranker-v2-m3）
+   - 数据源同步（Notion、网页爬虫）
 
-3. **前端服务** (5173)
+3. **MCP Personnel 服务** (8913)
+   - 人员信息查询
+   - 部门信息管理
+   - 数据库同步
+   - MCP 协议支持
+
+4. **前端服务** (8911)
    - Vue 3 单页应用
    - 实时流式对话
    - 知识库管理界面
+   - 文档管理和预览
    - 系统监控面板
+   - 健康检查界面
 
 ### 服务通信
 
-- 前端 → 主 API：直接调用
-- 前端 → 知识库：通过主 API 代理
-- 主 API → 知识库：HTTP 代理转发
+- 前端 → Agent 服务：直接调用
+- 前端 → 知识库服务：通过 Agent 服务代理
+- Agent 服务 → 知识库服务：HTTP 代理转发
+- Agent 服务 → MCP 服务：HTTP/JSON-RPC 调用
+- Agent 服务 → db-tool：CLI 命令调用
+
+### 技术栈
+
+- **运行时**: Bun (替代 Node.js)
+- **后端框架**: Hono (轻量级 Web 框架)
+- **前端框架**: Vue 3 + TypeScript + Vite
+- **UI 组件**: Element Plus
+- **Agent 框架**: LangGraph
+- **LLM**: DashScope (deepseek-v3)
+- **数据库**: PostgreSQL 14+
+- **向量数据库**: LanceDB 0.23.0 (统一版本)
+- **嵌入模型**: bge-m3 (Ollama, 1024维)
+- **Reranker**: bge-reranker-v2-m3 (Ollama)
+- **外部工具**: Rust CLI (db-tool, mcp-server-personnel)
+
+### 数据库设计
+
+项目采用规范化的数据库设计，所有表结构和命名遵循统一标准：
+
+- **数据库名称**: `personnel_db`
+- **核心模块**: 知识库、Agent、人员管理、系统管理
+- **核心表**: 
+  - 知识库: `knowledge_datasets`, `knowledge_documents`, `document_chunks`, `document_embeddings`, `page_index_entries`
+  - Agent: `bun_agent_runs`, `bun_agent_checkpoints`, `bun_sessions`, `bun_messages`
+  - 人员: `employees`, `departments`
+- **设计原则**: 
+  - ⚠️ 表名不可随意变更，必须通过迁移脚本修改
+  - 所有变更必须保证结构同步的冥等性
+  - 使用 UUID 主键、外键约束、索引优化
+  - 统一时间戳字段 (`created_at`, `updated_at`)
+
+详细设计规范请参考 [数据库设计文档](./docs/DATABASE_DESIGN.md)。
 
 ---
 
 ### 2. 安装依赖
 ```bash
 bun install
-cd packages/api && bun install
+cd packages/agent-service && bun install
 cd packages/web && bun install
 ```
 
@@ -386,7 +461,7 @@ bun run typecheck:web  # 仅检查 Web 包
 
 ```bash
 # 1. 执行数据库迁移
-cd packages/api
+cd packages/agent-service
 bun run scripts/migrate.ts up
 
 # 2. 运行测试 (可选)
@@ -428,12 +503,12 @@ curl -X POST http://localhost:3000/api/knowledge/datasets \
 
 - [快速开始指南](./docs/KNOWLEDGE_QUICK_START.md) - 5分钟上手
 - [检索系统架构](./docs/KNOWLEDGE_RETRIEVAL_ARCHITECTURE.md) - 二阶段检索详细说明
-- [查询预处理文档](./packages/api/src/knowledge/preprocessing/README.md) - 预处理模块详细说明 ⭐ 新增
+- [查询预处理文档](./packages/agent-service/src/knowledge/preprocessing/README.md) - 预处理模块详细说明 ⭐ 新增
 - [查询预处理快速开始](./.kiro/specs/query-preprocessing/QUICK_START.md) - 预处理快速指南 ⭐ 新增
 - [完整功能报告](./docs/KNOWLEDGE_FINAL_REPORT.md) - 详细功能说明
 - [扩展功能指南](./docs/KNOWLEDGE_EXTENSION_GUIDE.md) - PDF/DOCX/向量搜索等扩展功能
 - [集成报告](./docs/KNOWLEDGE_INTEGRATION.md) - 集成说明和测试方法
-- [API 文档](./packages/api/src/knowledge/README.md) - API 详细说明
+- [API 文档](./packages/agent-service/src/knowledge/README.md) - API 详细说明
 
 ### 🎯 使用示例
 

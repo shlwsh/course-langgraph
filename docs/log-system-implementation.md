@@ -15,8 +15,8 @@
 ## 2. 关键组件实现
 
 ### 2.1 基础模型层：Custom Logger
-- **文件路径**：`packages/api/src/utils/logger.ts`
-- **实现**：使用 `fs.appendFileSync` 将所有 API 请求、Agent 状态变动及其耗时持久化到 `packages/api/logs/app.log`。它是所有监控数据的源头。
+- **文件路径**：`packages/agent-service/src/utils/logger.ts`
+- **实现**：使用 `fs.appendFileSync` 将所有 API 请求、Agent 状态变动及其耗时持久化到 `packages/agent-service/logs/app.log`。它是所有监控数据的源头。
 
 ### 2.2 监控轨：Hono 日志接口
 - **端点**：`GET /api/logs`
@@ -24,7 +24,7 @@
 - **前端集成**：`App.vue` 中的“查看实时日志”按钮，通过悬浮窗渲染这些原始文本。
 
 ### 2.3 协作轨：Agent 工具 (read_project_logs)
-- **工具定义**：位于 `packages/api/src/agents/tools.ts`。
+- **工具定义**：位于 `packages/agent-service/src/agents/tools.ts`。
 - **语义引导**：通过描述词告诉模型——“当用户问及系统状态、错误或运行细节时，请调用此工具”。
 - **架构集成**：
   - **Supervisor**：解析意图，判断是否调用日志专家。
@@ -35,7 +35,7 @@
 
 ## 3. 多智能体决策流程 (Multi-Agent ReAct)
 
-系统采用 **Supervisor-Worker** 模式，在 `packages/api/src/agents/graph.ts` 中实现：
+系统采用 **Supervisor-Worker** 模式，在 `packages/agent-service/src/agents/graph.ts` 中实现：
 
 1. **Start** -> **Supervisor 节点**：LLM 决定下一步行动。
 2. **任务流转**：
@@ -55,4 +55,4 @@
 ---
 
 ## 5. 如何扩展
-您可以模仿 `packages/api/src/agents/tools.ts` 中的实现，添加例如 `read_config_tool`（读取配置文件）或 `analyze_repo_tool`（分析代码库结构）等新工具，只需在 `graph.ts` 中将新工具加入 `tools` 数组即可。
+您可以模仿 `packages/agent-service/src/agents/tools.ts` 中的实现，添加例如 `read_config_tool`（读取配置文件）或 `analyze_repo_tool`（分析代码库结构）等新工具，只需在 `graph.ts` 中将新工具加入 `tools` 数组即可。

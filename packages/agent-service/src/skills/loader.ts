@@ -29,12 +29,12 @@ function getSkillsDirectory(): string {
         return process.env.SKILLS_DIR;
     }
 
-    // 默认：从 packages/api 向上查找 skills 目录
+    // 默认：从 packages/agent-service 向上查找 skills 目录
     const cwd = process.cwd();
 
     // 尝试多个可能的位置
     const possiblePaths = [
-        path.join(cwd, "../../skills"),           // 从 packages/api 运行时
+        path.join(cwd, "../../skills"),           // 从 packages/agent-service 运行时
         path.join(cwd, "skills"),                  // 从项目根目录运行时
         "/Users/smz/trae_work/my-langgraph-app/skills"  // 绝对路径回退
     ];

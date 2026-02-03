@@ -7,7 +7,7 @@
 
 ### 1. EmbeddingService 超时和重试机制
 
-**文件**: `packages/api/src/knowledge/embedding-service.ts`
+**文件**: `packages/agent-service/src/knowledge/embedding-service.ts`
 
 **新增功能**:
 - ✅ 添加 `EmbeddingOptions` 接口，支持配置超时、重试次数和重试延迟
@@ -36,7 +36,7 @@ const result = await embeddingService.embedBatch(texts, {
 
 ### 2. DocumentService 批量处理优化
 
-**文件**: `packages/api/src/knowledge/document-service.ts`
+**文件**: `packages/agent-service/src/knowledge/document-service.ts`
 
 **优化内容**:
 - ✅ 向量嵌入生成使用 90秒超时（适应 Ollama 首次加载）
@@ -144,8 +144,8 @@ const result = await embeddingService.embedBatch(texts, {
 ## 影响范围
 
 ### 后端
-- `packages/api/src/knowledge/embedding-service.ts` - 新增超时和重试机制
-- `packages/api/src/knowledge/document-service.ts` - 优化批量处理和错误处理
+- `packages/agent-service/src/knowledge/embedding-service.ts` - 新增超时和重试机制
+- `packages/agent-service/src/knowledge/document-service.ts` - 优化批量处理和错误处理
 
 ### 前端
 - `packages/web/src/components/UploadTimeline.vue` - 已支持显示所有详细信息（无需修改）

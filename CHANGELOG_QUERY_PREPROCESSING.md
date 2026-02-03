@@ -109,7 +109,7 @@
 ### 📁 文件结构
 
 ```
-packages/api/src/knowledge/preprocessing/
+packages/agent-service/src/knowledge/preprocessing/
 ├── types.ts                    # 类型定义（200+ 行）
 ├── config.ts                   # 配置管理（150+ 行）
 ├── normalization-module.ts     # 规范化（300+ 行）
@@ -206,7 +206,7 @@ console.log('预处理信息:', results.preprocessed);
 
 #### 新增文档
 
-- ✅ [查询预处理 README](./packages/api/src/knowledge/preprocessing/README.md)
+- ✅ [查询预处理 README](./packages/agent-service/src/knowledge/preprocessing/README.md)
 - ✅ [快速启动指南](./.kiro/specs/query-preprocessing/QUICK_START.md)
 - ✅ [实现总结](./.kiro/specs/query-preprocessing/IMPLEMENTATION_SUMMARY.md)
 - ✅ [需求规格](./.kiro/specs/query-preprocessing/requirements.md)
@@ -217,9 +217,9 @@ console.log('预处理信息:', results.preprocessed);
 
 - ✅ [项目 README](./README.md) - 添加查询预处理说明
 - ✅ [技术架构文档](./ARCHITECTURE.md) - 添加预处理架构图和配置
-- ✅ [知识库 README](./packages/api/src/knowledge/README.md) - 更新功能列表
-- ✅ [知识库 types.ts](./packages/api/src/knowledge/types.ts) - 添加预处理类型
-- ✅ [搜索服务](./packages/api/src/knowledge/search-service.ts) - 集成预处理
+- ✅ [知识库 README](./packages/agent-service/src/knowledge/README.md) - 更新功能列表
+- ✅ [知识库 types.ts](./packages/agent-service/src/knowledge/types.ts) - 添加预处理类型
+- ✅ [搜索服务](./packages/agent-service/src/knowledge/search-service.ts) - 集成预处理
 
 ### 🧪 测试
 
@@ -227,10 +227,10 @@ console.log('预处理信息:', results.preprocessed);
 
 ```bash
 # 运行测试
-bun run packages/api/src/knowledge/preprocessing/test-preprocessing.ts
+bun run packages/agent-service/src/knowledge/preprocessing/test-preprocessing.ts
 
 # 运行示例
-bun run packages/api/src/knowledge/preprocessing/examples.ts
+bun run packages/agent-service/src/knowledge/preprocessing/examples.ts
 ```
 
 #### 测试覆盖

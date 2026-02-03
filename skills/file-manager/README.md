@@ -112,7 +112,7 @@ skills 目录包含以下内容：
 
 找到以下 TypeScript 配置文件：
 - ./tsconfig.json
-- ./packages/api/tsconfig.json
+- ./packages/agent-service/tsconfig.json
 - ./packages/web/tsconfig.json
 
 共 3 个配置文件。

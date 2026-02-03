@@ -20,13 +20,13 @@ bun run verify:lsp
 
 ### 3️⃣ 选择 TypeScript 版本（30 秒）
 
-1. 打开任意 `.ts` 文件（如 `packages/api/src/main.ts`）
+1. 打开任意 `.ts` 文件（如 `packages/agent-service/src/main.ts`）
 2. 点击右下角的 TypeScript 版本号
 3. 选择"使用工作区版本 (5.9.3)"
 
 ### 4️⃣ 测试 LSP 功能（2 分钟）
 
-打开 `packages/api/src/main.ts` 并测试：
+打开 `packages/agent-service/src/main.ts` 并测试：
 
 - **类型提示**：鼠标悬停在 `config` 变量上 → 应该看到类型信息
 - **跳转定义**：按 `F12` 在 `config` 上 → 应该跳转到定义

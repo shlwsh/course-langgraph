@@ -43,7 +43,7 @@ console.log('🎯 下一步：\n');
 console.log('  1. 在 VSCode 中打开项目');
 console.log('  2. 安装推荐扩展（右下角提示）');
 console.log('  3. 选择工作区 TypeScript 版本（点击右下角版本号）');
-console.log('  4. 打开 packages/api/src/main.ts 测试功能\n');
+console.log('  4. 打开 packages/agent-service/src/main.ts 测试功能\n');
 
 console.log('💡 常用快捷键：\n');
 console.log('  F12              跳转到定义');

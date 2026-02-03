@@ -9,9 +9,9 @@
 ## 📊 验证信息
 
 ### 1. 代码实现
-- ✅ `packages/api/src/knowledge/rerank-service.ts` - 完整实现
-- ✅ `packages/api/src/knowledge/search-service.ts` - 已集成到混合搜索
-- ✅ `packages/api/src/config/index.ts` - 配置项完整
+- ✅ `packages/agent-service/src/knowledge/rerank-service.ts` - 完整实现
+- ✅ `packages/agent-service/src/knowledge/search-service.ts` - 已集成到混合搜索
+- ✅ `packages/agent-service/src/config/index.ts` - 配置项完整
 
 ### 2. 环境配置
 ```bash
@@ -118,7 +118,7 @@ curl -X POST http://localhost:3000/api/search \
   }'
 
 # 4. 查看日志
-tail -f packages/api/logs/app.log | grep -i rerank
+tail -f packages/agent-service/logs/app.log | grep -i rerank
 ```
 
 ### 预期输出

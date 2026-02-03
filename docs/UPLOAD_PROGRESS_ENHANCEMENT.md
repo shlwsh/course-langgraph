@@ -376,7 +376,7 @@ curl -X POST http://localhost:3000/api/knowledge/datasets/{datasetId}/documents 
 ollama list
 
 # 测试嵌入生成
-cd packages/api
+cd packages/agent-service
 bun run scripts/test-ollama.ts
 ```
 
@@ -444,10 +444,10 @@ progressManager.clearProgress(documentId);
 ## 相关文件
 
 ### 后端
-- `packages/api/src/knowledge/document-service.ts` - 文档处理服务
-- `packages/api/src/knowledge/embedding-service.ts` - 嵌入服务
-- `packages/api/src/knowledge/utils/progress-manager.ts` - 进度管理器
-- `packages/api/src/knowledge/types.ts` - 类型定义
+- `packages/agent-service/src/knowledge/document-service.ts` - 文档处理服务
+- `packages/agent-service/src/knowledge/embedding-service.ts` - 嵌入服务
+- `packages/agent-service/src/knowledge/utils/progress-manager.ts` - 进度管理器
+- `packages/agent-service/src/knowledge/types.ts` - 类型定义
 
 ### 前端
 - `packages/web/src/components/UploadTimeline.vue` - 进度时间轴组件

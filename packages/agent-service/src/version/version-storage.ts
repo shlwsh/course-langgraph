@@ -22,8 +22,8 @@ export class VersionStorage {
     // 如果没有指定路径，使用项目根目录（向上两级目录）
     if (!rootPath) {
       const currentDir = process.cwd();
-      // 如果当前目录以 packages/api 结尾，则向上两级到项目根目录
-      if (currentDir.endsWith('packages\\api') || currentDir.endsWith('packages/api')) {
+      // 如果当前目录以 packages/agent-service 结尾，则向上两级到项目根目录
+      if (currentDir.endsWith('packages\\api') || currentDir.endsWith('packages/agent-service')) {
         rootPath = path.resolve(currentDir, '../..');
       } else {
         rootPath = currentDir;

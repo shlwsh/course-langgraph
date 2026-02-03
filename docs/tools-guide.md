@@ -77,7 +77,7 @@ cargo build --release
 
 1. **二进制工具** (`tools/`)：负责执行重型逻辑、高性能计算或特定语言生态的功能。
 2. **Skill 脚本** (`skills/`)：作为“胶囊代码”，通过 `child_process` 异步调用二进制工具，并解析其 JSON 输出。
-3. **Agent Graph** (`packages/api/`)：作为“调度大脑”，识别用户意图并决定调用哪个 Skill。
+3. **Agent Graph** (`packages/agent-service/`)：作为“调度大脑”，识别用户意图并决定调用哪个 Skill。
 
 这种设计保证了 Agent 引擎的轻量性，同时也方便了跨语言工具链的集成。
 

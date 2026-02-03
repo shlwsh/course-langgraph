@@ -70,10 +70,10 @@ data: {"results":[...],"searchTime":870}
 
 ```bash
 # 运行测试脚本
-bun run packages/api/test-stream-search.ts
+bun run packages/agent-service/test-stream-search.ts
 
 # 修改测试参数
-# 编辑 packages/api/test-stream-search.ts
+# 编辑 packages/agent-service/test-stream-search.ts
 ```
 
 ## ⚙️ 配置
@@ -137,7 +137,7 @@ ENABLE_RERANKER=true
 - [详细技术文档](./KNOWLEDGE_SEARCH_PROGRESS.md)
 - [使用指南](./SEARCH_PROGRESS_USAGE.md)
 - [更新日志](../CHANGELOG_SEARCH_VISUALIZATION.md)
-- [查询预处理](../packages/api/src/knowledge/preprocessing/README.md)
+- [查询预处理](../packages/agent-service/src/knowledge/preprocessing/README.md)
 
 ## 💡 提示
 

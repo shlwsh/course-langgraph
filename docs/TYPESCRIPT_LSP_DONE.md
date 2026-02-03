@@ -16,7 +16,7 @@ TypeScript Language Server Protocol (LSP) 已为本项目完全配置并通过�
 
 ### 2. TypeScript 配置（3 个文件）
 - ✅ `tsconfig.json` - 根配置（项目引用）
-- ✅ `packages/api/tsconfig.json` - API 包配置（5 个路径别名）
+- ✅ `packages/agent-service/tsconfig.json` - API 包配置（5 个路径别名）
 - ✅ `packages/web/tsconfig.json` - Web 包配置（Vue 支持）
 
 ### 3. 依赖包
@@ -47,7 +47,7 @@ TypeScript Language Server Protocol (LSP) 已为本项目完全配置并通过�
 - ✅ `CLAUDE.md` - 添加文档链接
 
 ### 8. 代码修复
-- ✅ `packages/api/src/config/health-check.ts` - 修复模板字符串语法错误
+- ✅ `packages/agent-service/src/config/health-check.ts` - 修复模板字符串语法错误
 
 ---
 
@@ -111,7 +111,7 @@ bun run verify:lsp
 3. 选择工作区 TypeScript 版本（点击右下角版本号）
 
 ### 3️⃣ 测试功能（1 分钟）
-打开 `packages/api/src/main.ts`：
+打开 `packages/agent-service/src/main.ts`：
 - 鼠标悬停 → 查看类型
 - `F12` → 跳转定义
 - `Shift+F12` → 查找引用

@@ -309,6 +309,6 @@ ENABLE_RERANKER=true
 ## 相关文档
 
 - [知识库模块技术实现方案](./knowledge/知识库模块技术实现方案.md)
-- [查询预处理模块](../packages/api/src/knowledge/preprocessing/README.md)
+- [查询预处理模块](../packages/agent-service/src/knowledge/preprocessing/README.md)
 - [Reranker 服务](./KNOWLEDGE_RERANKER_STATUS.md)
 - [向量搜索服务](./KNOWLEDGE_RETRIEVAL_ARCHITECTURE.md)

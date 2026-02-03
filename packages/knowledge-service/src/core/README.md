@@ -21,7 +21,7 @@
 ### 1. 数据库迁移
 
 ```bash
-cd packages/api
+cd packages/agent-service
 bun run scripts/migrate.ts up
 ```
 
@@ -51,7 +51,7 @@ curl -X POST http://localhost:3000/api/knowledge/datasets \
 ## 📁 项目结构
 
 ```
-packages/api/
+packages/agent-service/
 ├── migrations/                          # 数据库迁移脚本
 │   ├── 001_create_knowledge_base_schema.sql
 │   └── 001_rollback_knowledge_base_schema.sql

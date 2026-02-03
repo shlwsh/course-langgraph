@@ -96,7 +96,7 @@
 ## 5. 开发规则
 
 ### 5.1 版本常量定义
-- **后端常量**: `packages/api/src/constants/version.ts`
+- **后端常量**: `packages/agent-service/src/constants/version.ts`
 - **前端常量**: `packages/web/src/constants/version.ts`
 - **配置文件**: 项目根目录的版本配置文件
 

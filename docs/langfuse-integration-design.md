@@ -49,7 +49,7 @@ graph TD
 ### 3.1 目录结构
 
 ```
-packages/api/src/
+packages/agent-service/src/
 ├── tracing/                    # [新增] 追踪模块
 │   ├── index.ts                # 导出入口
 │   ├── tracer-factory.ts       # 追踪器工厂函数
@@ -114,7 +114,7 @@ classDiagram
 ### 4.1 追踪数据模型
 
 ```typescript
-// packages/api/src/tracing/types.ts
+// packages/agent-service/src/tracing/types.ts
 
 /** 单条追踪事件 */
 interface TraceEvent {
@@ -160,7 +160,7 @@ interface TokenUsage {
 ### 4.2 本地文件追踪器
 
 ```typescript
-// packages/api/src/tracing/local-file-tracer.ts
+// packages/agent-service/src/tracing/local-file-tracer.ts
 
 import { BaseCallbackHandler } from "@langchain/core/callbacks/base";
 import { appendFile, mkdir } from "node:fs/promises";
@@ -328,7 +328,7 @@ export class LocalFileTracer extends BaseCallbackHandler {
 ### 4.3 追踪器工厂
 
 ```typescript
-// packages/api/src/tracing/tracer-factory.ts
+// packages/agent-service/src/tracing/tracer-factory.ts
 
 import { BaseCallbackHandler } from "@langchain/core/callbacks/base";
 import { LocalFileTracer } from "./local-file-tracer";
@@ -380,7 +380,7 @@ export function resetTracer() {
 ### 4.4 集成到 Agent Graph
 
 ```typescript
-// packages/api/src/agents/graph.ts (修改)
+// packages/agent-service/src/agents/graph.ts (修改)
 
 import { getTracer } from "../tracing";
 
@@ -432,7 +432,7 @@ export async function streamWithTracing(
 ### 5.1 数据分析器
 
 ```typescript
-// packages/api/src/monitor/analyzer.ts
+// packages/agent-service/src/monitor/analyzer.ts
 
 import { readFile } from "node:fs/promises";
 import type { TraceEvent, TokenUsage } from "../tracing/types";
@@ -641,7 +641,7 @@ export class TraceAnalyzer {
 ### 5.2 监控 API 路由
 
 ```typescript
-// packages/api/src/monitor/routes.ts
+// packages/agent-service/src/monitor/routes.ts
 
 import { Hono } from "hono";
 import { TraceAnalyzer } from "./analyzer";
@@ -732,7 +732,7 @@ export { monitor };
 ### 5.3 监控仪表盘 UI
 
 ```html
-<!-- packages/api/src/monitor/views/dashboard.html -->
+<!-- packages/agent-service/src/monitor/views/dashboard.html -->
 <!DOCTYPE html>
 <html lang="zh-CN">
 <head>

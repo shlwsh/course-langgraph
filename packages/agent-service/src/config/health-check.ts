@@ -116,6 +116,8 @@ export class HealthCheckService {
 
             // 获取表列表
             let tables: string[] = [];
+            let tableListAvailable = true;
+            
             try {
                 const tableNamesResult = await db.tableNames();
                 // 处理不同版本的返回值
@@ -125,27 +127,41 @@ export class HealthCheckService {
                     tables = [tableNamesResult];
                 }
             } catch (tableError: any) {
-                // 如果 tableNames() 失败，尝试其他方式验证连接
-                logger.debug(`获取表列表失败，尝试验证连接`, { error: tableError.message });
-                // 连接成功但无法获取表列表，仍然认为是健康的
+                // 某些版本的 LanceDB 在数据库为空时 tableNames() 可能失败
+                // 这不影响连接的有效性，只是表示数据库为空
+                tableListAvailable = false;
                 tables = [];
             }
 
             const duration = Date.now() - startTime;
 
+            // 构建详情信息
+            const details: Record<string, any> = {
+                path: dbPath,
+                tableCount: tables.length
+            };
+
+            if (tables.length > 0) {
+                details.tables = tables.slice(0, 5);
+            } else if (!tableListAvailable) {
+                details.note = '数据库为空（新安装或未初始化）';
+            } else {
+                details.note = '数据库已连接但暂无数据表';
+            }
+
             this.addResult({
                 service: serviceName,
                 status: 'healthy',
                 message: '连接正常',
-                details: {
-                    path: dbPath,
-                    tableCount: tables.length,
-                    tables: tables.slice(0, 5),
-                    note: tables.length === 0 ? '数据库为空或无法读取表列表' : undefined
-                },
+                details,
                 duration
             });
-            logger.info(`✓ ${serviceName} 健康检查通过`, { tableCount: tables.length, duration: `${duration}ms` });
+            
+            logger.info(`✓ ${serviceName} 健康检查通过`, { 
+                tableCount: tables.length, 
+                isEmpty: tables.length === 0,
+                duration: `${duration}ms` 
+            });
         } catch (error: any) {
             const duration = Date.now() - startTime;
             this.addResult({

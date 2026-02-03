@@ -38,6 +38,6 @@ Agent 可以通过自然语言调用：
 
 ## 技术细节
 
-- 日志文件位置：`packages/api/logs/app.log`
+- 日志文件位置：`packages/agent-service/logs/app.log`
 - 支持自定义读取行数
 - 包含错误处理机制

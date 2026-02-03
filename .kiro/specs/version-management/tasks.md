@@ -3,12 +3,12 @@
 ## 1. 基础架构搭建
 
 ### 1.1 创建版本管理核心模块
-- [x] 1.1.1 创建版本类型定义文件 `packages/api/src/version/types.ts`
-- [x] 1.1.2 实现版本管理器类 `packages/api/src/version/version-manager.ts`
+- [x] 1.1.1 创建版本类型定义文件 `packages/agent-service/src/version/types.ts`
+- [x] 1.1.2 实现版本管理器类 `packages/agent-service/src/version/version-manager.ts`
   - [x] 版本号生成逻辑
   - [x] 版本号解析逻辑
   - [x] 版本升级逻辑
-- [x] 1.1.3 创建版本存储类 `packages/api/src/version/version-storage.ts`
+- [x] 1.1.3 创建版本存储类 `packages/agent-service/src/version/version-storage.ts`
   - [x] 文件读写操作
   - [x] 版本历史管理
   - [x] 配置文件处理
@@ -17,22 +17,22 @@
 - [x] 1.2.1 创建版本配置文件 `version-config.json`
 - [x] 1.2.2 创建初始版本文件 `version.json`
 - [x] 1.2.3 创建版本历史文件 `version-history.json`
-- [x] 1.2.4 实现配置加载逻辑 `packages/api/src/config/version.ts`
+- [x] 1.2.4 实现配置加载逻辑 `packages/agent-service/src/config/version.ts`
 
 ### 1.3 创建版本常量定义
-- [x] 1.3.1 后端版本常量 `packages/api/src/constants/version.ts`
+- [x] 1.3.1 后端版本常量 `packages/agent-service/src/constants/version.ts`
 - [x] 1.3.2 前端版本常量 `packages/web/src/constants/version.ts`
 
 ## 2. 后端API实现
 
 ### 2.1 版本API路由
-- [x] 2.1.1 创建版本API路由文件 `packages/api/src/version/version-api.ts`
+- [x] 2.1.1 创建版本API路由文件 `packages/agent-service/src/version/version-api.ts`
 - [x] 2.1.2 实现获取版本信息接口 `GET /api/version`
 - [x] 2.1.3 实现版本升级接口 `POST /api/version/upgrade`
 - [x] 2.1.4 实现版本历史接口 `GET /api/version/history`
 
 ### 2.2 集成到主应用
-- [x] 2.2.1 在 `packages/api/src/main.ts` 中注册版本路由
+- [x] 2.2.1 在 `packages/agent-service/src/main.ts` 中注册版本路由
 - [x] 2.2.2 添加版本信息到应用启动日志
 - [x] 2.2.3 实现版本信息中间件
 

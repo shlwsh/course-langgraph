@@ -47,7 +47,7 @@ Ctrl+Shift+P → TypeScript: Select TypeScript Version
 ### 类型检查
 ```bash
 # API 包
-cd packages/api && bunx tsc --noEmit
+cd packages/agent-service && bunx tsc --noEmit
 
 # Web 包
 cd packages/web && bunx vue-tsc --noEmit
@@ -95,7 +95,7 @@ import ChatMessage from '@/components/ChatMessage.vue';
 ## 调试配置
 
 ### 调试 API 服务器
-1. 打开 `packages/api/src/main.ts`
+1. 打开 `packages/agent-service/src/main.ts`
 2. 按 `F5` 选择 "Debug API Server"
 3. 设置断点并开始调试
 

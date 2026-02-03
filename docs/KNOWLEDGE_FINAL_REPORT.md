@@ -265,7 +265,7 @@ class DocumentParserFactory {
 
 ### 后端核心代码 (21 个)
 ```
-packages/api/
+packages/agent-service/
 ├── migrations/
 │   ├── 001_create_knowledge_base_schema.sql      ✅ 数据库架构
 │   └── 001_rollback_knowledge_base_schema.sql    ✅ 回滚脚本
@@ -343,14 +343,14 @@ docs/
 bun install
 
 # 配置环境变量
-cp packages/api/.env.example packages/api/.env
+cp packages/agent-service/.env.example packages/agent-service/.env
 
 # 编辑 .env 文件，配置数据库和 Ollama
 ```
 
 ### 2. 执行数据库迁移
 ```bash
-cd packages/api
+cd packages/agent-service
 bun run scripts/migrate.ts up
 ```
 
@@ -367,7 +367,7 @@ ollama pull qllama/bge-reranker-v2-m3
 
 ### 4. 启动后端服务
 ```bash
-cd packages/api
+cd packages/agent-service
 bun run dev
 ```
 
@@ -541,7 +541,7 @@ bun run dev
 ### 使用文档
 - [快速开始](./KNOWLEDGE_QUICK_START.md) - 集成指南
 - [集成报告](./KNOWLEDGE_INTEGRATION.md) - 集成说明
-- [模块说明](../packages/api/src/knowledge/README.md) - API 文档
+- [模块说明](../packages/agent-service/src/knowledge/README.md) - API 文档
 
 ### 功能增强文档
 - [进度展示增强](./UPLOAD_PROGRESS_ENHANCEMENT.md) - 进度时间轴功能

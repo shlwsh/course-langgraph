@@ -62,7 +62,7 @@ const configFiles = [
   { path: '.vscode/launch.json', name: 'VSCode 调试配置' },
   { path: '.vscode/tasks.json', name: 'VSCode 任务配置' },
   { path: 'tsconfig.json', name: '根 tsconfig.json' },
-  { path: 'packages/api/tsconfig.json', name: 'API tsconfig.json' },
+  { path: 'packages/agent-service/tsconfig.json', name: 'API tsconfig.json' },
   { path: 'packages/web/tsconfig.json', name: 'Web tsconfig.json' },
 ];
 
@@ -87,7 +87,7 @@ for (const path of docFiles) {
 console.log('\n📦 检查 API 包类型...');
 try {
   const proc = Bun.spawnSync(['bunx', 'tsc', '--noEmit'], {
-    cwd: join(process.cwd(), 'packages/api'),
+    cwd: join(process.cwd(), 'packages/agent-service'),
     stderr: 'pipe',
     stdout: 'pipe'
   });

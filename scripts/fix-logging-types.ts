@@ -9,7 +9,7 @@ import * as path from 'path';
 console.log('开始修复类型错误...\n');
 
 // 1. 修复 pdf-parser.ts 缺少导入
-const pdfParserPath = path.join(process.cwd(), 'packages/api/src/knowledge/parsers/pdf-parser.ts');
+const pdfParserPath = path.join(process.cwd(), 'packages/agent-service/src/knowledge/parsers/pdf-parser.ts');
 let pdfContent = fs.readFileSync(pdfParserPath, 'utf-8');
 
 if (!pdfContent.includes("import { getKnowledgeLogger }")) {
@@ -26,7 +26,7 @@ if (!pdfContent.includes("import { getKnowledgeLogger }")) {
 
 // 2. 修复 search-service.ts 中的 datasetIds 类型错误
 // 需要将 datasetIds 改为 metadata 或者更新 LogContext 类型
-const searchServicePath = path.join(process.cwd(), 'packages/api/src/knowledge/search-service.ts');
+const searchServicePath = path.join(process.cwd(), 'packages/agent-service/src/knowledge/search-service.ts');
 let searchContent = fs.readFileSync(searchServicePath, 'utf-8');
 
 if (searchContent.includes("datasetIds: query.datasetIds?.join(',')")) {
@@ -42,7 +42,7 @@ if (searchContent.includes("datasetIds: query.datasetIds?.join(',')")) {
 }
 
 // 3. 修复 performance.ts 中的循环导入问题
-const performancePath = path.join(process.cwd(), 'packages/api/src/knowledge/utils/performance.ts');
+const performancePath = path.join(process.cwd(), 'packages/agent-service/src/knowledge/utils/performance.ts');
 let performanceContent = fs.readFileSync(performancePath, 'utf-8');
 
 if (performanceContent.includes("import { getKnowledgeLogger }")) {

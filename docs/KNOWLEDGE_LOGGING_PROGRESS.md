@@ -528,13 +528,13 @@ tail -20 logs/app.log
    - 最佳实践
 
 2. **核心工具类**:
-   - `packages/api/src/knowledge/utils/context.ts`
-   - `packages/api/src/knowledge/utils/performance.ts`
-   - `packages/api/src/knowledge/utils/knowledge-logger.ts`
+   - `packages/agent-service/src/knowledge/utils/context.ts`
+   - `packages/agent-service/src/knowledge/utils/performance.ts`
+   - `packages/agent-service/src/knowledge/utils/knowledge-logger.ts`
 
-3. **测试脚本**: `packages/api/test-knowledge-logger.ts`
+3. **测试脚本**: `packages/agent-service/test-knowledge-logger.ts`
    - 验证所有日志功能
-   - 运行命令: `cd packages/api && bun run test-knowledge-logger.ts`
+   - 运行命令: `cd packages/agent-service && bun run test-knowledge-logger.ts`
 
 ---
 

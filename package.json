@@ -5,7 +5,7 @@
         "packages/*"
     ],
     "scripts": {
-        "dev:api": "cd packages/api && bun run dev",
+        "dev:api": "cd packages/agent-service && bun run dev",
         "dev:web": "cd packages/web && bun run dev",
         "dev:knowledge": "cd packages/knowledge-service && bun run dev",
         "dev:mcp": "cd mcp-server-personnel && cargo run --release",
@@ -17,8 +17,8 @@
         "loadsession": "bun run scripts/session-tool.ts load",
         "updateproject": "bun run scripts/update-project.ts",
         "install:all": "bun install",
-        "typecheck": "cd packages/api && bunx tsc --noEmit && cd ../web && bunx vue-tsc --noEmit",
-        "typecheck:api": "cd packages/api && bunx tsc --noEmit",
+        "typecheck": "cd packages/agent-service && bunx tsc --noEmit && cd ../web && bunx vue-tsc --noEmit",
+        "typecheck:api": "cd packages/agent-service && bunx tsc --noEmit",
         "typecheck:web": "cd packages/web && bunx vue-tsc --noEmit",
         "verify:lsp": "bun run scripts/verify-lsp-config.ts",
         "lsp:summary": "bun run scripts/show-lsp-summary.ts",

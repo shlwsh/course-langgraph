@@ -65,7 +65,7 @@ curl http://localhost:11434/api/embeddings \
 
 ```bash
 # 运行 Ollama 测试脚本
-bun run packages/api/scripts/test-ollama.ts
+bun run packages/agent-service/scripts/test-ollama.ts
 
 # 应该显示所有测试通过
 ```
@@ -74,7 +74,7 @@ bun run packages/api/scripts/test-ollama.ts
 
 1. 启动 API 服务:
 ```bash
-cd packages/api
+cd packages/agent-service
 bun run dev
 ```
 
@@ -114,7 +114,7 @@ curl http://localhost:11434/api/embeddings \
 **解决方案**:
 
 **方案 A**: 增加超时时间
-在 `packages/api/src/knowledge/embedding-service.ts` 中增加超时：
+在 `packages/agent-service/src/knowledge/embedding-service.ts` 中增加超时：
 ```typescript
 const controller = new AbortController();
 const timeout = setTimeout(() => controller.abort(), 60000); // 60秒
@@ -175,7 +175,7 @@ ENABLE_RERANKER=false
 
 ### 1. 模型预热
 
-创建预热脚本 `packages/api/scripts/warmup-models.sh`:
+创建预热脚本 `packages/agent-service/scripts/warmup-models.sh`:
 
 ```bash
 #!/bin/bash
@@ -249,7 +249,7 @@ journalctl -u ollama -f
 ### 查看 API 日志
 
 ```bash
-tail -f packages/api/logs/app.log
+tail -f packages/agent-service/logs/app.log
 ```
 
 ### 监控资源使用
@@ -275,7 +275,7 @@ top -pid $(pgrep ollama)
 
 ```bash
 # 终端 1: 启动 API
-cd packages/api
+cd packages/agent-service
 bun run dev
 
 # 终端 2: 启动 Web
@@ -283,7 +283,7 @@ cd packages/web
 bun run dev
 
 # 终端 3: 监控日志
-tail -f packages/api/logs/app.log
+tail -f packages/agent-service/logs/app.log
 ```
 
 ## 测试清单

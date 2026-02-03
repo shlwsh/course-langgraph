@@ -3,7 +3,7 @@
  * 创建数据库并运行迁移
  * 
  * 使用方法:
- * bun run packages/api/scripts/init-database.ts
+ * bun run packages/agent-service/scripts/init-database.ts
  */
 
 import { Client } from 'pg';
@@ -76,7 +76,7 @@ async function main() {
         console.log('\n🔄 运行数据库迁移...');
         const migrationFile = resolve(
             process.cwd(),
-            'packages/api/migrations/001_create_knowledge_base_schema.sql'
+            'packages/agent-service/migrations/001_create_knowledge_base_schema.sql'
         );
 
         const migrationSQL = readFileSync(migrationFile, 'utf-8');
@@ -117,7 +117,7 @@ async function main() {
         console.log('\n' + '='.repeat(60));
         console.log('🎉 数据库初始化完成！');
         console.log('\n📊 下一步:');
-        console.log('   1. 运行系统状态检查: bun run packages/api/scripts/check-system-status.ts');
+        console.log('   1. 运行系统状态检查: bun run packages/agent-service/scripts/check-system-status.ts');
         console.log('   2. 启动 API 服务: bun run dev');
         console.log('');
 

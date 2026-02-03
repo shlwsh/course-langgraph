@@ -296,7 +296,7 @@ const weights = {
 ### 1. 安装依赖
 
 ```bash
-cd packages/api
+cd packages/agent-service
 bun add @langchain/ollama pdfjs-dist vectordb
 ```
 
@@ -317,7 +317,7 @@ ollama list
 ### 3. 初始化数据库
 
 ```bash
-cd packages/api
+cd packages/agent-service
 bun run scripts/migrate.ts up
 ```
 
@@ -429,7 +429,7 @@ RERANKER_TOP_K=20  // 10 → 20
 ## 🔗 相关文档
 
 - [快速开始指南](./KNOWLEDGE_QUICK_START.md)
-- [API 文档](../packages/api/src/knowledge/README.md)
+- [API 文档](../packages/agent-service/src/knowledge/README.md)
 - [扩展功能指南](./KNOWLEDGE_EXTENSION_GUIDE.md)
 - [集成报告](./KNOWLEDGE_INTEGRATION.md)
 

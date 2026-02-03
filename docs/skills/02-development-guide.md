@@ -111,7 +111,7 @@ export async function execute(params: MySkillParams): Promise<MySkillResult> {
 
 ```bash
 # 在项目根目录
-cd packages/api
+cd packages/agent-service
 bun run dev
 ```
 
@@ -470,7 +470,7 @@ export async function execute(params: any) {
 
 ### 4.1 在 tools.ts 中定义 Schema
 
-为了让 LLM 正确调用技能，需要在 `packages/api/src/agents/tools.ts` 中定义参数 schema：
+为了让 LLM 正确调用技能，需要在 `packages/agent-service/src/agents/tools.ts` 中定义参数 schema：
 
 ```typescript
 import { z } from "zod";
@@ -601,7 +601,7 @@ export async function execute(params: any) {
 
 ```bash
 # 查看 API 服务日志
-tail -f packages/api/logs/app.log
+tail -f packages/agent-service/logs/app.log
 
 # 或使用日志查看技能
 curl -X POST http://localhost:3000/agent/chat \
@@ -744,7 +744,7 @@ function handleError(error: Error) {
 
 **调试方法**：
 1. 在脚本中添加 `console.log`
-2. 查看 `packages/api/logs/app.log`
+2. 查看 `packages/agent-service/logs/app.log`
 3. 使用 Langfuse 查看完整追踪
 4. 编写单元测试独立验证逻辑
 

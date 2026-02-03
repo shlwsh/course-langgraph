@@ -99,7 +99,7 @@ bun-langgraph/
 
 ## 服务职责划分
 
-### 主 API 服务 (packages/api)
+### 主 API 服务 (packages/agent-service)
 - Agent 对话管理
 - 会话管理
 - 技能系统
@@ -236,7 +236,7 @@ cd packages/knowledge-service
 bun run dev
 
 # 启动主 API 服务
-cd packages/api
+cd packages/agent-service
 bun run dev
 
 # 启动前端服务

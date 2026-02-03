@@ -7,13 +7,13 @@
 确保已安装依赖：
 
 ```bash
-cd packages/api
+cd packages/agent-service
 bun install
 ```
 
 ### 2. 配置环境变量
 
-在 `packages/api/.env` 中添加：
+在 `packages/agent-service/.env` 中添加：
 
 ```bash
 # 预处理配置
@@ -105,13 +105,13 @@ const preprocessor = getQueryPreprocessor({
 ### 运行测试脚本
 
 ```bash
-bun run packages/api/src/knowledge/preprocessing/test-preprocessing.ts
+bun run packages/agent-service/src/knowledge/preprocessing/test-preprocessing.ts
 ```
 
 ### 运行示例
 
 ```bash
-bun run packages/api/src/knowledge/preprocessing/examples.ts
+bun run packages/agent-service/src/knowledge/preprocessing/examples.ts
 ```
 
 ## 📊 查看效果
@@ -205,10 +205,10 @@ expander.addSynonyms('容器', ['Docker', 'Container']);
 
 ## 📚 下一步
 
-- 阅读 [完整文档](../../packages/api/src/knowledge/preprocessing/README.md)
-- 查看 [使用示例](../../packages/api/src/knowledge/preprocessing/examples.ts)
+- 阅读 [完整文档](../../packages/agent-service/src/knowledge/preprocessing/README.md)
+- 查看 [使用示例](../../packages/agent-service/src/knowledge/preprocessing/examples.ts)
 - 了解 [设计文档](./design.md)
-- 查看 [API 文档](../../packages/api/KNOWLEDGE_API.md)
+- 查看 [API 文档](../../packages/agent-service/KNOWLEDGE_API.md)
 
 ## 💡 最佳实践
 
@@ -228,8 +228,8 @@ expander.addSynonyms('容器', ['Docker', 'Container']);
 
 ## 📞 获取帮助
 
-- 查看 [故障排查](../../packages/api/src/knowledge/preprocessing/README.md#故障排查)
-- 查看 [常见问题](../../packages/api/src/knowledge/preprocessing/README.md#常见问题)
+- 查看 [故障排查](../../packages/agent-service/src/knowledge/preprocessing/README.md#故障排查)
+- 查看 [常见问题](../../packages/agent-service/src/knowledge/preprocessing/README.md#常见问题)
 - 提交 Issue
 
 ---

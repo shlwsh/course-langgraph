@@ -37,11 +37,11 @@ File System → Loader → Parser → Executor → LangGraph Tools → Hono API
 **实现状态**: ✅ 完全实现
 
 **实现文件**:
-- `packages/api/src/skills/loader.ts` - 加载器
-- `packages/api/src/skills/parser.ts` - 解析器
-- `packages/api/src/skills/executor.ts` - 执行器
-- `packages/api/src/agents/tools.ts` - LangGraph 集成
-- `packages/api/src/agents/graph.ts` - Agent 工作流
+- `packages/agent-service/src/skills/loader.ts` - 加载器
+- `packages/agent-service/src/skills/parser.ts` - 解析器
+- `packages/agent-service/src/skills/executor.ts` - 执行器
+- `packages/agent-service/src/agents/tools.ts` - LangGraph 集成
+- `packages/agent-service/src/agents/graph.ts` - Agent 工作流
 
 **差异说明**: 
 - 设计中的"分发层"未实现（远程导入功能）
@@ -99,7 +99,7 @@ loadSkills(): Promise<Skill[]>
 
 **实现状态**: ✅ 完全实现
 
-**实现文件**: `packages/api/src/skills/loader.ts`
+**实现文件**: `packages/agent-service/src/skills/loader.ts`
 
 **差异说明**:
 - 实现了三种加载模式（设计中只提到两种）
@@ -123,7 +123,7 @@ parseSkillDefinition(skillPath: string): ParsedSkill
 
 **实现状态**: ✅ 完全实现
 
-**实现文件**: `packages/api/src/skills/parser.ts`
+**实现文件**: `packages/agent-service/src/skills/parser.ts`
 
 **差异说明**:
 - 实现了简单的 YAML 解析器（未使用 js-yaml 库）
@@ -147,7 +147,7 @@ export async function executeSkill(
 
 **实现状态**: ✅ 完全实现
 
-**实现文件**: `packages/api/src/skills/executor.ts`
+**实现文件**: `packages/agent-service/src/skills/executor.ts`
 
 **差异说明**:
 - 增加了 `RunnableConfig` 支持（用于 LangChain 追踪）
@@ -179,8 +179,8 @@ const graph = new StateGraph(AgentState)
 **实现状态**: ✅ 完全实现
 
 **实现文件**: 
-- `packages/api/src/agents/tools.ts`
-- `packages/api/src/agents/graph.ts`
+- `packages/agent-service/src/agents/tools.ts`
+- `packages/agent-service/src/agents/graph.ts`
 
 **差异说明**:
 - 实现了 Supervisor 模式（设计中未明确）
@@ -248,7 +248,7 @@ const IGNORED_DIRS = ['.git', 'node_modules', 'dist', 'build', '.next', 'target'
 
 **实现建议**:
 ```typescript
-// packages/api/src/routes/skills.ts
+// packages/agent-service/src/routes/skills.ts
 
 app.post('/skills/import', async (c) => {
     const { gitUrl } = await c.req.json();
@@ -305,7 +305,7 @@ permissions:
 
 **实现建议**:
 ```typescript
-// packages/api/src/skills/permissions.ts
+// packages/agent-service/src/skills/permissions.ts
 
 export type Permission =
     | 'file_read'
@@ -360,7 +360,7 @@ export async function executeSkill(skill: Skill, params: any) {
 
 **方案 1: Worker 隔离（推荐）**
 ```typescript
-// packages/api/src/skills/sandbox-worker.ts
+// packages/agent-service/src/skills/sandbox-worker.ts
 
 import { parentPort, workerData } from 'worker_threads';
 
@@ -385,7 +385,7 @@ runSkill();
 ```
 
 ```typescript
-// packages/api/src/skills/sandbox.ts
+// packages/agent-service/src/skills/sandbox.ts
 
 import { Worker } from 'worker_threads';
 
@@ -420,7 +420,7 @@ export async function executeSandboxed(
 
 **方案 2: Docker 隔离（高安全）**
 ```typescript
-// packages/api/src/skills/docker-sandbox.ts
+// packages/agent-service/src/skills/docker-sandbox.ts
 
 export async function executeInDocker(
     scriptPath: string,
@@ -464,7 +464,7 @@ export async function executeInDocker(
 
 **实现建议**:
 ```typescript
-// packages/api/src/skills/signature.ts
+// packages/agent-service/src/skills/signature.ts
 
 import crypto from 'crypto';
 import fs from 'fs';
@@ -519,7 +519,7 @@ export function verifySkillSignature(
 
 **实现建议**:
 ```typescript
-// packages/api/src/skills/watcher.ts
+// packages/agent-service/src/skills/watcher.ts
 
 import { watch } from 'fs';
 

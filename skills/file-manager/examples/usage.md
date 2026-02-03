@@ -44,7 +44,7 @@ my-langgraph-app/
   "skill": "file-manager",
   "params": {
     "action": "ls",
-    "path": "packages/api/src",
+    "path": "packages/agent-service/src",
     "detailed": true
   }
 }
@@ -53,7 +53,7 @@ my-langgraph-app/
 **返回结果**:
 ```json
 {
-  "path": "/path/to/packages/api/src",
+  "path": "/path/to/packages/agent-service/src",
   "totalItems": 5,
   "items": [
     {

@@ -1,9 +1,9 @@
 
-import { TraceAnalyzer } from "../packages/api/src/monitor/analyzer";
-import { config } from "../packages/api/src/config";
+import { TraceAnalyzer } from "../packages/agent-service/src/monitor/analyzer";
+import { config } from "../packages/agent-service/src/config";
 
 async function main() {
-    const tracePath = "packages/api/logs/traces.jsonl";
+    const tracePath = "packages/agent-service/logs/traces.jsonl";
     console.log("Trace path:", tracePath);
     const analyzer = new TraceAnalyzer(tracePath);
     const traces = await analyzer.getAllTraces();

@@ -35,7 +35,7 @@ bun run verify:lsp
 
 ### 2. 测试 LSP 功能
 
-打开 `packages/api/src/main.ts` 并测试：
+打开 `packages/agent-service/src/main.ts` 并测试：
 
 - **类型提示**：鼠标悬停在变量上查看类型
 - **跳转定义**：按 `F12` 跳转到定义
@@ -91,7 +91,7 @@ bun run typecheck:web
 
 ## 路径别名
 
-### API 包 (`packages/api`)
+### API 包 (`packages/agent-service`)
 
 ```typescript
 import { config } from '@/config';           // src/config
@@ -200,7 +200,7 @@ bun run clean              # 清理端口
 - `.vscode/launch.json` - 调试配置
 - `.vscode/tasks.json` - 构建任务
 - `tsconfig.json` - 根 TypeScript 配置
-- `packages/api/tsconfig.json` - API 包配置
+- `packages/agent-service/tsconfig.json` - API 包配置
 - `packages/web/tsconfig.json` - Web 包配置
 
 ## 技术栈

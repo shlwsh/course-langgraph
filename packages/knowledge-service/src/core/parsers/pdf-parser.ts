@@ -6,6 +6,7 @@
 
 import type { DocumentParser, ParsedDocument, DocumentSection, StructureType } from '../types';
 import * as fs from 'fs';
+import * as path from 'path';
 import { getKnowledgeLogger } from '../utils/knowledge-logger';
 
 export class PDFParser implements DocumentParser {
@@ -16,7 +17,7 @@ export class PDFParser implements DocumentParser {
     }
 
 
-    async parse(content: string | Buffer, filename: string): Promise<ParsedDocument> {
+    async parse(content: string | Buffer, filename?: string): Promise<ParsedDocument> {
         const logger = getKnowledgeLogger();
         logger.setContext({ operation: 'parse_pdf' });
 
@@ -33,15 +34,27 @@ export class PDFParser implements DocumentParser {
 
             // 确保 content 是 Uint8Array
             let uint8Array: Uint8Array;
+            let actualFilename = filename;
+            
             if (Buffer.isBuffer(content)) {
                 uint8Array = new Uint8Array(content);
+                if (!actualFilename) {
+                    actualFilename = 'document.pdf';
+                }
             } else if (typeof content === 'string') {
                 if (fs.existsSync(content)) {
                     const buffer = fs.readFileSync(content);
                     uint8Array = new Uint8Array(buffer);
+                    // 如果 content 是文件路径，从路径中提取文件名
+                    if (!actualFilename) {
+                        actualFilename = path.basename(content);
+                    }
                 } else {
                     const buffer = Buffer.from(content, 'utf-8');
                     uint8Array = new Uint8Array(buffer);
+                    if (!actualFilename) {
+                        actualFilename = 'document.pdf';
+                    }
                 }
             } else {
                 throw new Error('Invalid content type for PDF parser');
@@ -49,7 +62,7 @@ export class PDFParser implements DocumentParser {
 
             // 加载 PDF 文档
             logger.startTimer('pdf_load');
-            logger.debug('加载 PDF 文档', { filename, size: uint8Array.length });
+            logger.debug('加载 PDF 文档', { filename: actualFilename, size: uint8Array.length });
             const loadingTask = pdfjsLib.getDocument({
                 data: uint8Array,
                 useWorkerFetch: false,
@@ -62,7 +75,7 @@ export class PDFParser implements DocumentParser {
             const loadMetrics = logger.endTimer('pdf_load');
 
             logger.info('PDF 加载成功', {
-                filename,
+                filename: actualFilename,
                 pages: numPages,
                 size: uint8Array.length,
                 ...loadMetrics,
@@ -79,15 +92,19 @@ export class PDFParser implements DocumentParser {
                 // 记录进度（每5页记录一次）
                 if (i % 5 === 0 || i === numPages - 1) {
                     const progress = Math.floor(((i + 1) / numPages) * 100);
-                    logger.logParsing('pdf', filename, progress);
+                    logger.logParsing('pdf', actualFilename, progress);
                 }
 
                 logger.startTimer(`pdf_page_${i + 1}`);
                 const page = await pdfDocument.getPage(i + 1);
                 const textContent = await page.getTextContent();
-                const pageText = textContent.items
+                let pageText = textContent.items
                     .map((item: any) => item.str)
                     .join(' ');
+                
+                // 清理不支持的 Unicode 字符
+                pageText = this.sanitizeText(pageText);
+                
                 const pageMetrics = logger.endTimer(`pdf_page_${i + 1}`);
 
                 if (pageText.trim()) {
@@ -150,7 +167,7 @@ export class PDFParser implements DocumentParser {
             return {
                 content: fullText.trim(),
                 metadata: {
-                    title: pdfInfo.Title || filename.replace('.pdf', ''),
+                    title: pdfInfo.Title || path.basename(actualFilename || 'document.pdf', '.pdf'),
                     author: pdfInfo.Author,
                     subject: pdfInfo.Subject,
                     creator: pdfInfo.Creator,
@@ -164,7 +181,7 @@ export class PDFParser implements DocumentParser {
                 },
                 structure: {
                     type: 'document',
-                    title: pdfInfo.Title || filename.replace('.pdf', ''),
+                    title: pdfInfo.Title || path.basename(actualFilename || 'document.pdf', '.pdf'),
                     sections,
                 },
                 chunks: [],  // 将在后续处理中生成
@@ -172,7 +189,7 @@ export class PDFParser implements DocumentParser {
         } catch (error: any) {
             logger.endTimer('pdf_parse');
             logger.error('PDF 解析失败', {
-                filename,
+                filename: filename || 'unknown',
                 error: error.message,
                 stack: error.stack,
             });
@@ -181,6 +198,25 @@ export class PDFParser implements DocumentParser {
             });
             throw new Error(`PDF parsing failed: ${error.message}`);
         }
+    }
+
+    /**
+     * 清理文本中不支持的 Unicode 字符
+     * PostgreSQL 不支持某些 Unicode 转义序列，需要过滤
+     */
+    private sanitizeText(text: string): string {
+        return text
+            // 移除空字符 (NULL)
+            .replace(/\u0000/g, '')
+            // 移除其他控制字符（保留换行、制表符等常用字符）
+            .replace(/[\u0001-\u0008\u000B-\u000C\u000E-\u001F\u007F-\u009F]/g, '')
+            // 移除 Unicode 私有使用区字符
+            .replace(/[\uE000-\uF8FF]/g, '')
+            // 移除无效的 UTF-16 代理对
+            .replace(/[\uD800-\uDFFF]/g, '')
+            // 规范化空白字符
+            .replace(/\s+/g, ' ')
+            .trim();
     }
 
     /**

@@ -91,7 +91,7 @@ function parseVersion(versionString: string): VersionInfo {
 
 ### 4.1 后端文件结构
 ```
-packages/api/src/
+packages/agent-service/src/
 ├── version/
 │   ├── version-manager.ts     # 版本管理核心逻辑
 │   ├── version-storage.ts     # 版本存储操作

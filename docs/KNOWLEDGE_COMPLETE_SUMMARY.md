@@ -23,9 +23,9 @@
 - **统一接口**: 所有解析器实现 `DocumentParser` 接口
 
 **关键文件**:
-- `packages/api/src/knowledge/parsers/pdf-parser.ts`
-- `packages/api/src/knowledge/parsers/docx-parser.ts`
-- `packages/api/src/knowledge/parser.ts`
+- `packages/agent-service/src/knowledge/parsers/pdf-parser.ts`
+- `packages/agent-service/src/knowledge/parsers/docx-parser.ts`
+- `packages/agent-service/src/knowledge/parser.ts`
 
 ### 3. 数据源同步 ✅
 - **Notion 同步**: 支持 Database 和 Page，自动转 Markdown
@@ -34,9 +34,9 @@
 - **状态跟踪**: 记录同步结果和错误信息
 
 **关键文件**:
-- `packages/api/src/knowledge/sync/notion-service.ts`
-- `packages/api/src/knowledge/sync/web-crawler.ts`
-- `packages/api/src/knowledge/sync/scheduler.ts`
+- `packages/agent-service/src/knowledge/sync/notion-service.ts`
+- `packages/agent-service/src/knowledge/sync/web-crawler.ts`
+- `packages/agent-service/src/knowledge/sync/scheduler.ts`
 
 ### 4. 向量搜索优化 ✅
 - **向量嵌入**: OpenAI text-embedding-ada-002 (1536维)
@@ -45,9 +45,9 @@
 - **自动生成**: 文档处理时自动生成向量嵌入
 
 **关键文件**:
-- `packages/api/src/knowledge/embedding-service.ts`
-- `packages/api/src/knowledge/repository.ts` (新增向量方法)
-- `packages/api/src/knowledge/document-service.ts` (集成向量生成)
+- `packages/agent-service/src/knowledge/embedding-service.ts`
+- `packages/agent-service/src/knowledge/repository.ts` (新增向量方法)
+- `packages/agent-service/src/knowledge/document-service.ts` (集成向量生成)
 
 ### 5. 数据源配置 ✅
 - **类型定义**: 支持 file_upload、notion、web_crawl、api
@@ -55,8 +55,8 @@
 - **同步触发**: 手动和自动同步支持
 
 **关键文件**:
-- `packages/api/src/knowledge/types.ts` (DataSourceConfig)
-- `packages/api/src/knowledge/datasource-api.ts`
+- `packages/agent-service/src/knowledge/types.ts` (DataSourceConfig)
+- `packages/agent-service/src/knowledge/datasource-api.ts`
 
 ## 技术栈
 

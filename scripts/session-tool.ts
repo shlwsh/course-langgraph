@@ -3,9 +3,9 @@
  * 支持会话总结保存和加载
  */
 
-import { logger, config } from "../packages/api/src/config/index";
-import { getLocalISOTime } from "../packages/api/src/utils/helpers";
-import { llm } from "../packages/api/src/config/model";
+import { logger, config } from "../packages/agent-service/src/config/index";
+import { getLocalISOTime } from "../packages/agent-service/src/utils/helpers";
+import { llm } from "../packages/agent-service/src/config/model";
 import { HumanMessage } from "@langchain/core/messages";
 import * as fs from "fs";
 import * as path from "path";

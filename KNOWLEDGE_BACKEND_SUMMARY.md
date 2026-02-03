@@ -31,7 +31,7 @@
 - ✅ **自动初始化**: 启动时自动创建数据目录和文件
 - ✅ **日志记录**: 所有操作都有详细日志
 
-**数据存储位置**: `packages/api/data/knowledge/datasets.json`
+**数据存储位置**: `packages/agent-service/data/knowledge/datasets.json`
 
 ### 3. API 路由 (`src/knowledge/api.ts`)
 
@@ -247,14 +247,14 @@ GET /api/datasets
 ## 文件清单
 
 新增文件：
-1. `packages/api/src/knowledge/types.ts` - 数据模型
-2. `packages/api/src/knowledge/service.ts` - 服务层
-3. `packages/api/src/knowledge/api.ts` - API 路由
-4. `packages/api/data/knowledge/datasets.json` - 数据文件
-5. `packages/api/KNOWLEDGE_API.md` - API 文档
+1. `packages/agent-service/src/knowledge/types.ts` - 数据模型
+2. `packages/agent-service/src/knowledge/service.ts` - 服务层
+3. `packages/agent-service/src/knowledge/api.ts` - API 路由
+4. `packages/agent-service/data/knowledge/datasets.json` - 数据文件
+5. `packages/agent-service/KNOWLEDGE_API.md` - API 文档
 
 修改文件：
-1. `packages/api/src/main.ts` - 集成知识库 API
+1. `packages/agent-service/src/main.ts` - 集成知识库 API
 
 ## 总结
 

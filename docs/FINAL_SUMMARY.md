@@ -140,7 +140,7 @@ RERANKER_MODEL=qllama/bge-reranker-v2-m3:latest
 
 1. **重启 API 服务**
 ```bash
-cd packages/api
+cd packages/agent-service
 bun run dev
 ```
 
@@ -261,14 +261,14 @@ curl http://localhost:11434/api/embeddings \
 - [搜索进度可视化](./KNOWLEDGE_SEARCH_PROGRESS.md)
 
 ### 脚本
-- `packages/api/scripts/init-database.ts`
-- `packages/api/scripts/check-system-status.ts`
-- `packages/api/scripts/test-ollama.ts`
-- `packages/api/test-stream-search.ts`
+- `packages/agent-service/scripts/init-database.ts`
+- `packages/agent-service/scripts/check-system-status.ts`
+- `packages/agent-service/scripts/test-ollama.ts`
+- `packages/agent-service/test-stream-search.ts`
 
 ### 配置
 - `.env` - 环境变量配置
-- `packages/api/migrations/001_create_knowledge_base_schema.sql` - 数据库迁移
+- `packages/agent-service/migrations/001_create_knowledge_base_schema.sql` - 数据库迁移
 
 ## 联系支持
 

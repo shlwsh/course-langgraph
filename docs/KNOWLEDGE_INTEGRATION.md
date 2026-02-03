@@ -90,7 +90,7 @@
 ### 方法 1: TypeScript 集成测试
 
 ```bash
-cd packages/api
+cd packages/agent-service
 bun run src/knowledge/test.ts
 ```
 
@@ -150,7 +150,7 @@ bun run src/knowledge/test.ts
 ### 方法 2: Bash API 测试
 
 ```bash
-cd packages/api
+cd packages/agent-service
 bash scripts/test-api.sh
 ```
 
@@ -292,7 +292,7 @@ WHERE to_tsvector('english', content) @@ plainto_tsquery('english', 'test');
 curl http://localhost:3000/health
 
 # 查看日志
-tail -f packages/api/logs/*.log
+tail -f packages/agent-service/logs/*.log
 
 # 重启服务器
 bun run dev:api

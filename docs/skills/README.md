@@ -245,7 +245,7 @@ curl -X POST http://localhost:3000/agent/chat \
 export SKILL_DEBUG=true
 
 # 查看日志
-tail -f packages/api/logs/app.log
+tail -f packages/agent-service/logs/app.log
 ```
 
 ## 📝 示例代码

@@ -3,7 +3,7 @@
  * 检查数据库表、向量库、嵌入模型、排序模型等是否正常
  * 
  * 使用方法:
- * bun run packages/api/scripts/check-system-status.ts
+ * bun run packages/agent-service/scripts/check-system-status.ts
  */
 
 import { Pool } from 'pg';
@@ -403,7 +403,7 @@ async function checkLanceDB() {
         const fs = await import('fs');
         const path = await import('path');
         
-        const lancedbPath = path.resolve(process.cwd(), 'packages/api/data/lancedb');
+        const lancedbPath = path.resolve(process.cwd(), 'packages/agent-service/data/lancedb');
         
         if (fs.existsSync(lancedbPath)) {
             const files = fs.readdirSync(lancedbPath);

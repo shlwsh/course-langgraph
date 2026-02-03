@@ -335,7 +335,7 @@ interface LogViewerParams {
 
 ### 注意事项
 
-1. 日志文件位置：`packages/api/logs/app.log`
+1. 日志文件位置：`packages/agent-service/logs/app.log`
 2. 如果日志文件不存在，会返回错误提示
 3. 大型日志文件可能需要较长读取时间
 

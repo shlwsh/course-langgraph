@@ -137,7 +137,7 @@ docs/
 ├── KNOWLEDGE_SEARCH_PROGRESS.md      # 技术文档（5000+ 字）
 └── SEARCH_PROGRESS_USAGE.md          # 使用指南（3000+ 字）
 
-packages/api/
+packages/agent-service/
 ├── test-stream-search.ts             # 测试脚本（300+ 行）
 └── src/knowledge/
     ├── api.ts                        # 修改：新增流式 API
@@ -151,8 +151,8 @@ CHANGELOG_SEARCH_VISUALIZATION.md     # 本文件
 
 #### 修改文件
 
-- `packages/api/src/knowledge/api.ts` (+50 行)
-- `packages/api/src/knowledge/search-service.ts` (+400 行)
+- `packages/agent-service/src/knowledge/api.ts` (+50 行)
+- `packages/agent-service/src/knowledge/search-service.ts` (+400 行)
 - `packages/web/src/views/KnowledgeSearchView.vue` (完全重写，800+ 行)
 
 **总代码量**: 约 1250+ 行  
@@ -193,7 +193,7 @@ const reader = response.body?.getReader();
 
 ```bash
 # 运行测试脚本
-bun run packages/api/test-stream-search.ts
+bun run packages/agent-service/test-stream-search.ts
 ```
 
 ### 📈 性能指标
@@ -238,7 +238,7 @@ bun run packages/api/test-stream-search.ts
 
 ```bash
 # 运行流式搜索测试
-bun run packages/api/test-stream-search.ts
+bun run packages/agent-service/test-stream-search.ts
 
 # 自定义测试参数
 # 编辑 test-stream-search.ts 中的 searchQuery
@@ -311,7 +311,7 @@ PREPROCESS_ENTITY_RECOGNITION=true
    - 常见问题
    - 性能指标
 
-3. **[测试脚本](./packages/api/test-stream-search.ts)**
+3. **[测试脚本](./packages/agent-service/test-stream-search.ts)**
    - 完整的测试示例
    - 事件处理演示
    - 结果展示

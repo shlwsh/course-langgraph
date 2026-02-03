@@ -393,7 +393,7 @@ const debouncedRefresh = debounce(refreshDocuments, 1000);
 ## 相关文件
 
 - `packages/web/src/views/DocumentsView.vue` - 主视图组件
-- `packages/api/src/knowledge/api.ts` - 后端 API（需添加下载端点）
+- `packages/agent-service/src/knowledge/api.ts` - 后端 API（需添加下载端点）
 
 ## 更新日志
 

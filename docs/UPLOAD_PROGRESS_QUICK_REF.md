@@ -53,7 +53,7 @@
 
 ### 调整超时时间
 
-编辑 `packages/api/src/knowledge/document-service.ts`:
+编辑 `packages/agent-service/src/knowledge/document-service.ts`:
 
 ```typescript
 const embeddings = await embeddingService.embedBatch(texts, {
@@ -65,7 +65,7 @@ const embeddings = await embeddingService.embedBatch(texts, {
 
 ### 调整批次大小
 
-编辑 `packages/api/src/knowledge/document-service.ts`:
+编辑 `packages/agent-service/src/knowledge/document-service.ts`:
 
 ```typescript
 const BATCH_SIZE = 5;  // 改为每批 5 个
@@ -94,7 +94,7 @@ A: 不会。文档仍会保存，但向量搜索功能不可用。可以稍后�
 ## 技术支持
 
 如遇问题，请查看：
-1. 后端日志: `packages/api/logs/app.log`
+1. 后端日志: `packages/agent-service/logs/app.log`
 2. 浏览器控制台
 3. 错误堆栈跟踪
 4. Ollama 服务状态: `ollama list`

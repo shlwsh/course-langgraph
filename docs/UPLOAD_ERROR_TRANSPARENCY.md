@@ -52,7 +52,7 @@
 #### 1. EmbeddingService 增强
 
 ```typescript
-// packages/api/src/knowledge/embedding-service.ts
+// packages/agent-service/src/knowledge/embedding-service.ts
 
 export interface EmbeddingOptions {
     timeout?: number;      // 超时时间（毫秒），默认 60000
@@ -70,7 +70,7 @@ private async withRetry<T>(fn: () => Promise<T>, operation: string, options: Emb
 #### 2. DocumentService 批量处理
 
 ```typescript
-// packages/api/src/knowledge/document-service.ts
+// packages/agent-service/src/knowledge/document-service.ts
 
 // 分批处理向量嵌入
 const BATCH_SIZE = 10;
@@ -295,9 +295,9 @@ Ollama 首次调用模型时需要加载到内存，可能需要 10-30 秒：
 ## 相关文件
 
 ### 后端文件
-- `packages/api/src/knowledge/embedding-service.ts` - 嵌入服务（超时和重试）
-- `packages/api/src/knowledge/document-service.ts` - 文档服务（批量处理）
-- `packages/api/src/knowledge/utils/progress-manager.ts` - 进度管理器
+- `packages/agent-service/src/knowledge/embedding-service.ts` - 嵌入服务（超时和重试）
+- `packages/agent-service/src/knowledge/document-service.ts` - 文档服务（批量处理）
+- `packages/agent-service/src/knowledge/utils/progress-manager.ts` - 进度管理器
 
 ### 前端文件
 - `packages/web/src/components/UploadTimeline.vue` - 进度时间轴组件

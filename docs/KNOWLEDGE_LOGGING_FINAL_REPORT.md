@@ -10,17 +10,17 @@
 ### 1. 核心工具类创建（3个文件）
 
 #### 1.1 上下文管理
-- **文件**: `packages/api/src/knowledge/utils/context.ts`
+- **文件**: `packages/agent-service/src/knowledge/utils/context.ts`
 - **状态**: ✅ 完成
 - **功能**: AsyncLocalStorage 实现请求级别上下文传递
 
 #### 1.2 性能监控
-- **文件**: `packages/api/src/knowledge/utils/performance.ts`
+- **文件**: `packages/agent-service/src/knowledge/utils/performance.ts`
 - **状态**: ✅ 完成（已修复循环导入）
 - **功能**: 性能计时器和监控装饰器
 
 #### 1.3 知识库日志记录器
-- **文件**: `packages/api/src/knowledge/utils/knowledge-logger.ts`
+- **文件**: `packages/agent-service/src/knowledge/utils/knowledge-logger.ts`
 - **状态**: ✅ 完成（已修复 type-only 导入）
 - **功能**: 专用日志记录器，提供上下文管理和专用日志方法
 
@@ -29,7 +29,7 @@
 ### 2. 服务模块日志集成（3个模块）
 
 #### 2.1 搜索服务
-- **文件**: `packages/api/src/knowledge/search-service.ts`
+- **文件**: `packages/agent-service/src/knowledge/search-service.ts`
 - **状态**: ✅ 完成（已修复 datasetIds 类型错误）
 - **日志覆盖**:
   - ✅ 搜索请求开始/完成
@@ -43,7 +43,7 @@
   - ✅ 错误处理
 
 #### 2.2 Embedding 服务
-- **文件**: `packages/api/src/knowledge/embedding-service.ts`
+- **文件**: `packages/agent-service/src/knowledge/embedding-service.ts`
 - **状态**: ✅ 完成
 - **日志覆盖**:
   - ✅ 单个文本嵌入
@@ -54,7 +54,7 @@
   - ✅ 错误处理
 
 #### 2.3 PDF 解析器
-- **文件**: `packages/api/src/knowledge/parsers/pdf-parser.ts`
+- **文件**: `packages/agent-service/src/knowledge/parsers/pdf-parser.ts`
 - **状态**: ✅ 完成（已修复导入）
 - **日志覆盖**:
   - ✅ PDF 加载开始/完成
@@ -80,7 +80,7 @@
 - **内容**: 已完成模块、待集成模块、集成统计
 
 #### 3.3 测试脚本
-- **文件**: `packages/api/test-knowledge-logger.ts`
+- **文件**: `packages/agent-service/test-knowledge-logger.ts`
 - **状态**: ✅ 完成并验证通过
 - **覆盖**: 10项功能测试
 
@@ -207,7 +207,7 @@ tail -f logs/app.log | grep "duration"
 
 ```bash
 # 运行测试脚本
-cd packages/api && bun run test-knowledge-logger.ts
+cd packages/agent-service && bun run test-knowledge-logger.ts
 
 # 查看测试输出
 tail -20 logs/app.log
@@ -225,7 +225,7 @@ tail -20 logs/app.log
 - **影响**: 无（脚本功能正常）
 
 ### 2. 测试脚本的 IDE 错误
-- **文件**: `packages/api/test-knowledge-logger.ts`
+- **文件**: `packages/agent-service/test-knowledge-logger.ts`
 - **问题**: String.repeat() 等方法的类型错误
 - **状态**: ⚠️ 不影响使用（脚本已成功执行）
 - **原因**: tsconfig 的 lib 配置问题

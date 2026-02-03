@@ -20,7 +20,7 @@ console.log('  ✓ .vscode/settings.json       - TypeScript/JavaScript/Vue LSP �
 console.log('  ✓ .vscode/extensions.json     - 推荐扩展列表（7 个）');
 console.log('  ✓ .vscode/launch.json         - 调试配置（4 个）');
 console.log('  ✓ .vscode/tasks.json          - 构建任务（7 个）');
-console.log('  ✓ packages/api/tsconfig.json  - API 包配置（增强）');
+console.log('  ✓ packages/agent-service/tsconfig.json  - API 包配置（增强）');
 console.log('  ✓ packages/web/tsconfig.json  - Web 包配置（调整）\n');
 
 console.log('📚 已创建的文档：');
@@ -54,7 +54,7 @@ console.log('   - 安装推荐扩展（右下角提示）');
 console.log('   - 选择工作区 TypeScript 版本（点击右下角版本号）\n');
 
 console.log('3. 测试 LSP 功能：');
-console.log('   - 打开 packages/api/src/main.ts');
+console.log('   - 打开 packages/agent-service/src/main.ts');
 console.log('   - 鼠标悬停查看类型');
 console.log('   - 按 F12 跳转到定义');
 console.log('   - 按 Shift+F12 查找引用');

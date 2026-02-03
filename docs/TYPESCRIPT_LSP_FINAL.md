@@ -87,7 +87,7 @@ TypeScript Language Server Protocol (LSP) 已为本项目完全配置、测试�
 ### TypeScript 配置
 ```
 tsconfig.json                      # 根配置（项目引用）
-packages/api/tsconfig.json         # API 包配置（5 个路径别名）
+packages/agent-service/tsconfig.json         # API 包配置（5 个路径别名）
 packages/web/tsconfig.json         # Web 包配置（Vue 支持）
 ```
 
@@ -134,7 +134,7 @@ bun run verify:lsp
 4. 选择工作区 TypeScript 版本（点击右下角版本号）
 
 ### 3️⃣ 测试功能
-打开 `packages/api/src/main.ts`：
+打开 `packages/agent-service/src/main.ts`：
 - 鼠标悬停 → 查看类型信息 ✅
 - 按 F12 → 跳转到定义 ✅
 - 按 Shift+F12 → 查找所有引用 ✅
@@ -145,7 +145,7 @@ bun run verify:lsp
 
 ## 📚 路径别名配置
 
-### API 包（packages/api）
+### API 包（packages/agent-service）
 ```typescript
 import { config } from '@/config';                    // → src/config
 import { llm } from '@config/model';                  // → src/config/model
@@ -243,7 +243,7 @@ bun run dev:web         # 仅启动 Web 服务
 ✓ VSCode 调试配置: .vscode/launch.json 存在
 ✓ VSCode 任务配置: .vscode/tasks.json 存在
 ✓ 根 tsconfig.json: tsconfig.json 存在
-✓ API tsconfig.json: packages/api/tsconfig.json 存在
+✓ API tsconfig.json: packages/agent-service/tsconfig.json 存在
 ✓ Web tsconfig.json: packages/web/tsconfig.json 存在
 ✓ 文档: docs/TYPESCRIPT_LSP_GUIDE.md 存在
 ✓ 文档: docs/TYPESCRIPT_LSP_QUICK_REF.md 存在
@@ -315,12 +315,12 @@ Ctrl+Shift+P → TypeScript: Restart TS Server
 - `scripts/show-lsp-summary.ts`
 - `scripts/lsp-done.ts`
 - `package.json`（添加依赖和命令）
-- `packages/api/package.json`（添加依赖）
+- `packages/agent-service/package.json`（添加依赖）
 
 ### 修改文件（5 个）
-- `packages/api/tsconfig.json` - 添加路径映射和严格选项
+- `packages/agent-service/tsconfig.json` - 添加路径映射和严格选项
 - `packages/web/tsconfig.json` - 调整严格选项
-- `packages/api/src/config/health-check.ts` - 修复模板字符串语法错误
+- `packages/agent-service/src/config/health-check.ts` - 修复模板字符串语法错误
 - `README.md` - 添加 TypeScript 开发部分
 - `CLAUDE.md` - 添加文档链接
 

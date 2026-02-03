@@ -296,6 +296,8 @@
 <script setup lang="ts">
 import { ref, onMounted, computed } from 'vue'
 import { Search, X, Loader, Database, FileSearch, FileText, Activity, CheckCircle, AlertCircle, Clock } from 'lucide-vue-next'
+import { useRoute } from 'vue-router'
+import { API_BASE } from '../config/api'
 
 interface Dataset {
   id: string
@@ -361,7 +363,7 @@ const recallMethods = ref<RecallMethod[]>([])
 // 获取知识库列表
 const fetchDatasets = async () => {
   try {
-    const response = await fetch('/api/datasets')
+    const response = await fetch(`${API_BASE}/datasets`)
     const data = await response.json()
     if (data.success) {
       datasets.value = data.data.datasets || []
@@ -405,7 +407,7 @@ const performSearch = async () => {
   const startTime = Date.now()
 
   try {
-    const response = await fetch('/api/search/stream', {
+    const response = await fetch(`${API_BASE}/search/stream`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({

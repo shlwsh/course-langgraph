@@ -74,7 +74,7 @@ bun run dev
 使用提供的测试脚本验证流式搜索功能：
 
 ```bash
-bun run packages/api/test-stream-search.ts
+bun run packages/agent-service/test-stream-search.ts
 ```
 
 测试脚本会：
@@ -275,5 +275,5 @@ A: 目前权重是自动配置的：
 ## 相关文档
 
 - [详细技术文档](./KNOWLEDGE_SEARCH_PROGRESS.md)
-- [查询预处理模块](../packages/api/src/knowledge/preprocessing/README.md)
+- [查询预处理模块](../packages/agent-service/src/knowledge/preprocessing/README.md)
 - [知识库架构](./KNOWLEDGE_RETRIEVAL_ARCHITECTURE.md)
