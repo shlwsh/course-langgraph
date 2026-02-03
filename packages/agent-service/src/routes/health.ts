@@ -101,31 +101,109 @@ health.get('/readiness', async (c) => {
  * GET /health
  * 
  * 提供向后兼容的健康检查接口
- * 行为与就绪探针相同
+ * 返回详细的健康检查结果，用于前端展示
  */
 health.get('/', async (c) => {
     try {
         logger.debug('通用健康检查');
 
         const healthCheckService = getHealthCheckService();
-        const result = await healthCheckService.check();
+        
+        // 执行完整的健康检查
+        const results = await healthCheckService.checkAll({
+            skipApiCheck: true,  // 跳过 API 自检
+            skipKnowledgeCheck: false,
+            skipMcpCheck: false
+        });
 
-        const statusCode = result.status === 'healthy' ? 200 : 503;
+        // 统计各状态数量
+        let healthyCount = 0;
+        let unhealthyCount = 0;
+        let disabledCount = 0;
+
+        results.forEach(result => {
+            if (result.status === 'healthy') healthyCount++;
+            else if (result.status === 'unhealthy') unhealthyCount++;
+            else if (result.status === 'disabled') disabledCount++;
+        });
+
+        const responseData = {
+            summary: {
+                total: results.length,
+                healthy: healthyCount,
+                unhealthy: unhealthyCount,
+                disabled: disabledCount
+            },
+            results,
+            timestamp: new Date().toISOString()
+        };
 
         return c.json({
-            status: result.status,
-            timestamp: result.timestamp,
-            checks: result.checks,
-            reason: result.reason
-        }, statusCode);
+            status: 'success',
+            data: responseData
+        }, 200);
     } catch (error: any) {
         logger.error('健康检查异常', { error: error.message });
 
         return c.json({
-            status: 'unhealthy',
-            timestamp: new Date().toISOString(),
-            error: error.message
-        }, 503);
+            status: 'error',
+            message: '健康检查执行失败: ' + error.message
+        }, 500);
+    }
+});
+
+/**
+ * 执行健康检查
+ * POST /health/check
+ * 
+ * 手动触发健康检查，返回详细结果
+ */
+health.post('/check', async (c) => {
+    try {
+        logger.info('手动触发健康检查');
+
+        const healthCheckService = getHealthCheckService();
+        
+        // 执行完整的健康检查
+        const results = await healthCheckService.checkAll({
+            skipApiCheck: true,  // 跳过 API 自检
+            skipKnowledgeCheck: false,
+            skipMcpCheck: false
+        });
+
+        // 统计各状态数量
+        let healthyCount = 0;
+        let unhealthyCount = 0;
+        let disabledCount = 0;
+
+        results.forEach(result => {
+            if (result.status === 'healthy') healthyCount++;
+            else if (result.status === 'unhealthy') unhealthyCount++;
+            else if (result.status === 'disabled') disabledCount++;
+        });
+
+        const responseData = {
+            summary: {
+                total: results.length,
+                healthy: healthyCount,
+                unhealthy: unhealthyCount,
+                disabled: disabledCount
+            },
+            results,
+            timestamp: new Date().toISOString()
+        };
+
+        return c.json({
+            status: 'success',
+            data: responseData
+        }, 200);
+    } catch (error: any) {
+        logger.error('健康检查异常', { error: error.message });
+
+        return c.json({
+            status: 'error',
+            message: '健康检查执行失败: ' + error.message
+        }, 500);
     }
 });
 

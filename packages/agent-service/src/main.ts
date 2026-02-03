@@ -444,6 +444,10 @@ api.route('/logs', logs)
 import metrics from './routes/metrics'
 api.route('/metrics', metrics)
 
+// 挂载会话管理路由
+import { sessions } from './routes/sessions'
+api.route('/sessions', sessions)
+
 // 知识库服务代理 - 转发到独立的知识库服务
 const KNOWLEDGE_SERVICE_URL = process.env.KNOWLEDGE_SERVICE_URL || 'http://localhost:8912';
 
@@ -584,6 +588,18 @@ app.get('/monitor/trace/:id', async (c: Context) => {
 // 4. SPA 路由支持
 app.get('*', serveStatic({ path: '../../packages/web/dist/index.html' }))
 
+// ============================================
+// 启动前准备工作
+// ============================================
+
+// 0. 验证配置
+logger.info('验证系统配置...');
+const { validateAndPrint } = await import('./config/validator');
+if (!validateAndPrint()) {
+    logger.error('配置验证失败，系统退出');
+    process.exit(1);
+}
+
 // 1. 自动同步数据库结构
 await runMigrations().catch(err => {
     logger.error('数据库同步失败，系统将尝试继续启动', { error: err.message });
@@ -628,7 +644,23 @@ logger.info('优雅停机管理器已初始化并注册信号处理器');
 startLockCleanupTask();
 logger.info('分布式锁清理定时任务已启动');
 
-// 6. 启动活跃会话统计定时任务（验证需求 12.3）
+// 6. 启动会话清理定时任务
+const { SessionCleanupService } = await import('./utils/session-cleanup');
+const { checkpointerPool } = await import('./config/checkpointer');
+
+const sessionCleanupService = new SessionCleanupService(checkpointerPool, {
+    sessionTTL: parseInt(process.env.SESSION_TTL || '1800000'), // 默认 30 分钟
+    cleanupInterval: parseInt(process.env.SESSION_CLEANUP_INTERVAL || '300000'), // 默认 5 分钟
+    batchSize: parseInt(process.env.SESSION_CLEANUP_BATCH_SIZE || '100'),
+});
+
+sessionCleanupService.start();
+logger.info('会话清理定时任务已启动', {
+    sessionTTL: process.env.SESSION_TTL || '1800000',
+    cleanupInterval: process.env.SESSION_CLEANUP_INTERVAL || '300000',
+});
+
+// 7. 启动活跃会话统计定时任务（验证需求 12.3）
 async function updateActiveSessionsMetric() {
     try {
         const { updateActiveSessions } = await import('./utils/metrics');

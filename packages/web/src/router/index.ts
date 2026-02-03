@@ -13,7 +13,8 @@ const routes = [
     { path: '/datasets/:id/datasource', component: () => import('../views/DataSourceConfigView.vue') },
     { path: '/documents/:id/preview', component: () => import('../views/DocumentPreviewView.vue') },
     { path: '/skills', component: () => import('../views/SkillManagement.vue') },
-    { path: '/logs', component: () => import('../views/TraceLogs.vue') }
+    { path: '/logs', component: () => import('../views/TraceLogs.vue') },
+    { path: '/sessions', component: () => import('../views/SessionManagement.vue') }
 ]
 
 const router = createRouter({
