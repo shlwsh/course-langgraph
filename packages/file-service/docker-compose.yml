@@ -1,0 +1,32 @@
+version: '3.8'
+
+services:
+  file-service:
+    build: .
+    ports:
+      - "8914:8914"
+    environment:
+      - DATABASE_URL=postgres://postgres:postgres@postgres:5432/personnel_db
+      - STORAGE_ROOT_PATH=/app/data/uploads
+      - LOG_LEVEL=INFO
+    volumes:
+      - ./data:/app/data
+      - ./logs:/app/logs
+    depends_on:
+      - postgres
+    restart: unless-stopped
+
+  postgres:
+    image: postgres:14-alpine
+    environment:
+      - POSTGRES_USER=postgres
+      - POSTGRES_PASSWORD=postgres
+      - POSTGRES_DB=personnel_db
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    ports:
+      - "5432:5432"
+    restart: unless-stopped
+
+volumes:
+  postgres_data:

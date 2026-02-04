@@ -1,0 +1,28 @@
+{
+  "name": "file-service",
+  "version": "1.0.0",
+  "description": "独立的文件管理微服务",
+  "type": "module",
+  "scripts": {
+    "dev": "bun run --watch src/main.ts",
+    "start": "bun run src/main.ts",
+    "test": "bun test",
+    "test:properties": "bun test tests/properties",
+    "test:integration": "bun test tests/integration",
+    "migrate:up": "bun run migrations/migrate.ts up",
+    "migrate:down": "bun run migrations/migrate.ts down",
+    "docker:build": "docker build -t file-service .",
+    "docker:run": "docker run -d -p 8914:8914 --env-file .env file-service",
+    "docker:compose": "docker-compose up -d",
+    "health": "bash scripts/health-check.sh"
+  },
+  "dependencies": {
+    "hono": "^4.0.0",
+    "pg": "^8.11.3",
+    "zod": "^3.22.4"
+  },
+  "devDependencies": {
+    "@types/pg": "^8.10.9",
+    "bun-types": "latest"
+  }
+}
