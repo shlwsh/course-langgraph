@@ -47,3 +47,17 @@ bun.lockb
 # tools
 tools/db-tool/target
 mcp-server-personnel/target
+
+# 数据目录不上传
+**/data/
+!packages/**/data/README.md
+
+# 临时测试文件
+test-*.ts
+verify-*.ts
+fix-*.ts
+start-and-test.bat
+*.pdf
+*.docx
+*.doc
+

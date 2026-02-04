@@ -69,24 +69,39 @@ export async function getGitStatus(): Promise<{
 
 /**
  * 获取文件差异
+ * 如果完整 diff 失败（例如二进制文件问题），则返回统计信息
  */
 export async function getGitDiff(files?: string[]): Promise<string> {
     try {
         // 检查是否有提交历史
         await execGit("git rev-parse HEAD");
         // 有提交历史,使用 diff HEAD
-        let command = "git diff HEAD";
+        let command = "git diff --no-ext-diff HEAD";
         if (files && files.length > 0) {
             command += " " + files.join(" ");
         }
-        return await execGit(command);
+
+        try {
+            return await execGit(command);
+        } catch (error) {
+            // 如果 diff 失败（可能是二进制文件问题），使用 --stat 获取统计信息
+            console.warn("⚠️  完整 diff 获取失败，使用统计信息代替");
+            return await execGit(command.replace("git diff", "git diff --stat"));
+        }
     } catch {
         // 没有提交历史(新仓库),使用 diff --cached 显示暂存区的内容
-        let command = "git diff --cached";
+        let command = "git diff --no-ext-diff --cached";
         if (files && files.length > 0) {
             command += " " + files.join(" ");
         }
-        return await execGit(command);
+
+        try {
+            return await execGit(command);
+        } catch (error) {
+            // 如果 diff 失败（可能是二进制文件问题），使用 --stat 获取统计信息
+            console.warn("⚠️  完整 diff 获取失败，使用统计信息代替");
+            return await execGit(command.replace("git diff", "git diff --stat"));
+        }
     }
 }
 

@@ -5,17 +5,17 @@
       <div class="breadcrumb">
         <router-link to="/knowledge">知识库</router-link>
         <span class="separator">/</span>
-        <span>{{ dataset?.name || '加载中...' }}</span>
+        <span>{{ dataset?.name || "加载中..." }}</span>
       </div>
-      
+
       <div class="toolbar-actions">
         <button @click="triggerFileUpload" class="btn-action btn-primary">
           <Upload :size="18" />
           <span>上传文档</span>
         </button>
-        
-        <button 
-          @click="batchReprocess" 
+
+        <button
+          @click="batchReprocess"
           :disabled="selectedDocuments.length === 0"
           class="btn-action"
           title="批量重新处理选中的文档"
@@ -23,9 +23,9 @@
           <RefreshCw :size="18" />
           <span>批量处理</span>
         </button>
-        
-        <button 
-          @click="batchDelete" 
+
+        <button
+          @click="batchDelete"
           :disabled="selectedDocuments.length === 0"
           class="btn-action btn-danger"
           title="批量删除选中的文档"
@@ -33,9 +33,9 @@
           <Trash2 :size="18" />
           <span>批量删除</span>
         </button>
-        
-        <button 
-          @click="downloadDocuments" 
+
+        <button
+          @click="downloadDocuments"
           :disabled="selectedDocuments.length === 0"
           class="btn-action"
           title="下载选中的文档"
@@ -43,19 +43,19 @@
           <Download :size="18" />
           <span>下载文档</span>
         </button>
-        
+
         <div class="toolbar-divider"></div>
-        
-        <button 
-          @click="refreshDocuments" 
+
+        <button
+          @click="refreshDocuments"
           class="btn-action btn-icon-only"
           title="刷新列表"
         >
           <RotateCw :size="18" />
         </button>
-        
-        <button 
-          @click="toggleSelectAll" 
+
+        <button
+          @click="toggleSelectAll"
           class="btn-action btn-icon-only"
           :title="isAllSelected ? '取消全选' : '全选'"
         >
@@ -76,7 +76,9 @@
             <span class="doc-count">{{ documents.length }} 个文档</span>
           </h2>
           <div v-if="selectedDocuments.length > 0" class="selection-info">
-            <span class="selected-count">已选择 {{ selectedDocuments.length }} 个文档</span>
+            <span class="selected-count"
+              >已选择 {{ selectedDocuments.length }} 个文档</span
+            >
           </div>
         </div>
 
@@ -96,7 +98,10 @@
             <div
               v-for="doc in documents"
               :key="doc.id"
-              :class="['document-item', { 'item-selected': isSelected(doc.id) }]"
+              :class="[
+                'document-item',
+                { 'item-selected': isSelected(doc.id) },
+              ]"
             >
               <div class="doc-checkbox">
                 <input
@@ -129,14 +134,34 @@
               </div>
 
               <div class="doc-status">
-                <span 
-                  :class="['status-badge', `status-${doc.processingStatus}`, { 'status-clickable': doc.processingStatus === 'failed' }]"
-                  @click="doc.processingStatus === 'failed' ? showErrorDialog(doc) : null"
-                  :title="doc.processingStatus === 'failed' ? '点击查看错误详情' : ''"
+                <span
+                  :class="[
+                    'status-badge',
+                    `status-${doc.processingStatus}`,
+                    { 'status-clickable': doc.processingStatus === 'failed' },
+                  ]"
+                  @click="
+                    doc.processingStatus === 'failed'
+                      ? showErrorDialog(doc)
+                      : null
+                  "
+                  :title="
+                    doc.processingStatus === 'failed' ? '点击查看错误详情' : ''
+                  "
                 >
-                  <CheckCircle v-if="doc.processingStatus === 'completed'" :size="14" />
-                  <AlertCircle v-else-if="doc.processingStatus === 'failed'" :size="14" />
-                  <Loader v-else-if="doc.processingStatus === 'processing'" :size="14" class="spinner-small" />
+                  <CheckCircle
+                    v-if="doc.processingStatus === 'completed'"
+                    :size="14"
+                  />
+                  <AlertCircle
+                    v-else-if="doc.processingStatus === 'failed'"
+                    :size="14"
+                  />
+                  <Loader
+                    v-else-if="doc.processingStatus === 'processing'"
+                    :size="14"
+                    class="spinner-small"
+                  />
                   <Clock v-else :size="14" />
                   {{ statusText[doc.processingStatus] }}
                 </span>
@@ -151,7 +176,10 @@
                   <Eye :size="16" />
                 </button>
                 <button
-                  v-if="doc.processingStatus === 'failed' || doc.processingStatus === 'completed'"
+                  v-if="
+                    doc.processingStatus === 'failed' ||
+                    doc.processingStatus === 'completed'
+                  "
                   @click="reprocessDocument(doc.id)"
                   class="btn-icon"
                   title="重新处理"
@@ -172,7 +200,7 @@
       </div>
 
       <!-- 右侧面板切换按钮 -->
-      <button 
+      <button
         v-if="!rightPanelVisible"
         @click="rightPanelVisible = true"
         class="panel-toggle-btn panel-toggle-show"
@@ -186,30 +214,32 @@
         <div v-if="rightPanelVisible" class="right-panel">
           <div class="panel-tabs-header">
             <div class="tabs-nav">
-              <button 
+              <button
                 :class="['tab-btn', { 'tab-active': activeTab === 'info' }]"
                 @click="activeTab = 'info'"
               >
                 <Database :size="16" />
                 <span>知识库信息</span>
               </button>
-              <button 
+              <button
                 :class="['tab-btn', { 'tab-active': activeTab === 'upload' }]"
                 @click="activeTab = 'upload'"
               >
                 <Upload :size="16" />
                 <span>上传文档</span>
               </button>
-              <button 
+              <button
                 :class="['tab-btn', { 'tab-active': activeTab === 'progress' }]"
                 @click="activeTab = 'progress'"
               >
                 <Activity :size="16" />
                 <span>处理进度</span>
-                <span v-if="uploadProgressList.length > 0" class="tab-badge">{{ uploadProgressList.length }}</span>
+                <span v-if="uploadProgressList.length > 0" class="tab-badge">{{
+                  uploadProgressList.length
+                }}</span>
               </button>
             </div>
-            <button 
+            <button
               @click="rightPanelVisible = false"
               class="panel-close-btn"
               title="隐藏右侧面板"
@@ -225,23 +255,31 @@
                 <div class="card-body">
                   <div class="info-item">
                     <span class="info-label">名称</span>
-                    <span class="info-value">{{ dataset?.name || '-' }}</span>
+                    <span class="info-value">{{ dataset?.name || "-" }}</span>
                   </div>
                   <div class="info-item">
                     <span class="info-label">描述</span>
-                    <span class="info-value">{{ dataset?.description || '暂无描述' }}</span>
+                    <span class="info-value">{{
+                      dataset?.description || "暂无描述"
+                    }}</span>
                   </div>
                   <div class="info-item">
                     <span class="info-label">文档数</span>
-                    <span class="info-value">{{ dataset?.documentCount || 0 }}</span>
+                    <span class="info-value">{{
+                      dataset?.documentCount || 0
+                    }}</span>
                   </div>
                   <div class="info-item">
                     <span class="info-label">总大小</span>
-                    <span class="info-value">{{ formatSize(dataset?.totalSize || 0) }}</span>
+                    <span class="info-value">{{
+                      formatSize(dataset?.totalSize || 0)
+                    }}</span>
                   </div>
                   <div class="info-item">
                     <span class="info-label">访问级别</span>
-                    <span class="info-value">{{ accessLevelText[dataset?.accessLevel || 'private'] }}</span>
+                    <span class="info-value">{{
+                      accessLevelText[dataset?.accessLevel || "private"]
+                    }}</span>
                   </div>
                 </div>
               </div>
@@ -291,7 +329,10 @@
 
             <!-- 处理进度选项卡 -->
             <div v-show="activeTab === 'progress'" class="tab-content">
-              <div v-if="uploadProgressList.length === 0" class="empty-progress">
+              <div
+                v-if="uploadProgressList.length === 0"
+                class="empty-progress"
+              >
                 <Activity :size="48" />
                 <p>暂无处理任务</p>
               </div>
@@ -313,7 +354,11 @@
 
     <!-- 错误详情对话框 -->
     <transition name="dialog-fade">
-      <div v-if="errorDialogVisible" class="error-dialog-overlay" @click="closeErrorDialog">
+      <div
+        v-if="errorDialogVisible"
+        class="error-dialog-overlay"
+        @click="closeErrorDialog"
+      >
         <div class="error-dialog" @click.stop>
           <div class="error-dialog-header">
             <div class="error-dialog-title">
@@ -324,31 +369,44 @@
               <X :size="20" />
             </button>
           </div>
-          
+
           <div class="error-dialog-body">
             <div class="error-info-section">
               <div class="error-info-item">
                 <span class="error-info-label">文件名:</span>
-                <span class="error-info-value">{{ errorDialogData?.filename }}</span>
+                <span class="error-info-value">{{
+                  errorDialogData?.filename
+                }}</span>
               </div>
               <div v-if="errorDialogData?.error" class="error-info-item">
                 <span class="error-info-label">错误信息:</span>
-                <div class="error-info-value error-message">{{ errorDialogData.error }}</div>
+                <div class="error-info-value error-message">
+                  {{ errorDialogData.error }}
+                </div>
               </div>
             </div>
 
-            <div v-if="errorDialogData?.events && errorDialogData.events.length > 0" class="error-events-section">
+            <div
+              v-if="
+                errorDialogData?.events && errorDialogData.events.length > 0
+              "
+              class="error-events-section"
+            >
               <h4>处理事件</h4>
               <div class="error-events-list">
-                <div 
-                  v-for="(event, index) in errorDialogData.events" 
+                <div
+                  v-for="(event, index) in errorDialogData.events"
                   :key="index"
                   :class="['error-event-item', `event-${event.status}`]"
                 >
                   <div class="event-header">
-                    <span class="event-stage">{{ getStageText(event.stage) }}</span>
+                    <span class="event-stage">{{
+                      getStageText(event.stage)
+                    }}</span>
                     <span class="event-status">{{ event.status }}</span>
-                    <span class="event-time">{{ formatTime(event.timestamp) }}</span>
+                    <span class="event-time">{{
+                      formatTime(event.timestamp)
+                    }}</span>
                   </div>
                   <div class="event-message">{{ event.message }}</div>
                   <div v-if="event.metadata?.error" class="event-error">
@@ -370,33 +428,34 @@
 
 <script setup lang="ts">
 import {
-  Activity,
-  AlertCircle,
-  CheckCircle,
-  CheckSquare,
-  ChevronLeft,
-  ChevronRight,
-  Clock,
-  Database,
-  Download,
-  Eye,
-  FileSearch,
-  FileText,
-  Loader,
-  RefreshCw,
-  RotateCw,
-  Square,
-  Trash2,
-  Upload, UploadCloud,
-  X
-} from 'lucide-vue-next';
-import { computed, onMounted, onUnmounted, ref } from 'vue';
-import { useRoute, useRouter } from 'vue-router';
-import UploadTimeline from '../components/UploadTimeline.vue';
-import { API_BASE } from '../config/api';
-import type { ProgressEvent, UploadProgress } from '../types/upload';
-import { scanFileContent, validateFiles } from '../utils/file-validator';
-import { createSSEClient, type SSEClient } from '../utils/sse-client';
+    Activity,
+    AlertCircle,
+    CheckCircle,
+    CheckSquare,
+    ChevronLeft,
+    ChevronRight,
+    Clock,
+    Database,
+    Download,
+    Eye,
+    FileSearch,
+    FileText,
+    Loader,
+    RefreshCw,
+    RotateCw,
+    Square,
+    Trash2,
+    Upload,
+    UploadCloud,
+    X,
+} from "lucide-vue-next";
+import { computed, onMounted, onUnmounted, ref } from "vue";
+import { useRoute, useRouter } from "vue-router";
+import UploadTimeline from "../components/UploadTimeline.vue";
+import { API_BASE } from "../config/api";
+import type { ProgressEvent, UploadProgress } from "../types/upload";
+import { scanFileContent, validateFiles } from "../utils/file-validator";
+import { createSSEClient, type SSEClient } from "../utils/sse-client";
 
 interface Dataset {
   id: string;
@@ -414,7 +473,7 @@ interface Document {
   originalFilename: string;
   fileType: string;
   fileSize: number;
-  processingStatus: 'pending' | 'processing' | 'completed' | 'failed';
+  processingStatus: "pending" | "processing" | "completed" | "failed";
   processingError?: string;
   createdAt: string;
   processedAt?: string;
@@ -432,24 +491,28 @@ const isDragging = ref(false);
 const selectedDocuments = ref<string[]>([]);
 const progressExpanded = ref(true);
 const rightPanelVisible = ref(true);
-const activeTab = ref<'info' | 'upload' | 'progress'>('info');
+const activeTab = ref<"info" | "upload" | "progress">("info");
 const errorDialogVisible = ref(false);
-const errorDialogData = ref<{ filename: string; error: string; events: ProgressEvent[] } | null>(null);
+const errorDialogData = ref<{
+  filename: string;
+  error: string;
+  events: ProgressEvent[];
+} | null>(null);
 
 const uploadProgressList = ref<UploadProgress[]>([]);
 const sseClients = new Map<string, SSEClient>();
 
 const accessLevelText: Record<string, string> = {
-  private: '私有',
-  team: '团队',
-  public: '公开'
+  private: "私有",
+  team: "团队",
+  public: "公开",
 };
 
 const statusText: Record<string, string> = {
-  pending: '待处理',
-  processing: '处理中',
-  completed: '已完成',
-  failed: '失败'
+  pending: "待处理",
+  processing: "处理中",
+  completed: "已完成",
+  failed: "失败",
 };
 
 onMounted(() => {
@@ -458,7 +521,7 @@ onMounted(() => {
 });
 
 onUnmounted(() => {
-  sseClients.forEach(client => client.close());
+  sseClients.forEach((client) => client.close());
   sseClients.clear();
 });
 
@@ -469,26 +532,28 @@ async function loadDataset() {
     if (data.success) {
       dataset.value = data.data;
     } else {
-      alert('加载知识库失败: ' + data.error);
-      router.push('/knowledge');
+      alert("加载知识库失败: " + data.error);
+      router.push("/knowledge");
     }
   } catch (error) {
-    console.error('加载知识库失败:', error);
-    alert('加载知识库失败');
-    router.push('/knowledge');
+    console.error("加载知识库失败:", error);
+    alert("加载知识库失败");
+    router.push("/knowledge");
   }
 }
 
 async function loadDocuments() {
   loading.value = true;
   try {
-    const response = await fetch(`${API_BASE}/datasets/${datasetId.value}/documents`);
+    const response = await fetch(
+      `${API_BASE}/datasets/${datasetId.value}/documents`,
+    );
     const data = await response.json();
     if (data.success) {
       documents.value = data.data.documents;
     }
   } catch (error) {
-    console.error('加载文档列表失败:', error);
+    console.error("加载文档列表失败:", error);
   } finally {
     loading.value = false;
   }
@@ -526,7 +591,7 @@ async function handleFileSelect(event: Event) {
   await uploadFiles(files);
 
   if (fileInput.value) {
-    fileInput.value.value = '';
+    fileInput.value.value = "";
   }
 }
 
@@ -541,7 +606,7 @@ async function uploadFiles(files: FileList) {
 
   if (validation.warnings && validation.warnings.length > 0) {
     const proceed = confirm(
-      `检测到以下警告:\n${validation.warnings.join('\n')}\n\n是否继续上传？`
+      `检测到以下警告:\n${validation.warnings.join("\n")}\n\n是否继续上传？`,
     );
     if (!proceed) return;
   }
@@ -556,20 +621,23 @@ async function uploadFiles(files: FileList) {
 
   const formData = new FormData();
   for (let i = 0; i < files.length; i++) {
-    formData.append('files', files[i]);
+    formData.append("files", files[i]);
   }
 
   try {
-    const response = await fetch(`${API_BASE}/datasets/${datasetId.value}/documents`, {
-      method: 'POST',
-      body: formData
-    });
+    const response = await fetch(
+      `${API_BASE}/datasets/${datasetId.value}/documents`,
+      {
+        method: "POST",
+        body: formData,
+      },
+    );
 
     const data = await response.json();
 
     if (data.success) {
       const uploadedDocs = data.data.documents || [];
-      console.log('📤 上传成功', { uploadedCount: uploadedDocs.length });
+      console.log("📤 上传成功", { uploadedCount: uploadedDocs.length });
 
       for (let i = 0; i < uploadedDocs.length; i++) {
         const doc = uploadedDocs[i];
@@ -581,12 +649,16 @@ async function uploadFiles(files: FileList) {
 
       await loadDocuments();
       await loadDataset();
+
+      // 自动切换到进度选项卡
+      activeTab.value = "progress";
+      rightPanelVisible.value = true;
     } else {
-      alert('上传失败: ' + data.error);
+      alert("上传失败: " + data.error);
     }
   } catch (error) {
-    console.error('上传文档失败:', error);
-    alert('上传失败');
+    console.error("上传文档失败:", error);
+    alert("上传失败");
   }
 }
 
@@ -595,43 +667,42 @@ function connectToProgress(documentId: string, filename: string) {
     documentId,
     filename,
     events: [],
-    currentStage: 'upload',
+    currentStage: "upload",
     isComplete: false,
-    hasError: false
+    hasError: false,
   };
   uploadProgressList.value.push(progress);
 
   const sseUrl = `${API_BASE}/documents/${documentId}/progress`;
-  const client = createSSEClient(
-    sseUrl,
-    {
-      onMessage: (event: ProgressEvent) => {
-        handleProgressEvent(documentId, event);
-      },
-      onError: (error) => {
-        console.error('❌ SSE 连接错误:', error);
-      },
-      onOpen: () => {
-        console.log('✅ SSE 连接已建立', documentId);
-      },
-      onClose: () => {
-        console.log('🔌 SSE 连接关闭:', documentId);
-        sseClients.delete(documentId);
-      }
-    }
-  );
+  const client = createSSEClient(sseUrl, {
+    onMessage: (event: ProgressEvent) => {
+      handleProgressEvent(documentId, event);
+    },
+    onError: (error) => {
+      console.error("❌ SSE 连接错误:", error);
+    },
+    onOpen: () => {
+      console.log("✅ SSE 连接已建立", documentId);
+    },
+    onClose: () => {
+      console.log("🔌 SSE 连接关闭:", documentId);
+      sseClients.delete(documentId);
+    },
+  });
 
   sseClients.set(documentId, client);
 }
 
 function handleProgressEvent(documentId: string, event: ProgressEvent) {
-  const progress = uploadProgressList.value.find(p => p.documentId === documentId);
+  const progress = uploadProgressList.value.find(
+    (p) => p.documentId === documentId,
+  );
   if (!progress) return;
 
   progress.events.push(event);
   progress.currentStage = event.stage;
 
-  if (event.stage === 'complete') {
+  if (event.stage === "complete") {
     progress.isComplete = true;
     const client = sseClients.get(documentId);
     if (client) {
@@ -640,7 +711,7 @@ function handleProgressEvent(documentId: string, event: ProgressEvent) {
     }
     loadDocuments();
     // 不再自动移除已完成的进度
-  } else if (event.stage === 'error') {
+  } else if (event.stage === "error") {
     progress.hasError = true;
     const client = sseClients.get(documentId);
     if (client) {
@@ -654,7 +725,7 @@ function handleProgressEvent(documentId: string, event: ProgressEvent) {
 
 function clearCompletedProgress() {
   uploadProgressList.value = uploadProgressList.value.filter(
-    p => !p.isComplete && !p.hasError
+    (p) => !p.isComplete && !p.hasError,
   );
 }
 
@@ -664,21 +735,24 @@ function toggleProgressExpand() {
 
 function truncateFilename(filename: string, maxLength: number = 20): string {
   if (filename.length <= maxLength) return filename;
-  const ext = filename.split('.').pop() || '';
-  const nameWithoutExt = filename.substring(0, filename.length - ext.length - 1);
+  const ext = filename.split(".").pop() || "";
+  const nameWithoutExt = filename.substring(
+    0,
+    filename.length - ext.length - 1,
+  );
   const truncated = nameWithoutExt.substring(0, maxLength - ext.length - 4);
   return `${truncated}...${ext}`;
 }
 
 function getStageText(stage: string): string {
   const stageMap: Record<string, string> = {
-    upload: '上传中',
-    parse: '解析中',
-    chunk: '分块中',
-    embed: '向量化',
-    index: '索引中',
-    complete: '已完成',
-    error: '失败'
+    upload: "上传中",
+    parse: "解析中",
+    chunk: "分块中",
+    embed: "向量化",
+    index: "索引中",
+    complete: "已完成",
+    error: "失败",
   };
   return stageMap[stage] || stage;
 }
@@ -704,35 +778,43 @@ function toggleSelectAll() {
   if (selectedDocuments.value.length === documents.value.length) {
     selectedDocuments.value = [];
   } else {
-    selectedDocuments.value = documents.value.map(doc => doc.id);
+    selectedDocuments.value = documents.value.map((doc) => doc.id);
   }
 }
 
 const isAllSelected = computed(() => {
-  return documents.value.length > 0 && selectedDocuments.value.length === documents.value.length;
+  return (
+    documents.value.length > 0 &&
+    selectedDocuments.value.length === documents.value.length
+  );
 });
 
 async function batchReprocess() {
   if (selectedDocuments.value.length === 0) return;
-  
-  if (!confirm(`确定要重新处理选中的 ${selectedDocuments.value.length} 个文档吗？`)) return;
+
+  if (
+    !confirm(
+      `确定要重新处理选中的 ${selectedDocuments.value.length} 个文档吗？`,
+    )
+  )
+    return;
 
   try {
     // 为每个选中的文档发起重新处理请求
     const reprocessPromises = selectedDocuments.value.map(async (id) => {
       const response = await fetch(`${API_BASE}/documents/${id}/reprocess`, {
-        method: 'POST'
+        method: "POST",
       });
       const data = await response.json();
-      
+
       if (data.success) {
         // 建立 SSE 连接监听进度
-        const doc = documents.value.find(d => d.id === id);
+        const doc = documents.value.find((d) => d.id === id);
         if (doc) {
           connectToProgress(id, doc.originalFilename);
         }
       }
-      
+
       return data;
     });
 
@@ -741,8 +823,8 @@ async function batchReprocess() {
     selectedDocuments.value = [];
     await loadDocuments();
   } catch (error) {
-    console.error('批量重新处理失败:', error);
-    alert('批量重新处理失败');
+    console.error("批量重新处理失败:", error);
+    alert("批量重新处理失败");
   }
 }
 
@@ -752,29 +834,29 @@ async function downloadDocuments() {
   try {
     // 为每个选中的文档创建下载链接
     for (const docId of selectedDocuments.value) {
-      const doc = documents.value.find(d => d.id === docId);
+      const doc = documents.value.find((d) => d.id === docId);
       if (!doc) continue;
 
       // 创建下载链接
       const downloadUrl = `${API_BASE}/documents/${docId}/download`;
-      
+
       // 创建隐藏的 a 标签触发下载
-      const link = document.createElement('a');
+      const link = document.createElement("a");
       link.href = downloadUrl;
       link.download = doc.originalFilename;
-      link.style.display = 'none';
+      link.style.display = "none";
       document.body.appendChild(link);
       link.click();
       document.body.removeChild(link);
-      
+
       // 添加延迟避免浏览器阻止多个下载
-      await new Promise(resolve => setTimeout(resolve, 300));
+      await new Promise((resolve) => setTimeout(resolve, 300));
     }
-    
+
     alert(`已开始下载 ${selectedDocuments.value.length} 个文档`);
   } catch (error) {
-    console.error('下载文档失败:', error);
-    alert('下载文档失败');
+    console.error("下载文档失败:", error);
+    alert("下载文档失败");
   }
 }
 
@@ -784,30 +866,31 @@ async function refreshDocuments() {
 }
 
 async function batchDelete() {
-  if (!confirm(`确定要删除选中的 ${selectedDocuments.value.length} 个文档吗？`)) return;
+  if (!confirm(`确定要删除选中的 ${selectedDocuments.value.length} 个文档吗？`))
+    return;
 
-  const deletePromises = selectedDocuments.value.map(id =>
-    fetch(`${API_BASE}/documents/${id}`, { method: 'DELETE' })
+  const deletePromises = selectedDocuments.value.map((id) =>
+    fetch(`${API_BASE}/documents/${id}`, { method: "DELETE" }),
   );
 
   try {
     await Promise.all(deletePromises);
-    alert('批量删除成功');
+    alert("批量删除成功");
     selectedDocuments.value = [];
     await loadDocuments();
     await loadDataset();
   } catch (error) {
-    console.error('批量删除失败:', error);
-    alert('批量删除失败');
+    console.error("批量删除失败:", error);
+    alert("批量删除失败");
   }
 }
 
 async function deleteDocument(id: string) {
-  if (!confirm('确定要删除这个文档吗？')) return;
+  if (!confirm("确定要删除这个文档吗？")) return;
 
   try {
     const response = await fetch(`${API_BASE}/documents/${id}`, {
-      method: 'DELETE'
+      method: "DELETE",
     });
 
     const data = await response.json();
@@ -816,84 +899,86 @@ async function deleteDocument(id: string) {
       await loadDocuments();
       await loadDataset();
     } else {
-      alert('删除失败: ' + data.error);
+      alert("删除失败: " + data.error);
     }
   } catch (error) {
-    console.error('删除文档失败:', error);
-    alert('删除失败');
+    console.error("删除文档失败:", error);
+    alert("删除失败");
   }
 }
 
 async function reprocessDocument(id: string) {
-  if (!confirm('确定要重新处理这个文档吗？')) return;
+  if (!confirm("确定要重新处理这个文档吗？")) return;
 
   try {
     const response = await fetch(`${API_BASE}/documents/${id}/reprocess`, {
-      method: 'POST'
+      method: "POST",
     });
 
     const data = await response.json();
 
     if (data.success) {
-      alert('已启动重新处理');
-      
+      alert("已启动重新处理");
+
       // 找到文档并建立 SSE 连接监听进度
-      const doc = documents.value.find(d => d.id === id);
+      const doc = documents.value.find((d) => d.id === id);
       if (doc) {
         connectToProgress(id, doc.originalFilename);
       }
-      
+
       await loadDocuments();
     } else {
-      alert('重新处理失败: ' + data.error);
+      alert("重新处理失败: " + data.error);
     }
   } catch (error) {
-    console.error('重新处理失败:', error);
-    alert('重新处理失败');
+    console.error("重新处理失败:", error);
+    alert("重新处理失败");
   }
 }
 
 function previewDocument(id: string) {
   router.push({
     path: `/documents/${id}/preview`,
-    query: { datasetId: datasetId.value }
+    query: { datasetId: datasetId.value },
   });
 }
 
 function formatSize(bytes: number): string {
-  if (bytes === 0) return '0 B';
+  if (bytes === 0) return "0 B";
   const k = 1024;
-  const sizes = ['B', 'KB', 'MB', 'GB'];
+  const sizes = ["B", "KB", "MB", "GB"];
   const i = Math.floor(Math.log(bytes) / Math.log(k));
-  return Math.round(bytes / Math.pow(k, i) * 100) / 100 + ' ' + sizes[i];
+  return Math.round((bytes / Math.pow(k, i)) * 100) / 100 + " " + sizes[i];
 }
 
 function formatDate(dateStr: string): string {
   const date = new Date(dateStr);
-  return date.toLocaleString('zh-CN', {
-    year: 'numeric',
-    month: '2-digit',
-    day: '2-digit',
-    hour: '2-digit',
-    minute: '2-digit'
+  return date.toLocaleString("zh-CN", {
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+    hour: "2-digit",
+    minute: "2-digit",
   });
 }
 
 function formatTime(timestamp: string): string {
   const date = new Date(timestamp);
-  return date.toLocaleTimeString('zh-CN', { 
-    hour: '2-digit', 
-    minute: '2-digit', 
-    second: '2-digit' 
+  return date.toLocaleTimeString("zh-CN", {
+    hour: "2-digit",
+    minute: "2-digit",
+    second: "2-digit",
   });
 }
 
 function showErrorDialog(doc: Document) {
-  const progress = uploadProgressList.value.find(p => p.documentId === doc.id);
+  const progress = uploadProgressList.value.find(
+    (p) => p.documentId === doc.id,
+  );
   errorDialogData.value = {
     filename: doc.originalFilename,
-    error: doc.processingError || '未知错误',
-    events: progress?.events || []
+    error: doc.processingError || "未知错误",
+    events: progress?.events || [],
   };
   errorDialogVisible.value = true;
 }
@@ -1575,7 +1660,9 @@ function closeErrorDialog() {
 }
 
 @keyframes spin {
-  to { transform: rotate(360deg); }
+  to {
+    transform: rotate(360deg);
+  }
 }
 
 /* 过渡动画 */
@@ -1805,7 +1892,7 @@ function closeErrorDialog() {
   border-radius: 4px;
   overflow-x: auto;
   font-size: 0.75rem;
-  font-family: 'Courier New', monospace;
+  font-family: "Courier New", monospace;
   color: var(--text-secondary);
   line-height: 1.4;
 }
