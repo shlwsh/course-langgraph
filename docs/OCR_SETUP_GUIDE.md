@@ -2,13 +2,118 @@
 
 ## 概述
 
-Kreuzberg 已集成到知识服务中，用于智能文档提取。对于扫描版 PDF（无文本层），需要配置 OCR 后端。
+知识服务集成了多层次的文档处理能力，支持智能降级策略，确保各种类型的文档都能被正确处理。
 
 ## 当前状态
 
-- ✅ Kreuzberg 已安装并集成
-- ✅ 可以处理有文本层的 PDF
-- ⚠️ 扫描版 PDF 需要配置 Tesseract OCR
+- ✅ Kreuzberg 已安装并集成（快速文本提取）
+- ✅ Tesseract OCR 已集成（扫描版 PDF 处理）
+- ✅ Poppler 工具已安装（PDF 转图片支持）
+- ✅ 三级降级策略已实现（自动选择最佳处理方式）
+
+## 文档处理策略
+
+系统采用**三级降级策略**，自动选择最优的处理方式：
+
+### 级别 1：快速文本提取（Kreuzberg）
+- **适用场景**：有文本层的 PDF、Word、Markdown 等
+- **处理速度**：< 1 秒
+- **准确率**：100%（直接提取原始文本）
+- **优先级**：最高
+
+### 级别 2：Kreuzberg OCR
+- **适用场景**：扫描版 PDF（无文本层）
+- **处理速度**：5-15 秒/页
+- **准确率**：85-95%
+- **优先级**：中等
+- **特点**：内置 OCR 引擎，无需额外配置
+
+### 级别 3：Tesseract OCR（PDF → 图片 → OCR）
+- **适用场景**：Kreuzberg OCR 失败的文档
+- **处理速度**：10-30 秒/页
+- **准确率**：80-90%
+- **优先级**：最低（降级方案）
+- **特点**：使用 Poppler 将 PDF 转为图片，再进行 OCR
+
+### 智能降级流程
+
+```
+文档上传
+    ↓
+快速文本提取（Kreuzberg）
+    ↓
+有文本层？
+    ├─ 是 → 提取成功 ✅
+    └─ 否 → Kreuzberg OCR
+              ↓
+          OCR 成功？
+              ├─ 是 → 提取成功 ✅
+              └─ 否 → Tesseract OCR
+                        ↓
+                    PDF → 图片 → OCR
+                        ↓
+                    提取成功 ✅
+```
+
+## 安装依赖
+
+### 必需组件
+
+1. **Tesseract OCR** - OCR 引擎
+2. **Poppler** - PDF 工具包（用于 PDF 转图片）
+
+### 安装 Poppler
+
+Poppler 提供了 `pdftoppm` 工具，用于将 PDF 转换为图片。
+
+#### macOS
+
+```bash
+# 使用 Homebrew 安装
+brew install poppler
+
+# 验证安装
+pdftoppm -v
+```
+
+#### Linux (Ubuntu/Debian)
+
+```bash
+# 安装 Poppler 工具
+sudo apt update
+sudo apt install poppler-utils
+
+# 验证安装
+pdftoppm -v
+```
+
+#### Linux (CentOS/RHEL/Fedora)
+
+```bash
+# 安装 Poppler 工具
+sudo yum install poppler-utils
+# 或使用 dnf（Fedora）
+sudo dnf install poppler-utils
+
+# 验证安装
+pdftoppm -v
+```
+
+#### Windows
+
+```powershell
+# 使用 Chocolatey 安装
+choco install poppler
+
+# 或手动下载
+# 1. 访问：https://github.com/oschwartz10612/poppler-windows/releases
+# 2. 下载最新版本的 ZIP 文件
+# 3. 解压到 C:\Program Files\poppler
+# 4. 添加到 PATH：C:\Program Files\poppler\Library\bin
+
+# 验证安装
+pdftoppm -v
+```
 
 ## 安装 Tesseract OCR
 
@@ -262,23 +367,70 @@ bun run test-kreuzberg-parsing.ts
 
 ## 配置选项
 
-在项目根目录的 `.env` 文件中添加（可选）：
+在项目根目录的 `.env` 文件中添加：
 
 ```env
+# ============================================
 # OCR 配置
+# ============================================
+
+# OCR 模式
+# - auto: 自动检测（推荐）- 有文本层直接提取，无文本层使用 OCR
+# - always: 总是使用 OCR
+# - never: 禁用 OCR
+ENABLE_OCR=auto
+
+# Tesseract 数据目录
 TESSDATA_PREFIX=/usr/share/tesseract-ocr/5/tessdata  # Linux
 # TESSDATA_PREFIX=/opt/homebrew/share/tessdata       # macOS (Apple Silicon)
+# TESSDATA_PREFIX=/usr/local/share/tessdata          # macOS (Intel)
 # TESSDATA_PREFIX=C:/Program Files/Tesseract-OCR/tessdata  # Windows
 
 # OCR 语言（多语言用 + 连接）
 OCR_LANGUAGE=eng+chi_sim
 
 # OCR DPI（影响质量和速度）
+# - 150: 快速，适合预览
+# - 300: 标准，推荐使用
+# - 600: 高质量，适合小字体
 OCR_DPI=300
 
-# 启用 OCR（默认自动检测）
-ENABLE_OCR=true
+# PDF 转图片格式
+# - png: 高质量，文件较大
+# - jpeg: 压缩，文件较小
+OCR_IMAGE_FORMAT=png
+
+# ============================================
+# 文件存储配置
+# ============================================
+
+# 上传文件存储目录（支持绝对路径和相对路径）
+UPLOAD_DIR=./packages/knowledge-service/data/uploads
+
+# 文件存储结构：{UPLOAD_DIR}/{userId}/{datasetId}/{date}/{documentId}/
+# - original.{ext}: 原始文件
+# - content.md: Markdown 文件
 ```
+
+### 配置说明
+
+#### ENABLE_OCR 模式
+
+| 模式 | 说明 | 适用场景 |
+|------|------|----------|
+| `auto` | 智能检测（推荐） | 自动判断是否需要 OCR |
+| `always` | 总是使用 OCR | 强制所有文档使用 OCR |
+| `never` | 禁用 OCR | 仅处理有文本层的文档 |
+
+#### OCR_LANGUAGE 配置
+
+| 配置 | 说明 | 适用场景 |
+|------|------|----------|
+| `eng` | 仅英文 | 英文文档 |
+| `chi_sim` | 仅简体中文 | 中文文档 |
+| `chi_tra` | 仅繁体中文 | 繁体中文文档 |
+| `eng+chi_sim` | 中英混合（推荐） | 中英文混合文档 |
+| `eng+chi_sim+chi_tra` | 多语言 | 复杂多语言文档 |
 
 ## 性能优化
 

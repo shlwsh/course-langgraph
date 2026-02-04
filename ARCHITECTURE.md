@@ -184,16 +184,33 @@ graph TD
 采用**三阶段处理架构**，为医疗级应用提供高精度检索：
 
 #### 文档解析和处理 ⭐ 新增
-- **Kreuzberg 智能提取**：
+- **三级降级策略**：
+  - **级别 1：快速文本提取（Kreuzberg）**
+    - 适用于有文本层的 PDF、Word、Markdown 等
+    - 处理速度：< 1 秒
+    - 准确率：100%（直接提取原始文本）
+  - **级别 2：Kreuzberg OCR**
+    - 适用于扫描版 PDF（无文本层）
+    - 处理速度：5-15 秒/页
+    - 准确率：85-95%
+    - 内置 OCR 引擎，无需额外配置
+  - **级别 3：Tesseract OCR（PDF → 图片 → OCR）**
+    - 适用于 Kreuzberg OCR 失败的文档
+    - 使用 Poppler 将 PDF 转为图片，再进行 OCR
+    - 处理速度：10-30 秒/页
+    - 准确率：80-90%
+    - 支持中英文混合识别
+- **智能文档处理**：
   - 自动检测文档类型和结构
   - 智能提取文本内容
   - 保留文档格式和层级
   - 支持 PDF、DOCX、TXT、MD 等格式
-- **Tesseract OCR 集成**：
-  - 处理扫描版 PDF 和图片文档
-  - 支持中英文混合识别
-  - 可配置 DPI 和语言
-  - 自动检测是否需要 OCR
+- **文件分级存储** ⭐ 新增：
+  - 存储结构：`{UPLOAD_DIR}/{userId}/{datasetId}/{date}/{documentId}/`
+  - 原始文件：`original.{ext}`
+  - Markdown 文件：`content.md`
+  - 数据库 `filename` 字段存储相对路径
+  - 便于文件管理和追溯
 - **文件服务集成**：
   - 统一文件存储和管理
   - 基于 SHA-256 哈希的文件去重
@@ -374,8 +391,11 @@ packages/
 │   │   │   ├── chunker.ts                # 文档分块器
 │   │   │   ├── parser.ts                 # 文档解析器
 │   │   │   ├── parsers/                  # 各类文档解析器
-│   │   │   │   ├── pdf-parser.ts         # PDF 解析
+│   │   │   │   ├── pdf-parser.ts         # PDF 解析（Kreuzberg）
 │   │   │   │   └── docx-parser.ts        # DOCX 解析
+│   │   │   ├── ocr-service.ts            # OCR 服务（三级降级）
+│   │   │   ├── tesseract-ocr.ts          # Tesseract OCR 实现
+│   │   │   ├── document-verification.ts  # 文档处理验证器
 │   │   │   ├── preprocessing/            # 查询预处理模块 ⭐
 │   │   │   │   ├── query-preprocessor.ts # 预处理主入口
 │   │   │   │   ├── normalization-module.ts # 规范化模块
@@ -527,11 +547,29 @@ version-backups/            # 版本备份
 ### 文档解析和 OCR 配置 ⭐ 新增
 | 变量                  | 说明                | 默认值                        |
 | --------------------- | ------------------- | ---------------------------- |
+| `ENABLE_OCR`          | OCR 模式            | auto (auto/always/never)     |
 | `ENABLE_KREUZBERG`    | 启用 Kreuzberg 解析 | true                         |
-| `ENABLE_OCR`          | 启用 OCR 识别       | true                         |
 | `TESSDATA_PREFIX`     | Tesseract 数据路径  | /usr/share/tesseract-ocr/5/tessdata |
 | `OCR_LANGUAGE`        | OCR 语言            | eng+chi_sim                  |
 | `OCR_DPI`             | OCR DPI 设置        | 300                          |
+| `OCR_IMAGE_FORMAT`    | PDF 转图片格式      | png (png/jpeg)               |
+
+### 文件存储配置 ⭐ 新增
+| 变量              | 说明                | 默认值                        |
+| ----------------- | ------------------- | ---------------------------- |
+| `UPLOAD_DIR`      | 上传目录            | ./packages/knowledge-service/data/uploads |
+| `MAX_FILE_SIZE`   | 最大文件大小（字节）| 52428800 (50MB)              |
+
+**文件存储结构**：
+```
+{UPLOAD_DIR}/
+  └── {userId}/
+      └── {datasetId}/
+          └── {date}/
+              └── {documentId}/
+                  ├── original.{ext}  (原始文件)
+                  └── content.md      (Markdown 文件)
+```
 
 ### 文件服务配置 ⭐ 新增
 | 变量                      | 说明                | 默认值                        |
@@ -573,8 +611,10 @@ version-backups/            # 版本备份
 ### 文件上传配置
 | 变量              | 说明                | 默认值                        |
 | ----------------- | ------------------- | ---------------------------- |
-| `UPLOAD_DIR`      | 上传目录            | ./data/uploads               |
-| `MAX_FILE_SIZE`   | 最大文件大小（字节）| 52428800 (50MB)              |
+| `UPLOAD_DIR`      | 上传目录（已废弃）  | 见文件存储配置               |
+| `MAX_FILE_SIZE`   | 最大文件大小（已废弃）| 见文件存储配置              |
+
+**注意**：文件上传配置已移至"文件存储配置"部分。
 
 **注意**: 
 - 查询预处理模块的 LLM 功能（扩展和改写）复用主系统的 DashScope 配置

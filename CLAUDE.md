@@ -6,19 +6,20 @@
 
 这是一个基于 **LangGraph** 的多智能体系统，使用 **Bun**、**Vue 3** 和 **Rust** 构建。采用 Supervisor-Worker 智能体架构，具有可扩展的技能系统、流式输出和带查询预处理的高级知识库检索系统。
 
-**核心架构**：Monorepo 结构，包含 packages（api/web）、外部 Rust 工具（db-tool、mcp-server-personnel）和基于插件的技能系统。
+**核心架构**：Monorepo 结构，包含 packages（agent-service/knowledge-service/file-service/web）、外部 Rust 工具（db-tool、mcp-server-personnel）和基于插件的技能系统。
 
 ## 常用命令
 
 ### 开发命令
 ```bash
-# 启动所有服务（API 端口 3000，Web 端口 5173，MCP 端口 3001）
+# 启动所有服务（知识库 8912，MCP 8913，API 8910，前端 8911）
 bun run dev
 
 # 单独启动各服务
-bun run dev:api
-bun run dev:web
-bun run dev:mcp
+bun run dev:knowledge    # 知识库服务 (8912)
+bun run dev:mcp          # MCP 服务 (8913)
+bun run dev:api          # API 服务 (8910)
+bun run dev:web          # 前端服务 (8911)
 
 # 清理端口（如果服务启动失败）
 bun run clean
@@ -26,32 +27,40 @@ bun run clean
 
 ### 数据库操作
 ```bash
-# 执行数据库迁移
-cd packages/agent-service
-bun run scripts/migrate.ts up
+# 知识库服务数据库迁移
+cd packages/knowledge-service
+bun run migrate:up
+bun run migrate:down
 
-# 导出/导入数据库
-bun run scripts/export-db.sh
-bun run scripts/import-db.sh
+# 文件服务数据库迁移
+cd packages/file-service
+bun run migrate:up
 ```
 
 ### 测试
 ```bash
-# 测试知识库模块
-cd packages/agent-service
-bun run src/knowledge/test.ts
+# 测试知识库搜索
+cd packages/knowledge-service
+bun run src/core/test.ts
 
 # 测试查询预处理
-bun run src/knowledge/preprocessing/test-preprocessing.ts
+bun run src/core/preprocessing/test-preprocessing.ts
+
+# 健康检查
+cd packages/agent-service
+bun run health
 ```
 
 ### TypeScript 类型检查
 ```bash
+# 检查所有包类型
+bun run typecheck
+
 # 检查 API 包类型
-cd packages/agent-service && bunx tsc --noEmit
+bun run typecheck:api
 
 # 检查 Web 包类型
-cd packages/web && bunx vue-tsc --noEmit
+bun run typecheck:web
 
 # 或使用 VSCode 任务：Ctrl+Shift+B
 ```
@@ -97,7 +106,7 @@ bun run loadsession
 }
 ```
 
-API 服务在启动时会验证所有工具，对网络服务使用重试逻辑。
+API 服务在启动时会验证所有工具，对网络服务使用重试逻辑（默认 5 次，间隔 2 秒）。
 
 ### 3. 技能系统
 - 技能位于 `skills/` 目录
@@ -123,11 +132,12 @@ API 服务在启动时会验证所有工具，对网络服务使用重试逻辑�
 - **ToolExecutor（工具执行器）**：所有技术任务的通用工具执行节点
 - **状态图**：定义在 `packages/agent-service/src/agents/graph.ts`
 - **工具集**：定义在 `packages/agent-service/src/agents/tools.ts`
+- **会话管理**：使用 LangGraph Checkpointer 持久化到 PostgreSQL
 
 ### 知识库检索（三阶段架构）
 
-#### 第零阶段：查询预处理（新增）
-位于 `packages/agent-service/src/knowledge/preprocessing/`
+#### 第零阶段：查询预处理
+位于 `packages/knowledge-service/src/core/preprocessing/`
 
 **模块**：
 - **规范化**：停用词过滤（350+ 词）、词干化、大小写规范化
@@ -147,7 +157,7 @@ API 服务在启动时会验证所有工具，对网络服务使用重试逻辑�
 - **向量搜索**（40%）：通过 Ollama 使用 bge-m3，LanceDB 存储，余弦相似度
 - **关键词搜索**（30%）：PostgreSQL ts_rank，TF-IDF
 - **PageIndex 搜索**（30%）：结构化内容 + 语义标签加权（2x）
-- **扩展查询召回**（新增）：使用预处理生成的扩展进行多路召回（0.2 权重）
+- **扩展查询召回**：使用预处理生成的扩展进行多路召回（0.2 权重）
 
 #### 第二阶段：Reranker 精排
 - **模型**：bge-reranker-v2-m3（Ollama 本地部署）
@@ -162,6 +172,20 @@ API 服务在启动时会验证所有工具，对网络服务使用重试逻辑�
 - **总计**：1200-2500ms
 - **总精度提升**：+45-65%
 
+### 文件服务架构
+位于 `packages/file-service/`
+
+**核心功能**：
+- **智能存储**：按用户/主题/日期组织，基于 SHA-256 哈希去重
+- **引用计数**：自动管理文件生命周期，避免数据丢失
+- **PageIndex**：自动提取文档结构（Markdown、纯文本）
+- **搜索引擎**：文件名模糊搜索、多条件过滤、分页排序
+- **软删除**：安全的删除机制，支持数据恢复
+
+**集成方式**：
+- 知识库服务通过 HTTP 调用文件服务获取 PageIndex
+- Agent 服务可通过技能系统调用文件服务 API
+
 ### 外部工具集成
 
 #### db-tool（Rust CLI）
@@ -173,21 +197,23 @@ API 服务在启动时会验证所有工具，对网络服务使用重试逻辑�
 #### mcp-server-personnel（Rust MCP 服务）
 - 位置：`mcp-server-personnel/`
 - 用途：遵循 MCP 标准的人员信息服务
-- 端口：3001
+- 端口：8913
 - 启动时自动同步数据库 schema
 - 必须实现健康检查端点
 
 ### 监控与可观测性
-- **Tracer Factory**：环境感知（开发环境用本地 JSONL，生产环境用 Langfuse）
+- **Tracer Factory**：环境感知（开发环境用本地 JSONL 或 PostgreSQL，生产环境用 Langfuse）
 - **LocalFileTracer**：高性能 JSONL 日志记录在 `./logs/traces.jsonl`
+- **PostgresTracer**：结构化追踪数据存储在 PostgreSQL
 - **TraceAnalyzer**：分析 traces 的 token、延迟、错误率
 - **Monitor Dashboard**：内置仪表盘在 `/monitor`
 
 ### 会话管理
-- 内存 Map 存储，30 分钟 TTL
+- 使用 LangGraph Checkpointer 持久化到 PostgreSQL
+- 通过 `thread_id` 标识会话
+- 支持多轮对话上下文自动保持
 - 通过脚本持久化导出到 `sessions/` 目录
 - AI 驱动的会话总结
-- 从历史总结恢复上下文
 
 ## 重要文件位置
 
@@ -195,18 +221,27 @@ API 服务在启动时会验证所有工具，对网络服务使用重试逻辑�
 - `packages/agent-service/src/config/index.ts` - 环境变量验证（基于 zod）
 - `packages/agent-service/src/config/model.ts` - LLM 模型实例化
 - `packages/agent-service/src/config/logger.ts` - 日志配置
+- `packages/agent-service/src/config/health-check.ts` - 健康检查服务
 
 ### Agent 系统
 - `packages/agent-service/src/agents/graph.ts` - LangGraph 状态图定义
 - `packages/agent-service/src/agents/tools.ts` - 工具定义和绑定
 - `packages/agent-service/src/session.ts` - 多轮对话管理
 
-### 知识库
-- `packages/agent-service/src/knowledge/api.ts` - REST API 端点
-- `packages/agent-service/src/knowledge/search-service.ts` - 混合搜索编排
-- `packages/agent-service/src/knowledge/preprocessing/query-preprocessor.ts` - 查询预处理管道
-- `packages/agent-service/src/knowledge/document-service.ts` - 文档处理
-- `packages/agent-service/src/knowledge/rerank-service.ts` - Reranker 集成
+### 知识库服务
+- `packages/knowledge-service/src/core/api.ts` - REST API 端点
+- `packages/knowledge-service/src/core/search-service.ts` - 混合搜索编排
+- `packages/knowledge-service/src/core/preprocessing/query-preprocessor.ts` - 查询预处理管道
+- `packages/knowledge-service/src/core/document-service.ts` - 文档处理
+- `packages/knowledge-service/src/core/rerank-service.ts` - Reranker 集成
+- `packages/knowledge-service/src/core/parsers/` - 文档解析器（PDF、DOCX）
+
+### 文件服务
+- `packages/file-service/src/main.ts` - 服务入口
+- `packages/file-service/src/core/file-manager.ts` - 文件管理器
+- `packages/file-service/src/core/metadata-service.ts` - 元数据服务
+- `packages/file-service/src/core/pageindex-service.ts` - PageIndex 服务
+- `packages/file-service/src/core/search-engine.ts` - 搜索引擎
 
 ### 技能系统
 - `packages/agent-service/src/skills/loader.ts` - 动态技能发现
@@ -214,9 +249,9 @@ API 服务在启动时会验证所有工具，对网络服务使用重试逻辑�
 - `packages/agent-service/src/skills/executor.ts` - 技能执行引擎
 
 ### 前端
-- `packages/web/src/App.vue` - 主 UI 和 SSE 客户端
-- `packages/web/src/components/AgentFlowChart.vue` - Agent 流程可视化
-- `packages/web/src/components/StatusPanel.vue` - 状态显示
+- `packages/web/src/App.vue` - 主 UI 入口
+- `packages/web/src/layout/TabLayout.vue` - 标签页布局
+- `packages/web/src/components/` - UI 组件
 
 ## 常见开发模式
 
@@ -234,7 +269,7 @@ version: "1.0.0"
 4. 重启 API 服务 - 技能自动加载
 
 ### 添加知识库 API 端点
-1. 在 `packages/agent-service/src/knowledge/api.ts` 中添加路由
+1. 在 `packages/knowledge-service/src/core/api.ts` 中添加路由
 2. 在相应服务中实现逻辑（document-service、search-service 等）
 3. 使用 `repository.ts` 进行数据库操作
 4. 返回标准化 JSON：`{ success: boolean, data: any, message?: string }`
@@ -242,7 +277,7 @@ version: "1.0.0"
 ### 集成新的外部工具
 1. 实现返回 JSON 状态的 `check` 命令
 2. 将工具路径添加到 `.env`：`MY_TOOL_PATH=/path/to/tool`
-3. 在 `packages/agent-service/src/main.ts` 启动检查中添加验证
+3. 在 `packages/agent-service/src/config/health-check.ts` 启动检查中添加验证
 4. 在 `skills/` 中创建技能以向 agents 暴露工具
 5. 在 `docs/conventions/tools.md` 中记录
 
@@ -262,6 +297,13 @@ PREPROCESS_CACHE_TTL=3600
 ```
 
 预处理自动使用主系统的 DashScope 配置进行 LLM 功能。
+
+### 添加文件服务功能
+1. 在 `packages/file-service/src/api/` 中添加路由
+2. 在 `packages/file-service/src/core/` 中实现核心逻辑
+3. 使用 `MetadataService` 管理元数据
+4. 使用 `LocalStorage` 处理文件存储
+5. 更新 `packages/file-service/docs/API.md` 文档
 
 ## 版本管理系统
 
@@ -287,44 +329,87 @@ PREPROCESS_CACHE_TTL=3600
 # 清理端口
 bun run clean
 
-# 检查端口是否被占用
-netstat -ano | findstr "3000 5173 3001"
+# 检查端口是否被占用（macOS/Linux）
+lsof -i :8910 -i :8911 -i :8912 -i :8913 -i :8914
+
+# 检查端口是否被占用（Windows）
+netstat -ano | findstr "8910 8911 8912 8913 8914"
 ```
 
 ### 数据库连接问题
 1. 验证 PostgreSQL 是否运行
 2. 检查 `.env` 中的 `DATABASE_URL`
 3. 测试连接：`psql $DATABASE_URL`
+4. 检查数据库是否存在：`psql -l | grep personnel_db`
 
 ### 找不到外部工具
 1. 检查 `.env` 中的工具路径
 2. 验证二进制文件存在且有执行权限
 3. 手动测试：`./tools/db-tool/target/release/db-tool check`
+4. 检查 Rust 工具是否已编译：`cd tools/db-tool && cargo build --release`
 
 ### 知识库搜索无结果
 1. 检查文档处理状态：`SELECT processing_status FROM knowledge_documents`
 2. 验证已创建分块：`SELECT COUNT(*) FROM document_chunks`
-3. 检查全文索引：在 psql 中执行 `\d document_chunks`
+3. 检查向量嵌入：`SELECT COUNT(*) FROM document_embeddings`
+4. 验证 Ollama 服务：`curl http://localhost:11434/api/tags`
+5. 测试 embedding 模型：`ollama run bge-m3`
 
 ### 查询预处理太慢
 1. 禁用 LLM 模块：设置 `PREPROCESS_EXPANSION=false` 和 `PREPROCESS_REWRITE=false`
 2. 启用缓存：`PREPROCESS_CACHE_ENABLED=true`
 3. 减少扩展数量：`PREPROCESS_MAX_EXPANSIONS=2`
 
+### 文件服务问题
+1. 检查存储目录权限：`ls -la packages/file-service/data/uploads`
+2. 验证数据库表：`\dt files_*` 在 psql 中
+3. 检查文件服务日志：`tail -f packages/file-service/logs/file-service.log`
+4. 测试健康检查：`curl http://localhost:8914/health`
+
+### MCP 服务连接失败
+1. 检查服务是否运行：`curl http://localhost:8913/health`
+2. 查看 MCP 日志：`tail -f mcp-server-personnel/logs/*.log`
+3. 验证数据库同步：检查 `employees` 和 `departments` 表是否存在
+4. 重新编译：`cd mcp-server-personnel && cargo build --release`
+
 ## 重要文档参考
 
+### 核心文档
 - `ARCHITECTURE.md` - 详细的系统架构和图表
 - `README.md` - 项目概述和快速开始
+- `docs/CONFIGURATION.md` - 配置管理指南
+- `docs/DATABASE_DESIGN.md` - 数据库设计规范
+
+### 知识库模块
 - `docs/KNOWLEDGE_QUICK_START.md` - 知识库 5 分钟指南
 - `docs/KNOWLEDGE_RETRIEVAL_ARCHITECTURE.md` - 检索系统深度解析
-- `docs/TYPESCRIPT_LSP_GUIDE.md` - TypeScript LSP 完整配置指南
+- `packages/knowledge-service/src/core/preprocessing/README.md` - 查询预处理指南
+- `docs/KNOWLEDGE_FINAL_REPORT.md` - 完整功能报告
+
+### 文件服务
+- `packages/file-service/README.md` - 文件服务概述
+- `packages/file-service/docs/API.md` - 完整 API 参考
+- `docs/FILE_SERVICE_INTEGRATION.md` - 集成指南
+- `docs/OCR_SETUP_GUIDE.md` - OCR 配置指南
+
+### TypeScript 开发
 - `docs/TYPESCRIPT_LSP_QUICK_REF.md` - TypeScript LSP 快速参考
-- `packages/agent-service/src/knowledge/preprocessing/README.md` - 查询预处理指南
+- `docs/TYPESCRIPT_LSP_GUIDE.md` - TypeScript LSP 完整配置指南
+
+### 监控与工具
+- `docs/monitor-guide.md` - 监控与观测性指南
 - `docs/conventions/tools.md` - 外部工具开发标准
-- `docs/version-management-rules.md` - 版本管理规则
+- `docs/langfuse-integration-design.md` - Langfuse 监控集成设计
+
+### Agent 与技能
 - `docs/skills-guide.md` - 技能系统指南
 - `docs/streaming-and-session.md` - 流式输出和会话管理
+- `docs/agent-graph-analysis.md` - Agent 状态图逻辑分析
+
+### 其他
+- `docs/version-management-rules.md` - 版本管理规则
 - `mcp-server-personnel/README.md` - MCP 服务架构
+- `docs/DATA_SYNC_GUIDE.md` - 数据自动同步指南
 
 ## 项目交互规范
 

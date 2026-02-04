@@ -397,7 +397,7 @@ export class KnowledgeRepository {
   // ============================================
 
   /**
-   * 批量创建文档块
+   * 批量创建文档块（支持 page_references）
    */
   async createChunks(
     chunks: Array<{
@@ -408,6 +408,7 @@ export class KnowledgeRepository {
       startOffset: number;
       endOffset: number;
       chunkType: string;
+      pageReferences?: number[];
       metadata?: Record<string, any>;
       tokenCount?: number;
     }>,
@@ -422,8 +423,8 @@ export class KnowledgeRepository {
 
         await client.query(
           `INSERT INTO document_chunks 
-           (document_id, chunk_index, content, content_hash, start_offset, end_offset, chunk_type, metadata, token_count)
-           VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)`,
+           (document_id, chunk_index, content, content_hash, start_offset, end_offset, chunk_type, page_references, metadata, token_count)
+           VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)`,
           [
             chunk.documentId,
             chunk.chunkIndex,
@@ -432,6 +433,7 @@ export class KnowledgeRepository {
             chunk.startOffset,
             chunk.endOffset,
             chunk.chunkType,
+            chunk.pageReferences || [],
             safeJsonStringify(chunk.metadata || {}),
             chunk.tokenCount || null,
           ],
@@ -467,11 +469,109 @@ export class KnowledgeRepository {
   }
 
   // ============================================
+  // PageIndex Raw 操作
+  // ============================================
+
+  /**
+   * 创建 PageIndex 原始记录
+   */
+  async createPageIndexRaw(entry: {
+    documentId: string;
+    pageNumber: number;
+    content: string;
+    contentHash: string;
+  }): Promise<void> {
+    const client = await this.getClient();
+    try {
+      await client.query(
+        `INSERT INTO pageindex_raw 
+         (document_id, page_number, content, content_hash)
+         VALUES ($1, $2, $3, $4)
+         ON CONFLICT (document_id, page_number) 
+         DO UPDATE SET content = EXCLUDED.content, content_hash = EXCLUDED.content_hash`,
+        [entry.documentId, entry.pageNumber, entry.content, entry.contentHash],
+      );
+    } finally {
+      client.release();
+    }
+  }
+
+  /**
+   * 批量创建 PageIndex 原始记录
+   */
+  async createPageIndexRawBatch(
+    entries: Array<{
+      documentId: string;
+      pageNumber: number;
+      content: string;
+      contentHash: string;
+    }>,
+  ): Promise<void> {
+    if (entries.length === 0) return;
+
+    const client = await this.getClient();
+    try {
+      await client.query("BEGIN");
+
+      for (const entry of entries) {
+        await client.query(
+          `INSERT INTO pageindex_raw 
+           (document_id, page_number, content, content_hash)
+           VALUES ($1, $2, $3, $4)
+           ON CONFLICT (document_id, page_number) 
+           DO UPDATE SET content = EXCLUDED.content, content_hash = EXCLUDED.content_hash`,
+          [entry.documentId, entry.pageNumber, entry.content, entry.contentHash],
+        );
+      }
+
+      await client.query("COMMIT");
+    } catch (error) {
+      await client.query("ROLLBACK");
+      throw error;
+    } finally {
+      client.release();
+    }
+  }
+
+  /**
+   * 获取文档的 PageIndex 原始记录
+   */
+  async getPageIndexRaw(documentId: string): Promise<Array<{
+    id: string;
+    documentId: string;
+    pageNumber: number;
+    content: string;
+    contentHash: string;
+    createdAt: string;
+  }>> {
+    const client = await this.getClient();
+    try {
+      const result = await client.query(
+        `SELECT * FROM pageindex_raw 
+         WHERE document_id = $1 
+         ORDER BY page_number ASC`,
+        [documentId],
+      );
+
+      return result.rows.map((row) => ({
+        id: row.id,
+        documentId: row.document_id,
+        pageNumber: row.page_number,
+        content: row.content,
+        contentHash: row.content_hash,
+        createdAt: row.created_at.toISOString(),
+      }));
+    } finally {
+      client.release();
+    }
+  }
+
+  // ============================================
   // PageIndex 操作
   // ============================================
 
   /**
-   * 批量创建 PageIndex 条目
+   * 批量创建 PageIndex 条目（支持 page_references）
    */
   async createPageIndexEntries(
     entries: Array<{
@@ -481,6 +581,7 @@ export class KnowledgeRepository {
       content: string;
       structureType: string;
       semanticTags?: string[];
+      pageReferences?: number[];
       relationships?: Record<string, any>;
       metadata?: Record<string, any>;
     }>,
@@ -492,8 +593,8 @@ export class KnowledgeRepository {
       for (const entry of entries) {
         await client.query(
           `INSERT INTO page_index_entries 
-           (document_id, chunk_id, section_path, content, structure_type, semantic_tags, relationships, metadata)
-           VALUES ($1, $2, $3, $4, $5, $6, $7, $8)`,
+           (document_id, chunk_id, section_path, content, structure_type, semantic_tags, page_references, relationships, metadata)
+           VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)`,
           [
             entry.documentId,
             entry.chunkId || null,
@@ -501,6 +602,7 @@ export class KnowledgeRepository {
             entry.content,
             entry.structureType,
             entry.semanticTags || [],
+            entry.pageReferences || [],
             safeJsonStringify(entry.relationships || {}),
             safeJsonStringify(entry.metadata || {}),
           ],
@@ -511,6 +613,60 @@ export class KnowledgeRepository {
     } catch (error) {
       await client.query("ROLLBACK");
       throw error;
+    } finally {
+      client.release();
+    }
+  }
+
+  // ============================================
+  // 文档验证操作
+  // ============================================
+
+  /**
+   * 更新文档验证状态
+   */
+  async updateDocumentVerificationStatus(
+    documentId: string,
+    status: 'pending' | 'passed' | 'failed',
+    result?: Record<string, any>,
+  ): Promise<void> {
+    const client = await this.getClient();
+    try {
+      await client.query(
+        `UPDATE knowledge_documents 
+         SET verification_status = $2, verification_result = $3
+         WHERE id = $1`,
+        [documentId, status, result ? safeJsonStringify(result) : null],
+      );
+    } finally {
+      client.release();
+    }
+  }
+
+  /**
+   * 获取文档验证状态
+   */
+  async getDocumentVerificationStatus(documentId: string): Promise<{
+    status: string;
+    result: Record<string, any> | null;
+  } | null> {
+    const client = await this.getClient();
+    try {
+      const result = await client.query(
+        `SELECT verification_status, verification_result 
+         FROM knowledge_documents 
+         WHERE id = $1`,
+        [documentId],
+      );
+
+      if (result.rows.length === 0) {
+        return null;
+      }
+
+      return {
+        status: result.rows[0].verification_status,
+        result: result.rows[0].verification_result,
+      };
     } finally {
       client.release();
     }
