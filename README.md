@@ -51,6 +51,20 @@ my-langgraph-app/
 │   │   ├── data/               # 数据目录：uploads、lancedb
 │   │   └── logs/               # 日志目录
 │   │
+│   ├── file-service/           # 文件服务（端口 8914）⭐ 新增
+│   │   ├── src/
+│   │   │   ├── api/            # API 路由：文件、搜索、PageIndex
+│   │   │   ├── core/           # 核心功能：文件管理、存储、元数据、PageIndex
+│   │   │   ├── parsers/        # 文档解析器：文本、Markdown、结构提取
+│   │   │   ├── models/         # 数据模型：文件、元数据、PageIndex
+│   │   │   ├── utils/          # 工具函数：哈希、日志、重试
+│   │   │   ├── config/         # 服务配置：数据库、存储、环境变量
+│   │   │   └── main.ts         # 服务入口
+│   │   ├── web/                # 前端界面：文件管理器、PageIndex 查看器
+│   │   ├── migrations/         # 数据库迁移脚本
+│   │   ├── data/               # 数据目录：文件存储
+│   │   └── logs/               # 日志目录
+│   │
 │   └── web/                    # 前端 Vue 3 + Vite 应用（端口 8911）
 │       ├── src/
 │       │   ├── components/     # UI 组件
@@ -141,10 +155,11 @@ bun run dev
 ```
 
 这将同时启动:
-- 知识库服务 (3100端口)
-- MCP Personnel 服务 (3001端口)
-- API 服务 (3000端口)
-- Web 前端服务 (5173端口)
+- 知识库服务 (8912端口)
+- 文件服务 (8914端口) ⭐ 新增
+- MCP Personnel 服务 (8913端口)
+- API 服务 (8910端口)
+- Web 前端服务 (8911端口)
 
 #### 方式二：手动启动
 
@@ -164,9 +179,11 @@ bun run dev
 
 ### 5. 访问应用
 
-- 前端界面：http://localhost:5173
-- 主 API：http://localhost:3000
-- 知识库服务：http://localhost:3100
+- 前端界面：http://localhost:8911
+- 主 API：http://localhost:8910
+- 知识库服务：http://localhost:8912
+- MCP Personnel 服务：http://localhost:8913
+- 文件服务：http://localhost:8914 ⭐ 新增
 
 ---
 
@@ -198,11 +215,21 @@ bun run dev
    - 数据库同步
    - MCP 协议支持
 
-4. **前端服务** (8911)
+4. **文件服务** (8914) ⭐ 新增
+   - 统一文件管理和存储
+   - 文档结构化索引（PageIndex）
+   - 文件上传、下载、删除
+   - 文件元数据管理
+   - 文件去重和引用计数
+   - 文件搜索（文件名、内容、结构）
+   - 支持本地存储（可扩展到云存储）
+
+5. **前端服务** (8911)
    - Vue 3 单页应用
    - 实时流式对话
    - 知识库管理界面
    - 文档管理和预览
+   - 文件管理界面 ⭐ 新增
    - 系统监控面板
    - 健康检查界面
 
@@ -210,7 +237,10 @@ bun run dev
 
 - 前端 → Agent 服务：直接调用
 - 前端 → 知识库服务：通过 Agent 服务代理
+- 前端 → 文件服务：直接调用或通过 Agent 服务代理 ⭐ 新增
 - Agent 服务 → 知识库服务：HTTP 代理转发
+- Agent 服务 → 文件服务：HTTP 调用 ⭐ 新增
+- 知识库服务 → 文件服务：HTTP 调用（PageIndex 功能）⭐ 新增
 - Agent 服务 → MCP 服务：HTTP/JSON-RPC 调用
 - Agent 服务 → db-tool：CLI 命令调用
 

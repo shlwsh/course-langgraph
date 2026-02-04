@@ -29,9 +29,12 @@ const buildTree = (entries: PageIndexEntry[]): TreeNode[] => {
 
     // 创建所有节点
     entries.forEach(entry => {
+        const label = entry.title || 
+                     (entry.content ? entry.content.substring(0, 50) + (entry.content.length > 50 ? '...' : '') : '未命名节点');
+        
         nodeMap.set(entry.id, {
             id: entry.id,
-            label: entry.title || entry.content || '未命名节点',
+            label: label,
             children: [],
             data: entry
         });
@@ -169,7 +172,7 @@ onMounted(() => {
                     default-expand-all
                     @node-click="handleNodeClick"
                 >
-                    <template #default="{ node, data }">
+                    <template #default="{ node }">
                         <span class="tree-node">
                             <el-icon><Document /></el-icon>
                             <span>{{ node.label }}</span>

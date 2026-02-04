@@ -18,12 +18,24 @@ const app = new Hono();
 // CORS 中间件
 app.use('*', cors());
 
-// 日志中间件
+// 日志中间件 - 记录所有 API 请求
 app.use('*', async (c, next) => {
   const start = Date.now();
+  const method = c.req.method;
+  const path = c.req.path;
+  
   await next();
+  
   const duration = Date.now() - start;
-  logger.info(`${c.req.method} ${c.req.path} ${c.res.status} ${duration}ms`);
+  const status = c.res.status;
+  
+  // 记录 API 请求日志
+  logger.info('API 请求', {
+    method,
+    path,
+    status,
+    duration: `${duration}ms`
+  });
 });
 
 // 初始化服务
@@ -36,13 +48,32 @@ const contentReader = new ContentReader(storage, metadataService);
 
 // 健康检查
 app.get('/health', async (c) => {
-  const dbOk = await testConnection();
-  
-  return c.json({
-    status: dbOk ? 'healthy' : 'unhealthy',
-    database: dbOk,
-    timestamp: new Date().toISOString()
-  });
+  try {
+    const dbOk = await testConnection();
+    
+    const health = {
+      status: dbOk ? 'healthy' : 'unhealthy',
+      database: dbOk,
+      timestamp: new Date().toISOString()
+    };
+    
+    if (!dbOk) {
+      logger.error('健康检查失败：数据库连接异常');
+    }
+    
+    return c.json(health);
+  } catch (error: any) {
+    logger.error('健康检查失败', { 
+      error: error.message,
+      stack: error.stack 
+    });
+    return c.json({
+      status: 'unhealthy',
+      database: false,
+      error: '健康检查失败',
+      timestamp: new Date().toISOString()
+    }, 503);
+  }
 });
 
 // 上传文件
@@ -54,18 +85,36 @@ app.post('/files', async (c) => {
     const topicId = formData.get('topicId') as string | undefined;
     
     if (files.length === 0) {
+      logger.warn('文件上传失败：没有上传文件');
       return c.json({ error: '没有上传文件' }, 400);
     }
+    
+    logger.info('开始上传文件', { 
+      count: files.length, 
+      userId, 
+      topicId 
+    });
     
     const results = await fileManager.uploadFiles(
       files.map(file => ({ file, userId, topicId }))
     );
     
+    logger.info('文件上传成功', { 
+      count: results.length,
+      fileIds: results.map(r => r.id)
+    });
+    
     return c.json({ success: true, files: results });
     
   } catch (error: any) {
-    logger.error('文件上传失败', { error: error.message });
-    return c.json({ error: error.message }, 500);
+    logger.error('文件上传失败', { 
+      error: error.message,
+      stack: error.stack 
+    });
+    return c.json({ 
+      error: '文件上传失败，请稍后重试',
+      details: error.message 
+    }, 500);
   }
 });
 
@@ -73,7 +122,15 @@ app.post('/files', async (c) => {
 app.get('/files/:id', async (c) => {
   try {
     const id = c.req.param('id');
+    logger.debug('开始下载文件', { fileId: id });
+    
     const { stream, metadata } = await fileManager.downloadFile(id);
+    
+    logger.info('文件下载成功', { 
+      fileId: id,
+      filename: metadata.filename,
+      size: metadata.size
+    });
     
     return new Response(stream, {
       headers: {
@@ -84,17 +141,23 @@ app.get('/files/:id', async (c) => {
     });
     
   } catch (error: any) {
-    logger.error('文件下载失败', { error: error.message });
+    logger.error('文件下载失败', { 
+      fileId: c.req.param('id'),
+      error: error.message 
+    });
     
     if (error.message === '文件不存在') {
-      return c.json({ error: error.message }, 404);
+      return c.json({ error: '文件不存在' }, 404);
     }
     
     if (error.message === '文件已被删除') {
-      return c.json({ error: error.message }, 410);
+      return c.json({ error: '文件已被删除' }, 410);
     }
     
-    return c.json({ error: error.message }, 500);
+    return c.json({ 
+      error: '文件下载失败，请稍后重试',
+      details: error.message 
+    }, 500);
   }
 });
 
@@ -105,14 +168,21 @@ app.get('/files/:id/metadata', async (c) => {
     const metadata = await metadataService.findById(id);
     
     if (!metadata) {
+      logger.warn('获取元数据失败：文件不存在', { fileId: id });
       return c.json({ error: '文件不存在' }, 404);
     }
     
     return c.json(metadata);
     
   } catch (error: any) {
-    logger.error('获取元数据失败', { error: error.message });
-    return c.json({ error: error.message }, 500);
+    logger.error('获取元数据失败', { 
+      fileId: c.req.param('id'),
+      error: error.message 
+    });
+    return c.json({ 
+      error: '获取文件信息失败，请稍后重试',
+      details: error.message 
+    }, 500);
   }
 });
 
@@ -122,17 +192,27 @@ app.delete('/files/:id', async (c) => {
     const id = c.req.param('id');
     const hard = c.req.query('hard') === 'true';
     
+    logger.info('开始删除文件', { fileId: id, hard });
+    
     if (hard) {
       await fileManager.hardDelete(id);
     } else {
       await fileManager.softDelete(id);
     }
     
+    logger.info('文件删除成功', { fileId: id, hard });
+    
     return c.json({ success: true });
     
   } catch (error: any) {
-    logger.error('文件删除失败', { error: error.message });
-    return c.json({ error: error.message }, 500);
+    logger.error('文件删除失败', { 
+      fileId: c.req.param('id'),
+      error: error.message 
+    });
+    return c.json({ 
+      error: '文件删除失败，请稍后重试',
+      details: error.message 
+    }, 500);
   }
 });
 
@@ -150,13 +230,23 @@ app.get('/files/search', async (c) => {
       offset: c.req.query('offset') ? parseInt(c.req.query('offset')!) : 0
     };
     
+    logger.debug('开始搜索文件', options);
+    
     const result = await searchEngine.search(options);
+    
+    logger.info('文件搜索完成', { 
+      total: result.total,
+      returned: result.items.length 
+    });
     
     return c.json(result);
     
   } catch (error: any) {
     logger.error('搜索失败', { error: error.message });
-    return c.json({ error: error.message }, 500);
+    return c.json({ 
+      error: '搜索失败，请稍后重试',
+      details: error.message 
+    }, 500);
   }
 });
 
@@ -164,13 +254,26 @@ app.get('/files/search', async (c) => {
 app.get('/files/:id/content', async (c) => {
   try {
     const id = c.req.param('id');
+    logger.debug('开始读取文件内容', { fileId: id });
+    
     const content = await contentReader.readText(id);
+    
+    logger.info('文件内容读取成功', { 
+      fileId: id,
+      contentLength: content.length 
+    });
     
     return c.json({ content });
     
   } catch (error: any) {
-    logger.error('读取内容失败', { error: error.message });
-    return c.json({ error: error.message }, 500);
+    logger.error('读取内容失败', { 
+      fileId: c.req.param('id'),
+      error: error.message 
+    });
+    return c.json({ 
+      error: '读取文件内容失败，请稍后重试',
+      details: error.message 
+    }, 500);
   }
 });
 
@@ -178,13 +281,26 @@ app.get('/files/:id/content', async (c) => {
 app.get('/files/:id/structure', async (c) => {
   try {
     const id = c.req.param('id');
+    logger.debug('开始获取文件结构', { fileId: id });
+    
     const structure = await pageIndexService.getStructure(id);
+    
+    logger.info('文件结构获取成功', { 
+      fileId: id,
+      nodeCount: structure?.nodes?.length || 0 
+    });
     
     return c.json({ structure });
     
   } catch (error: any) {
-    logger.error('获取结构失败', { error: error.message });
-    return c.json({ error: error.message }, 500);
+    logger.error('获取结构失败', { 
+      fileId: c.req.param('id'),
+      error: error.message 
+    });
+    return c.json({ 
+      error: '获取文件结构失败，请稍后重试',
+      details: error.message 
+    }, 500);
   }
 });
 
@@ -192,35 +308,76 @@ app.get('/files/:id/structure', async (c) => {
 app.post('/files/:id/index', async (c) => {
   try {
     const id = c.req.param('id');
+    logger.info('开始构建 PageIndex', { fileId: id });
+    
     const metadata = await metadataService.findById(id);
     
     if (!metadata) {
+      logger.warn('构建索引失败：文件不存在', { fileId: id });
       return c.json({ error: '文件不存在' }, 404);
     }
     
     const content = await contentReader.readText(id);
     await pageIndexService.buildIndex(id, content, metadata.mimeType);
     
+    logger.info('PageIndex 构建成功', { fileId: id });
+    
     return c.json({ success: true });
     
   } catch (error: any) {
-    logger.error('构建索引失败', { error: error.message });
-    return c.json({ error: error.message }, 500);
+    logger.error('构建索引失败', { 
+      fileId: c.req.param('id'),
+      error: error.message,
+      stack: error.stack 
+    });
+    return c.json({ 
+      error: '构建索引失败，请稍后重试',
+      details: error.message 
+    }, 500);
   }
 });
 
 // 错误处理
 app.onError((err, c) => {
-  logger.error('未处理的错误', { error: err.message });
-  return c.json({ error: '服务器内部错误' }, 500);
+  logger.error('未处理的错误', { 
+    error: err.message,
+    stack: err.stack,
+    path: c.req.path,
+    method: c.req.method
+  });
+  return c.json({ 
+    error: '服务器内部错误，请稍后重试',
+    details: err.message 
+  }, 500);
 });
 
 // 启动服务
 const port = parseInt(process.env.FILE_SERVICE_PORT || '8914');
 
+// 测试数据库连接
+testConnection()
+  .then((connected) => {
+    if (connected) {
+      logger.info('数据库连接成功');
+    } else {
+      logger.error('数据库连接失败，服务将以降级模式运行');
+    }
+  })
+  .catch((error) => {
+    logger.error('数据库连接测试失败', { 
+      error: error.message,
+      stack: error.stack 
+    });
+  });
+
+logger.info('文件服务启动', { 
+  port,
+  env: process.env.NODE_ENV || 'development',
+  logDir: process.env.FILE_SERVICE_LOG_DIR || process.env.LOG_DIR || './logs',
+  storageRoot: process.env.STORAGE_ROOT_PATH || './data/uploads'
+});
+
 export default {
   port,
   fetch: app.fetch,
 };
-
-logger.info(`文件服务启动在端口 ${port}`);

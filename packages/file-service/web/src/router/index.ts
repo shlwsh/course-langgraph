@@ -33,7 +33,7 @@ const router = createRouter({
 });
 
 // 路由守卫：更新页面标题
-router.beforeEach((to, from, next) => {
+router.beforeEach((to, _from, next) => {
     if (to.meta.title) {
         document.title = `${to.meta.title} - 文件服务`;
     }

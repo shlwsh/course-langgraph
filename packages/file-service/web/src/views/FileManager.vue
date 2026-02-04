@@ -24,6 +24,11 @@ const searchForm = ref<SearchOptions>({
 // 上传相关
 const uploadDialogVisible = ref(false);
 const uploadFiles = ref<File[]>([]);
+const uploadProgress = ref(0);
+
+// 文件详情
+const detailDialogVisible = ref(false);
+const selectedFile = ref<FileMetadata | null>(null);
 
 /**
  * 加载文件列表
@@ -80,17 +85,33 @@ const handleUpload = async () => {
     }
 
     loading.value = true;
+    uploadProgress.value = 0;
+    
     try {
-        await fileServiceClient.uploadFiles(uploadFiles.value);
+        await fileServiceClient.uploadFiles(uploadFiles.value, {
+            onProgress: (progress) => {
+                uploadProgress.value = progress;
+            }
+        });
+        
         ElMessage.success('文件上传成功');
         uploadDialogVisible.value = false;
         uploadFiles.value = [];
+        uploadProgress.value = 0;
         loadFiles();
     } catch (error: any) {
         ElMessage.error(error.message || '文件上传失败');
     } finally {
         loading.value = false;
     }
+};
+
+/**
+ * 查看文件详情
+ */
+const handleViewDetail = async (file: FileMetadata) => {
+    selectedFile.value = file;
+    detailDialogVisible.value = true;
 };
 
 /**
@@ -244,7 +265,7 @@ onMounted(() => {
                         {{ formatDate(row.createdAt) }}
                     </template>
                 </el-table-column>
-                <el-table-column label="操作" width="200" fixed="right">
+                <el-table-column label="操作" width="280" fixed="right">
                     <template #default="{ row }">
                         <el-button 
                             type="primary" 
@@ -253,6 +274,13 @@ onMounted(() => {
                             @click="handleDownload(row)"
                         >
                             下载
+                        </el-button>
+                        <el-button 
+                            type="info" 
+                            size="small"
+                            @click="handleViewDetail(row)"
+                        >
+                            详情
                         </el-button>
                         <el-button 
                             type="danger" 
@@ -305,6 +333,61 @@ onMounted(() => {
                 </el-button>
             </template>
         </el-dialog>
+
+        <!-- 文件详情对话框 -->
+        <el-dialog 
+            v-model="detailDialogVisible" 
+            title="文件详情" 
+            width="600px"
+        >
+            <el-descriptions v-if="selectedFile" :column="1" border>
+                <el-descriptions-item label="文件名">
+                    {{ selectedFile.originalFilename }}
+                </el-descriptions-item>
+                <el-descriptions-item label="文件类型">
+                    {{ selectedFile.mimeType }}
+                </el-descriptions-item>
+                <el-descriptions-item label="文件大小">
+                    {{ formatFileSize(selectedFile.size) }}
+                </el-descriptions-item>
+                <el-descriptions-item label="内容哈希">
+                    {{ selectedFile.contentHash }}
+                </el-descriptions-item>
+                <el-descriptions-item label="存储路径">
+                    {{ selectedFile.storagePath }}
+                </el-descriptions-item>
+                <el-descriptions-item label="引用计数">
+                    {{ selectedFile.referenceCount }}
+                </el-descriptions-item>
+                <el-descriptions-item label="用户ID">
+                    {{ selectedFile.userId || '-' }}
+                </el-descriptions-item>
+                <el-descriptions-item label="主题ID">
+                    {{ selectedFile.topicId || '-' }}
+                </el-descriptions-item>
+                <el-descriptions-item label="创建时间">
+                    {{ formatDate(selectedFile.createdAt) }}
+                </el-descriptions-item>
+                <el-descriptions-item label="更新时间">
+                    {{ formatDate(selectedFile.updatedAt) }}
+                </el-descriptions-item>
+                <el-descriptions-item label="删除状态">
+                    <el-tag :type="selectedFile.isDeleted ? 'danger' : 'success'">
+                        {{ selectedFile.isDeleted ? '已删除' : '正常' }}
+                    </el-tag>
+                </el-descriptions-item>
+                <el-descriptions-item v-if="selectedFile.deletedAt" label="删除时间">
+                    {{ formatDate(selectedFile.deletedAt) }}
+                </el-descriptions-item>
+                <el-descriptions-item v-if="selectedFile.customMetadata" label="自定义元数据">
+                    <pre>{{ JSON.stringify(selectedFile.customMetadata, null, 2) }}</pre>
+                </el-descriptions-item>
+            </el-descriptions>
+            
+            <template #footer>
+                <el-button @click="detailDialogVisible = false">关闭</el-button>
+            </template>
+        </el-dialog>
     </div>
 </template>
 
@@ -338,5 +421,15 @@ onMounted(() => {
     margin-top: 20px;
     display: flex;
     justify-content: flex-end;
+}
+
+pre {
+    background: #f5f7fa;
+    padding: 10px;
+    border-radius: 4px;
+    overflow-x: auto;
+    font-size: 12px;
+    max-height: 200px;
+    overflow-y: auto;
 }
 </style>

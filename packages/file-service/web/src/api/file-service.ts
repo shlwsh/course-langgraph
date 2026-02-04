@@ -191,11 +191,26 @@ export class FileServiceClient {
         try {
             const params = new URLSearchParams();
 
-            Object.entries(options).forEach(([key, value]) => {
-                if (value !== undefined && value !== null) {
-                    params.append(key, String(value));
-                }
-            });
+            // 处理分页参数
+            const page = options.page || 1;
+            const pageSize = options.pageSize || 20;
+            const offset = (page - 1) * pageSize;
+
+            // 添加查询参数
+            if (options.filename) params.append('filename', options.filename);
+            if (options.mimeType) params.append('mimeType', options.mimeType);
+            if (options.userId) params.append('userId', options.userId);
+            if (options.topicId) params.append('topicId', options.topicId);
+            if (options.minSize) params.append('minSize', String(options.minSize));
+            if (options.maxSize) params.append('maxSize', String(options.maxSize));
+            if (options.startDate) params.append('startDate', options.startDate);
+            if (options.endDate) params.append('endDate', options.endDate);
+            
+            params.append('limit', String(pageSize));
+            params.append('offset', String(offset));
+            
+            if (options.sortBy) params.append('sortBy', options.sortBy);
+            if (options.sortOrder) params.append('sortOrder', options.sortOrder);
 
             const response = await this.fetchWithRetry(
                 `${this.baseURL}/files/search?${params}`
@@ -205,7 +220,16 @@ export class FileServiceClient {
                 throw new Error(`HTTP ${response.status}`);
             }
 
-            return await response.json();
+            const data = await response.json();
+            
+            // 转换为前端期望的格式
+            return {
+                files: data.files || [],
+                total: data.total || 0,
+                page: page,
+                pageSize: pageSize,
+                totalPages: Math.ceil((data.total || 0) / pageSize)
+            };
         } catch (error: any) {
             throw new Error(`文件搜索失败: ${error.message}`);
         }
@@ -249,6 +273,7 @@ export class FileServiceClient {
             }
 
             const data = await response.json();
+            // 后端返回 { structure: [...] }，提取 structure 字段
             return data.structure || [];
         } catch (error: any) {
             throw new Error(`获取文档结构失败: ${error.message}`);
