@@ -19,10 +19,12 @@ export type ProgressStage =
     | 'upload'      // 文件上传
     | 'save'        // 保存文件
     | 'parse'       // 解析文档
+    | 'markdown'    // 生成 Markdown
     | 'chunk'       // 文档分块
     | 'embed'       // 生成嵌入
     | 'index'       // 创建索引
     | 'complete'    // 处理完成
+    | 'verify'      // 验证结果
     | 'error';      // 处理错误
 
 export interface ProgressEvent {

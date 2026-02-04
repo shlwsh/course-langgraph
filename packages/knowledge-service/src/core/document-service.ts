@@ -4,7 +4,7 @@
  */
 
 import crypto from "crypto";
-import { existsSync, mkdirSync, writeFileSync } from "fs";
+import { existsSync, mkdirSync, writeFileSync, readFileSync } from "fs";
 import { join } from "path";
 import { Pool } from "pg";
 import { FileServiceAdapter } from "../adapters/file-service-adapter";
@@ -14,12 +14,14 @@ import { KnowledgeRepository } from "./repository";
 import type { BatchUploadResult, Document, ProcessingStatus } from "./types";
 import { getKnowledgeLogger } from "./utils/knowledge-logger";
 import { progressManager } from "./utils/progress-manager";
+import { DocumentVerification } from "./document-verification";
 
 export interface UploadOptions {
   datasetId: string;
   file: File | Blob;
   filename: string;
   metadata?: Record<string, any>;
+  userId?: string; // 用户 ID，用于分级存储
 }
 
 /**
@@ -31,6 +33,7 @@ export class DocumentService {
   private uploadDir: string;
   private fileServiceAdapter: FileServiceAdapter;
   private fallbackEnabled: boolean;
+  private verification: DocumentVerification;
 
   constructor(
     private pool: Pool,
@@ -38,7 +41,8 @@ export class DocumentService {
   ) {
     this.repository = new KnowledgeRepository(pool);
     this.parserFactory = createParserFactory();
-    this.uploadDir = uploadDir;
+    // 转换为绝对路径
+    this.uploadDir = uploadDir.startsWith('/') ? uploadDir : join(process.cwd(), uploadDir);
 
     // 初始化文件服务适配器
     this.fileServiceAdapter = new FileServiceAdapter({
@@ -50,10 +54,21 @@ export class DocumentService {
     // 是否启用降级模式
     this.fallbackEnabled = process.env.FILE_SERVICE_FALLBACK === "true";
 
+    // 初始化验证器
+    this.verification = new DocumentVerification(pool, this.uploadDir);
+
     // 确保上传目录存在
     if (!existsSync(this.uploadDir)) {
       mkdirSync(this.uploadDir, { recursive: true });
     }
+
+    // 记录初始化信息
+    const logger = getKnowledgeLogger();
+    logger.info('文档服务已初始化', {
+      uploadDir: this.uploadDir,
+      fileServiceURL: process.env.FILE_SERVICE_URL || "http://localhost:8914",
+      fallbackEnabled: this.fallbackEnabled,
+    });
   }
 
   /**
@@ -98,11 +113,43 @@ export class DocumentService {
         throw new Error(`Unsupported file type: ${fileType}`);
       }
 
-      // 阶段2: 保存文件
+      // 阶段2: 保存文件（使用分级存储）
       logger.startTimer("save");
-      const savedFilename = `${Date.now()}_${contentHash.slice(0, 8)}_${filename}`;
-      const filePath = join(this.uploadDir, savedFilename);
-      writeFileSync(filePath, buffer);
+      
+      // 先创建文档记录以获取 documentId
+      const tempDocument = await this.repository.createDocument({
+        datasetId,
+        filename: filename, // 临时使用原始文件名
+        originalFilename: filename,
+        fileType,
+        fileSize: buffer.length,
+        contentHash,
+        metadata,
+      });
+
+      documentId = tempDocument.id;
+      
+      // 获取用户 ID（从 dataset 的 owner_id）
+      const userId = dataset.ownerId;
+      
+      // 生成分级存储路径
+      const storagePath = this.getStoragePath(userId, datasetId, documentId);
+      
+      // 确保存储目录存在
+      if (!existsSync(storagePath)) {
+        mkdirSync(storagePath, { recursive: true });
+      }
+      
+      // 保存原始文件：original.{ext}
+      const originalFilePath = join(storagePath, `original.${fileType}`);
+      writeFileSync(originalFilePath, buffer);
+      
+      // 更新文档记录中的 filename（存储相对路径）
+      const relativeFilePath = join(userId, datasetId, new Date().toISOString().split('T')[0], documentId, `original.${fileType}`);
+      await this.pool.query(
+        'UPDATE knowledge_documents SET filename = $1 WHERE id = $2',
+        [relativeFilePath, documentId]
+      );
 
       // 上传到独立文件服务
       let fileId: string | undefined;
@@ -116,6 +163,11 @@ export class DocumentService {
         if (!metadata) metadata = {};
         metadata.fileId = fileId;
         metadata.storageType = "file-service";
+        
+        await this.pool.query(
+          'UPDATE knowledge_documents SET metadata = $1 WHERE id = $2',
+          [JSON.stringify(metadata), documentId]
+        );
       } catch (fileServiceError: any) {
         logger.warn("上传到独立文件服务失败，降级为本地存储", {
           error: fileServiceError.message,
@@ -124,19 +176,12 @@ export class DocumentService {
       }
 
       const saveMetrics = logger.endTimer("save");
-
-      // 创建文档记录
-      const document = await this.repository.createDocument({
-        datasetId,
-        filename: savedFilename,
-        originalFilename: filename,
-        fileType,
-        fileSize: buffer.length,
-        contentHash,
-        metadata,
-      });
-
-      documentId = document.id;
+      
+      // 获取更新后的文档记录
+      const document = await this.repository.getDocument(documentId);
+      if (!document) {
+        throw new Error("Failed to retrieve document after creation");
+      }
 
       // 发送上传完成进度
       progressManager.sendProgress(
@@ -158,7 +203,7 @@ export class DocumentService {
         "文件保存成功",
         {
           duration: saveMetrics.duration,
-          metadata: { filePath: savedFilename },
+          metadata: { filePath: relativeFilePath },
         },
       );
 
@@ -168,13 +213,14 @@ export class DocumentService {
         fileSize: buffer.length,
         uploadDuration: uploadMetrics.duration,
         saveDuration: saveMetrics.duration,
+        storagePath: relativeFilePath,
       });
 
-      // 异步处理文档
+      // 异步处理文档（传递绝对路径）
       this.processDocument(
         document.id,
         datasetId,
-        filePath,
+        originalFilePath,
         dataset.indexingConfig,
       ).catch((error) => {
         logger.error("文档处理失败", {
@@ -223,6 +269,8 @@ export class DocumentService {
     filename: string,
     metadata?: Record<string, any>,
   ): Promise<Document> {
+    const logger = getKnowledgeLogger();
+    
     // 验证知识库是否存在
     const dataset = await this.repository.getDataset(datasetId);
     if (!dataset) {
@@ -241,25 +289,17 @@ export class DocumentService {
     // 如果存在且文件名相同，可能是更新
     if (duplicate) {
       if (duplicate.originalFilename === filename) {
-        console.log(`Updating existing document: ${duplicate.id}`);
-        // 更新文档逻辑比较复杂（涉及删除旧chunks等），这里简单起见，先删除旧文档重新创建
-        // 或者返回现有文档（如果只做增量同步）
-        // 为了简单起见，这里假设同步服务会处理增量逻辑，这里只负责创建
+        logger.info('文档已存在，返回现有文档', { documentId: duplicate.id, filename });
         return duplicate;
       }
     }
 
     const fileType = this.getFileExtension(filename) || "txt";
 
-    // 保存文件
-    const savedFilename = `${Date.now()}_${contentHash.slice(0, 8)}_${filename}`;
-    const filePath = join(this.uploadDir, savedFilename);
-    writeFileSync(filePath, buffer);
-
-    // 创建文档记录
-    const document = await this.repository.createDocument({
+    // 先创建文档记录以获取 documentId
+    const tempDocument = await this.repository.createDocument({
       datasetId,
-      filename: savedFilename,
+      filename: filename, // 临时使用原始文件名
       originalFilename: filename,
       fileType,
       fileSize: buffer.length,
@@ -267,14 +307,54 @@ export class DocumentService {
       metadata,
     });
 
-    // 异步处理文档
+    const documentId = tempDocument.id;
+    
+    // 获取用户 ID（从 dataset 的 owner_id）
+    const userId = dataset.ownerId;
+    
+    // 生成分级存储路径
+    const storagePath = this.getStoragePath(userId, datasetId, documentId);
+    
+    // 确保存储目录存在
+    if (!existsSync(storagePath)) {
+      mkdirSync(storagePath, { recursive: true });
+    }
+    
+    // 保存原始文件：original.{ext}
+    const originalFilePath = join(storagePath, `original.${fileType}`);
+    writeFileSync(originalFilePath, buffer);
+    
+    // 更新文档记录中的 filename（存储相对路径）
+    const relativeFilePath = join(userId, datasetId, new Date().toISOString().split('T')[0], documentId, `original.${fileType}`);
+    await this.pool.query(
+      'UPDATE knowledge_documents SET filename = $1 WHERE id = $2',
+      [relativeFilePath, documentId]
+    );
+
+    // 获取更新后的文档记录
+    const document = await this.repository.getDocument(documentId);
+    if (!document) {
+      throw new Error("Failed to retrieve document after creation");
+    }
+
+    logger.info('从内容创建文档成功', {
+      documentId,
+      filename,
+      fileSize: buffer.length,
+      storagePath: relativeFilePath,
+    });
+
+    // 异步处理文档（传递绝对路径）
     this.processDocument(
       document.id,
       datasetId,
-      filePath,
+      originalFilePath,
       dataset.indexingConfig,
     ).catch((error) => {
-      console.error(`Failed to process document ${document.id}:`, error);
+      logger.error('文档处理失败', {
+        documentId: document.id,
+        error: error.message,
+      });
       this.repository.updateDocumentStatus(
         document.id,
         "failed",
@@ -400,6 +480,78 @@ export class DocumentService {
         pageCount: parsed.metadata?.pageCount,
       });
 
+      // 阶段3.5: 保存 Markdown 文件
+      progressManager.sendProgress(
+        documentId,
+        "markdown",
+        "start",
+        "开始生成 Markdown 文件...",
+      );
+
+      logger.startTimer("markdown");
+      
+      // 使用分级存储路径保存 Markdown 文件
+      // 从 document.filename 中提取存储路径信息
+      const filenameParts = document.filename.split('/');
+      if (filenameParts.length >= 4) {
+        // filename 格式：userId/datasetId/date/documentId/original.ext
+        const userId = filenameParts[0];
+        const datasetId = filenameParts[1];
+        const date = filenameParts[2];
+        const docId = filenameParts[3];
+        
+        const storagePath = join(this.uploadDir, userId, datasetId, date, docId);
+        const mdFilePath = join(storagePath, 'content.md');
+        
+        try {
+          // 生成 Markdown 格式内容
+          let mdContent = `# ${document.originalFilename}\n\n`;
+          mdContent += `> 文档类型: ${document.fileType.toUpperCase()}\n`;
+          mdContent += `> 文件大小: ${(document.fileSize / 1024).toFixed(2)} KB\n`;
+          mdContent += `> 处理时间: ${new Date().toISOString()}\n\n`;
+          mdContent += `---\n\n`;
+          mdContent += parsed.content;
+
+          writeFileSync(mdFilePath, mdContent, 'utf-8');
+          
+          const mdMetrics = logger.endTimer("markdown");
+          
+          progressManager.sendProgress(
+            documentId,
+            "markdown",
+            "complete",
+            `Markdown 文件生成完成 (${mdMetrics.duration}ms)`,
+            {
+              duration: mdMetrics.duration,
+              metadata: { mdFilePath: join(userId, datasetId, date, docId, 'content.md') },
+            },
+          );
+
+          logger.info("Markdown 文件生成完成", {
+            documentId,
+            mdFilePath,
+            ...mdMetrics,
+          });
+        } catch (mdError: any) {
+          logger.warn("Markdown 文件生成失败", {
+            documentId,
+            error: mdError.message,
+          });
+          // MD 文件生成失败不中断流程
+          progressManager.sendProgress(
+            documentId,
+            "markdown",
+            "progress",
+            `⚠️ Markdown 文件生成失败: ${mdError.message}`,
+          );
+        }
+      } else {
+        logger.error("文档文件名格式错误，无法生成 Markdown", {
+          documentId,
+          filename: document.filename,
+        });
+      }
+
       // 阶段4: 分块文档
       progressManager.sendProgress(
         documentId,
@@ -504,12 +656,7 @@ export class DocumentService {
       }
 
       // 阶段6: 创建 PageIndex 条目 (如果启用)
-      if (
-        indexingConfig.enablePageIndex &&
-        parsed.structure &&
-        parsed.structure.sections &&
-        parsed.structure.sections.length > 0
-      ) {
+      if (indexingConfig.enablePageIndex) {
         progressManager.sendProgress(
           documentId,
           "index",
@@ -518,7 +665,11 @@ export class DocumentService {
         );
 
         try {
-          await this.createPageIndexEntries(documentId, parsed);
+          // 基于 MD 文件生成 PageIndex
+          const mdFileName = document.filename.replace(/\.[^.]+$/, '.md');
+          const mdFilePath = join(this.uploadDir, mdFileName);
+          
+          await this.createPageIndexFromMarkdown(documentId, mdFilePath, parsed);
 
           progressManager.sendProgress(
             documentId,
@@ -553,7 +704,7 @@ export class DocumentService {
           documentId,
           "index",
           "progress",
-          "⏭️ PageIndex 未启用或文档无结构信息，跳过索引创建",
+          "⏭️ PageIndex 未启用，跳过索引创建",
         );
       }
 
@@ -590,6 +741,57 @@ export class DocumentService {
         chunkCount: chunks.length,
         totalTime,
       });
+
+      // 阶段8: 验证文档处理结果
+      progressManager.sendProgress(
+        documentId,
+        "verify",
+        "start",
+        "开始验证文档处理结果...",
+      );
+
+      try {
+        const verificationResult = await this.verification.verify(documentId);
+        
+        if (verificationResult.success) {
+          progressManager.sendProgress(
+            documentId,
+            "verify",
+            "complete",
+            "✅ 文档处理验证成功！所有检查项均通过",
+            {
+              metadata: {
+                checks: verificationResult.checks,
+                details: verificationResult.details,
+              },
+            },
+          );
+        } else {
+          progressManager.sendProgress(
+            documentId,
+            "verify",
+            "progress",
+            `⚠️ 部分验证项未通过: ${verificationResult.errors.join(', ')}`,
+            {
+              metadata: {
+                checks: verificationResult.checks,
+                errors: verificationResult.errors,
+              },
+            },
+          );
+        }
+      } catch (verifyError: any) {
+        logger.error("文档验证失败", {
+          documentId,
+          error: verifyError.message,
+        });
+        progressManager.sendProgress(
+          documentId,
+          "verify",
+          "error",
+          `验证过程出错: ${verifyError.message}`,
+        );
+      }
     } catch (error: any) {
       const totalTime = Date.now() - startTime;
 
@@ -625,6 +827,146 @@ export class DocumentService {
 
       throw error;
     }
+  }
+
+  /**
+   * 基于 Markdown 文件创建 PageIndex
+   */
+  private async createPageIndexFromMarkdown(
+    documentId: string,
+    mdFilePath: string,
+    parsed: any,
+  ): Promise<void> {
+    const logger = getKnowledgeLogger();
+
+    try {
+      // 读取 MD 文件
+      if (!existsSync(mdFilePath)) {
+        throw new Error(`Markdown 文件不存在: ${mdFilePath}`);
+      }
+
+      const mdContent = readFileSync(mdFilePath, 'utf-8');
+      
+      // 解析 Markdown 结构
+      const sections = this.parseMarkdownStructure(mdContent);
+      
+      if (sections.length === 0) {
+        logger.warn("Markdown 文件无结构信息，跳过 PageIndex 创建", {
+          documentId,
+          mdFilePath,
+        });
+        return;
+      }
+
+      // 创建 PageIndex 条目
+      const entries = sections.map(section => ({
+        documentId,
+        sectionPath: section.path,
+        content: section.content,
+        structureType: section.type,
+        semanticTags: this.extractSemanticTags(section.content),
+        metadata: {
+          level: section.level,
+          lineNumber: section.lineNumber,
+        },
+      }));
+
+      if (entries.length > 0) {
+        await this.repository.createPageIndexEntries(entries);
+        logger.info("基于 Markdown 创建 PageIndex 成功", {
+          documentId,
+          entryCount: entries.length,
+        });
+      }
+    } catch (error: any) {
+      logger.error("基于 Markdown 创建 PageIndex 失败", {
+        documentId,
+        error: error.message,
+      });
+      throw error;
+    }
+  }
+
+  /**
+   * 解析 Markdown 结构
+   */
+  private parseMarkdownStructure(mdContent: string): Array<{
+    path: string[];
+    content: string;
+    type: string;
+    level: number;
+    lineNumber: number;
+  }> {
+    const sections: Array<{
+      path: string[];
+      content: string;
+      type: string;
+      level: number;
+      lineNumber: number;
+    }> = [];
+
+    const lines = mdContent.split('\n');
+    const headingStack: Array<{ level: number; title: string }> = [];
+
+    for (let i = 0; i < lines.length; i++) {
+      const line = lines[i];
+      
+      // 匹配标题 (# 开头)
+      const headingMatch = line.match(/^(#{1,6})\s+(.+)$/);
+      if (headingMatch) {
+        const level = headingMatch[1].length;
+        const title = headingMatch[2].trim();
+
+        // 更新标题栈
+        while (headingStack.length > 0 && headingStack[headingStack.length - 1].level >= level) {
+          headingStack.pop();
+        }
+        headingStack.push({ level, title });
+
+        // 构建路径
+        const path = headingStack.map(h => h.title);
+
+        sections.push({
+          path,
+          content: title,
+          type: 'section',
+          level,
+          lineNumber: i + 1,
+        });
+      }
+      
+      // 匹配列表项
+      else if (line.match(/^[\s]*[-*+]\s+(.+)$/)) {
+        const content = line.trim();
+        const path = [...headingStack.map(h => h.title), '列表项'];
+        
+        sections.push({
+          path,
+          content,
+          type: 'list',
+          level: headingStack.length + 1,
+          lineNumber: i + 1,
+        });
+      }
+      
+      // 匹配段落 (非空行且不是特殊格式)
+      else if (line.trim().length > 0 && !line.match(/^[>#\-*+`|]/)) {
+        const content = line.trim();
+        if (content.length > 20) { // 只索引较长的段落
+          const path = [...headingStack.map(h => h.title), '段落'];
+          
+          sections.push({
+            path,
+            content: content.substring(0, 200), // 限制长度
+            type: 'paragraph',
+            level: headingStack.length + 1,
+            lineNumber: i + 1,
+          });
+        }
+      }
+    }
+
+    return sections;
   }
 
   /**
@@ -986,6 +1328,19 @@ export class DocumentService {
       filePath,
       dataset.indexingConfig,
     );
+  }
+
+  /**
+   * 生成分级存储路径
+   * 格式：{uploadDir}/{userId}/{datasetId}/{date}/{documentId}/
+   * @param userId 用户 ID
+   * @param datasetId 知识库 ID
+   * @param documentId 文档 ID
+   * @returns 存储目录路径
+   */
+  private getStoragePath(userId: string, datasetId: string, documentId: string): string {
+    const date = new Date().toISOString().split('T')[0]; // YYYY-MM-DD
+    return join(this.uploadDir, userId, datasetId, date, documentId);
   }
 
   /**

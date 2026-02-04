@@ -100,8 +100,8 @@ export class DocumentChunker {
      * 智能分块 (考虑文档结构)
      */
     smartChunk(content: string, structure?: any): ParsedChunk[] {
-        // 如果有结构信息,按结构分块
-        if (structure && structure.sections) {
+        // 如果有结构信息且有章节,按结构分块
+        if (structure && structure.sections && structure.sections.length > 0) {
             return this.chunkByStructure(content, structure);
         }
 

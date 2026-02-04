@@ -40,11 +40,14 @@ export const config = {
   // OpenAI 配置 (可选)
   OPENAI_API_KEY: process.env.OPENAI_API_KEY || "",
 
-  // 文件上传配置
+  // 文件存储配置
+  // 上传文件存储目录（原始文件和生成的 Markdown 文件）
+  // 支持绝对路径或相对于当前工作目录的路径
   UPLOAD_DIR: process.env.UPLOAD_DIR || "./data/uploads",
   MAX_FILE_SIZE: parseInt(process.env.MAX_FILE_SIZE || "52428800"), // 50MB
 
-  // LanceDB 配置
+  // LanceDB 向量存储配置
+  // 向量数据库存储目录
   LANCEDB_PATH: process.env.LANCEDB_PATH || "./data/lancedb",
 
   // 搜索配置

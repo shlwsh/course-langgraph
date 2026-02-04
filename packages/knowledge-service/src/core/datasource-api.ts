@@ -197,9 +197,10 @@ datasourceApi.post('/datasets/:id/datasource/sync', async (c: Context) => {
         const { NotionSyncService } = await import('./sync/notion-service');
         const { WebCrawlerService } = await import('./sync/web-crawler');
         const { DocumentService } = await import('./document-service');
+        const { config: serviceConfig } = await import('../config');
         const pool = (await import('../config/database')).default;
 
-        const documentService = new DocumentService(pool);
+        const documentService = new DocumentService(pool, serviceConfig.UPLOAD_DIR);
         let syncResult: any;
 
         // 根据数据源类型执行同步

@@ -5,6 +5,7 @@
 
 import * as cron from 'node-cron';
 import { Pool } from 'pg';
+import { config } from '../../config';
 import { DocumentService } from '../document-service';
 import { NotionSyncService } from './notion-service';
 import { WebCrawlerService } from './web-crawler';
@@ -26,7 +27,7 @@ export class SyncScheduler {
 
     constructor(private pool: Pool) {
         this.repository = new KnowledgeRepository(pool);
-        this.documentService = new DocumentService(pool);
+        this.documentService = new DocumentService(pool, config.UPLOAD_DIR);
         this.notionService = new NotionSyncService(this.documentService);
         this.crawlerService = new WebCrawlerService(this.documentService);
     }

@@ -92,7 +92,7 @@ export class DOCXParser implements DocumentParser {
                 structure: {
                     type: 'document',
                     title: path.basename(actualFilename || 'document.docx', '.docx'),
-                    sections: sections,
+                    sections: [], // DOCX 的结构信息不准确，使用空数组让分块器走文本分块路径
                 },
                 chunks: [],
             };
@@ -198,6 +198,7 @@ export class DOCXParser implements DocumentParser {
         // 使用正则提取标题
         const headingRegex = /<h(\d)>(.*?)<\/h\1>/gi;
         let match;
+        let currentOffset = 0;
 
         while ((match = headingRegex.exec(html)) !== null) {
             const level = parseInt(match[1]);
@@ -206,14 +207,18 @@ export class DOCXParser implements DocumentParser {
             // 清理标题中的特殊字符
             title = this.sanitizeText(title);
 
+            const titleLength = title.length;
+            
             sections.push({
                 title,
                 level,
                 content: '',
-                startOffset: sections.length,
-                endOffset: sections.length,
+                startOffset: currentOffset,
+                endOffset: currentOffset + Math.max(titleLength, 1), // 确保 endOffset > startOffset
                 subsections: [],
             });
+            
+            currentOffset += titleLength + 1; // +1 for newline
         }
 
         return sections;

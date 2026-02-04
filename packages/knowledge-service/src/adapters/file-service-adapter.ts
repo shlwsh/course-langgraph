@@ -236,6 +236,15 @@ export class FileServiceAdapter {
 
       return response;
     } catch (error: any) {
+      // 如果是连接失败（文件服务未启动），快速失败不重试
+      if (error.message.includes('Unable to connect') || error.message.includes('ECONNREFUSED')) {
+        logger.debug("文件服务未启动，跳过重试", {
+          url,
+          error: error.message,
+        });
+        throw error;
+      }
+
       logger.warn("HTTP 请求失败", {
         url,
         attempt,

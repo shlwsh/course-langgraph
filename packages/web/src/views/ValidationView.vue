@@ -29,17 +29,39 @@
         </div>
       </div>
 
-      <button
-        @click="startValidation"
-        :disabled="isRunning"
-        class="action-button"
-        :class="{ running: isRunning }"
-      >
-        <Loader2 v-if="isRunning" :size="18" class="spin-icon" />
-        <Play v-else :size="18" />
-        <span>{{ isRunning ? "验证中..." : "开始验证" }}</span>
-      </button>
+      <div class="action-buttons">
+        <button
+          @click="triggerDirectoryUpload"
+          :disabled="isRunning || isUploading"
+          class="action-button secondary"
+        >
+          <FolderOpen :size="18" />
+          <span>选择目录上传</span>
+        </button>
+        
+        <button
+          @click="startValidation"
+          :disabled="isRunning"
+          class="action-button"
+          :class="{ running: isRunning }"
+        >
+          <Loader2 v-if="isRunning" :size="18" class="spin-icon" />
+          <Play v-else :size="18" />
+          <span>{{ isRunning ? "验证中..." : "开始验证" }}</span>
+        </button>
+      </div>
     </div>
+
+    <!-- 隐藏的目录选择输入 -->
+    <input
+      ref="directoryInputRef"
+      type="file"
+      webkitdirectory
+      directory
+      multiple
+      style="display: none"
+      @change="handleDirectorySelect"
+    />
 
     <!-- 日志区域 -->
     <div class="log-area" ref="logContainerRef">
@@ -140,6 +162,7 @@
 </template>
 
 <script setup lang="ts">
+import axios from "axios";
 import {
   Activity,
   AlertCircle,
@@ -147,6 +170,7 @@ import {
   Database,
   FileText,
   FlaskConical,
+  FolderOpen,
   Info,
   Layers,
   Loader2,
@@ -163,8 +187,10 @@ interface LogEntry {
 }
 
 const isRunning = ref(false);
+const isUploading = ref(false);
 const logContainerRef = ref<HTMLElement | null>(null);
 const scrollAnchor = ref<HTMLElement | null>(null);
+const directoryInputRef = ref<HTMLInputElement | null>(null);
 const logs = ref<LogEntry[]>([]);
 const stats = reactive({
   total: 0,
@@ -188,6 +214,176 @@ function scrollToBottom() {
   nextTick(() => {
     scrollAnchor.value?.scrollIntoView({ behavior: "smooth" });
   });
+}
+
+/**
+ * 触发目录选择
+ */
+function triggerDirectoryUpload() {
+  directoryInputRef.value?.click();
+}
+
+/**
+ * 处理目录选择
+ */
+async function handleDirectorySelect(event: Event) {
+  const input = event.target as HTMLInputElement;
+  const files = input.files;
+
+  if (!files || files.length === 0) {
+    return;
+  }
+
+  // 重置统计
+  logs.value = [];
+  stats.total = files.length;
+  stats.success = 0;
+  stats.failed = 0;
+
+  isUploading.value = true;
+
+  logs.value.push({
+    type: "info",
+    message: `准备上传 ${files.length} 个文件...`,
+    timestamp: new Date().toISOString(),
+  });
+
+  // 首先创建或获取验证知识库
+  let datasetId: string;
+  try {
+    const datasetName = "Validation-Directory-Upload";
+    
+    // 尝试查找现有知识库
+    const listResponse = await axios.get(`${API_BASE}/datasets`);
+    const datasets = listResponse.data?.data?.datasets || listResponse.data?.datasets || [];
+    const existingDataset = datasets.find(
+      (ds: any) => ds.name === datasetName
+    );
+
+    if (existingDataset) {
+      datasetId = existingDataset.id;
+      logs.value.push({
+        type: "info",
+        message: `使用现有知识库: ${datasetName}`,
+        timestamp: new Date().toISOString(),
+      });
+    } else {
+      // 创建新知识库
+      const createResponse = await axios.post(`${API_BASE}/datasets`, {
+        name: datasetName,
+        description: "目录批量上传验证知识库",
+        indexingConfig: {
+          enableVector: true,
+          enablePageIndex: true,
+        },
+      });
+      datasetId = createResponse.data?.data?.id || createResponse.data?.id;
+      logs.value.push({
+        type: "success",
+        message: `创建知识库成功: ${datasetName}`,
+        timestamp: new Date().toISOString(),
+      });
+    }
+  } catch (error: any) {
+    logs.value.push({
+      type: "error",
+      message: `创建知识库失败: ${error.response?.data?.error || error.message}`,
+      timestamp: new Date().toISOString(),
+    });
+    isUploading.value = false;
+    return;
+  }
+
+  // 批量上传文件
+  const uploadPromises: Promise<void>[] = [];
+  const batchSize = 5; // 并发上传数量
+
+  for (let i = 0; i < files.length; i += batchSize) {
+    const batch = Array.from(files).slice(i, i + batchSize);
+    
+    for (const file of batch) {
+      uploadPromises.push(uploadFile(file, datasetId));
+    }
+
+    // 等待当前批次完成
+    await Promise.allSettled(uploadPromises.splice(0, batch.length));
+  }
+
+  logs.value.push({
+    type: "success",
+    message: `上传完成！成功: ${stats.success}, 失败: ${stats.failed}`,
+    timestamp: new Date().toISOString(),
+  });
+
+  isUploading.value = false;
+
+  // 重置输入
+  if (input) {
+    input.value = "";
+  }
+}
+
+/**
+ * 上传单个文件
+ */
+async function uploadFile(file: File, datasetId: string): Promise<void> {
+  try {
+    logs.value.push({
+      type: "info",
+      message: `开始上传: ${file.name} (${formatFileSize(file.size)})`,
+      timestamp: new Date().toISOString(),
+    });
+
+    const formData = new FormData();
+    formData.append("files", file);
+
+    const response = await axios.post(`${API_BASE}/datasets/${datasetId}/documents`, formData, {
+      headers: {
+        "Content-Type": "multipart/form-data",
+      },
+      timeout: 120000, // 2分钟超时
+    });
+
+    stats.success++;
+    
+    logs.value.push({
+      type: "success",
+      message: `✓ ${file.name} - 上传成功`,
+      timestamp: new Date().toISOString(),
+      detail: {
+        type: "result_summary",
+        filename: file.name,
+        storage: {
+          isRemote: response.data.storage?.isRemote || false,
+        },
+        stats: {
+          chunks: response.data.stats?.chunks || 0,
+          pageIndex: response.data.stats?.pageIndex || 0,
+        },
+      },
+    });
+
+    scrollToBottom();
+  } catch (error: any) {
+    stats.failed++;
+    
+    logs.value.push({
+      type: "error",
+      message: `✗ ${file.name} - 上传失败: ${error.response?.data?.error || error.message}`,
+      timestamp: new Date().toISOString(),
+    });
+
+    scrollToBottom();
+  }
+}
+
+/**
+ * 格式化文件大小
+ */
+function formatFileSize(bytes: number): string {
+  if (bytes < 1024) return bytes + " B";
+  if (bytes < 1024 * 1024) return (bytes / 1024).toFixed(2) + " KB";
+  return (bytes / (1024 * 1024)).toFixed(2) + " MB";
 }
 
 function startValidation() {
@@ -407,6 +603,12 @@ onUnmounted(() => {
   background: #e2e8f0;
 }
 
+/* 操作按钮组 */
+.action-buttons {
+  display: flex;
+  gap: 1rem;
+}
+
 /* 操作按钮 */
 .action-button {
   display: flex;
@@ -424,9 +626,18 @@ onUnmounted(() => {
   box-shadow: 0 4px 12px rgba(102, 126, 234, 0.4);
 }
 
+.action-button.secondary {
+  background: linear-gradient(135deg, #48bb78 0%, #38a169 100%);
+  box-shadow: 0 4px 12px rgba(72, 187, 120, 0.4);
+}
+
 .action-button:hover:not(:disabled) {
   transform: translateY(-2px);
   box-shadow: 0 6px 20px rgba(102, 126, 234, 0.5);
+}
+
+.action-button.secondary:hover:not(:disabled) {
+  box-shadow: 0 6px 20px rgba(72, 187, 120, 0.5);
 }
 
 .action-button:active:not(:disabled) {

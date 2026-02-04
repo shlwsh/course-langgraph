@@ -15,6 +15,7 @@
         "dev": "bun x concurrently -n \"知识库,MCP,API,前端\" -c \"blue,magenta,green,cyan\" \"bun run dev:knowledge\" \"bun run dev:mcp\" \"bun run dev:api\" \"bun run dev:web\"",
         "dev:all": "bun x concurrently -n \"向量库,知识库,MCP,API,前端\" -c \"yellow,blue,magenta,green,cyan\" \"bun run dev:vector\" \"bun run dev:knowledge\" \"bun run dev:mcp\" \"bun run dev:api\" \"bun run dev:web\"",
         "clean": "sh scripts/cleanup-ports.sh",
+        "killallport": "bun run scripts/killallport.ts",
         "mygit": "bun run scripts/git-auto-commit.ts",
         "savesession": "bun run scripts/session-tool.ts save",
         "loadsession": "bun run scripts/session-tool.ts load",
