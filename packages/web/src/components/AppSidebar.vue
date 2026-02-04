@@ -13,6 +13,7 @@ const navItems = [
     { id: 'chat', label: 'Chat', icon: MessageSquare, path: '/' },
     { id: 'search', label: 'Search', icon: Search, path: '/knowledge/search' },
     { id: 'knowledge', label: 'Knowledge', icon: Database, path: '/knowledge' },
+    { id: 'files', label: '文件管理', icon: Folder, path: '/file-management' },
     { id: 'skills', label: '技能管理', icon: Zap, path: '/skills' },
     { id: 'monitor', label: 'Monitor', icon: Activity, path: '/monitor' },
     { id: 'health', label: '健康检查', icon: Heart, path: '/health' }

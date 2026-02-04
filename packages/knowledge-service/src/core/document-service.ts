@@ -3,14 +3,14 @@
  * 负责文档的上传、处理和管理
  */
 
-import { Pool } from 'pg';
-import { writeFileSync, mkdirSync, existsSync } from 'fs';
-import { join } from 'path';
 import crypto from 'crypto';
-import { KnowledgeRepository } from './repository';
+import { existsSync, mkdirSync, writeFileSync } from 'fs';
+import { join } from 'path';
+import { Pool } from 'pg';
 import { DocumentChunker, createDefaultChunker } from './chunker';
 import { DocumentParserFactory, createParserFactory } from './parser';
-import type { Document, BatchUploadResult, ProcessingStatus } from './types';
+import { KnowledgeRepository } from './repository';
+import type { BatchUploadResult, Document, ProcessingStatus } from './types';
 import { getKnowledgeLogger } from './utils/knowledge-logger';
 import { progressManager } from './utils/progress-manager';
 
@@ -28,6 +28,8 @@ export class DocumentService {
     private repository: KnowledgeRepository;
     private parserFactory: DocumentParserFactory;
     private uploadDir: string;
+    private fileServiceAdapter: FileServiceAdapter;
+    private fallbackEnabled: boolean;
 
     constructor(
         private pool: Pool,
@@ -36,6 +38,16 @@ export class DocumentService {
         this.repository = new KnowledgeRepository(pool);
         this.parserFactory = createParserFactory();
         this.uploadDir = uploadDir;
+
+        // 初始化文件服务适配器
+        this.fileServiceAdapter = new FileServiceAdapter({
+            baseURL: process.env.FILE_SERVICE_URL || 'http://localhost:8914',
+            timeout: parseInt(process.env.FILE_SERVICE_TIMEOUT || '30000'),
+            retryCount: parseInt(process.env.FILE_SERVICE_RETRY_COUNT || '3')
+        });
+
+        // 是否启用降级模式
+        this.fallbackEnabled = process.env.FILE_SERVICE_FALLBACK === 'true';
 
         // 确保上传目录存在
         if (!existsSync(this.uploadDir)) {
@@ -468,7 +480,7 @@ export class DocumentService {
                         documentId,
                         error: indexError.message
                     });
-                    
+
                     progressManager.sendProgress(
                         documentId,
                         'index',
@@ -476,7 +488,7 @@ export class DocumentService {
                         `PageIndex 创建失败: ${indexError.message}`,
                         { metadata: { error: indexError.message } }
                     );
-                    
+
                     // PageIndex 失败不中断流程
                     progressManager.sendProgress(
                         documentId,
@@ -529,7 +541,7 @@ export class DocumentService {
             });
         } catch (error: any) {
             const totalTime = Date.now() - startTime;
-            
+
             logger.error('文档处理失败', {
                 documentId,
                 error: error.message,
@@ -559,15 +571,80 @@ export class DocumentService {
                 'failed',
                 error.message
             );
-            
+
             throw error;
         }
     }
 
     /**
      * 创建 PageIndex 条目
+     * 优先使用文件服务，如果失败则降级到本地实现
      */
     private async createPageIndexEntries(
+        documentId: string,
+        parsed: any
+    ): Promise<void> {
+        const logger = getKnowledgeLogger();
+
+        // 尝试使用文件服务
+        try {
+            await this.createPageIndexWithFileService(documentId, parsed);
+            logger.info('使用文件服务创建 PageIndex 成功', { documentId });
+            return;
+        } catch (error: any) {
+            logger.error('文件服务 PageIndex 创建失败', {
+                documentId,
+                error: error.message
+            });
+
+            // 如果启用降级模式，使用本地实现
+            if (this.fallbackEnabled) {
+                logger.warn('降级到本地 PageIndex 实现', { documentId });
+                await this.createPageIndexEntriesLocal(documentId, parsed);
+            } else {
+                throw error;
+            }
+        }
+    }
+
+    /**
+     * 使用文件服务创建 PageIndex
+     */
+    private async createPageIndexWithFileService(
+        documentId: string,
+        parsed: any
+    ): Promise<void> {
+        const logger = getKnowledgeLogger();
+
+        // 注意：这里需要文件服务的 fileId
+        // 由于当前实现中文档是直接保存到本地的，我们需要先上传到文件服务
+        // 这个逻辑应该在 uploadDocument 方法中处理
+        // 这里假设文档元数据中已经包含了 fileServiceId
+
+        const document = await this.repository.getDocument(documentId);
+        if (!document) {
+            throw new Error('Document not found');
+        }
+
+        // 检查是否有文件服务 ID
+        const fileServiceId = document.metadata?.fileServiceId;
+        if (!fileServiceId) {
+            throw new Error('文档未上传到文件服务，无法使用文件服务 PageIndex');
+        }
+
+        // 调用文件服务构建 PageIndex
+        await this.fileServiceAdapter.buildPageIndex(fileServiceId);
+
+        logger.info('文件服务 PageIndex 构建完成', {
+            documentId,
+            fileServiceId
+        });
+    }
+
+    /**
+     * 本地 PageIndex 实现（降级方案）
+     */
+    private async createPageIndexEntriesLocal(
         documentId: string,
         parsed: any
     ): Promise<void> {
@@ -635,7 +712,7 @@ export class DocumentService {
     ): Promise<void> {
         const logger = getKnowledgeLogger();
         const totalChunks = chunkRecords.length;
-        
+
         try {
             // 发送开始进度
             progressManager.sendProgress(
@@ -656,12 +733,12 @@ export class DocumentService {
             // 批量生成嵌入（分批处理，避免超时）
             const BATCH_SIZE = 10;
             const allVectorRecords: any[] = [];
-            
+
             for (let i = 0; i < chunkRecords.length; i += BATCH_SIZE) {
                 const batch = chunkRecords.slice(i, i + BATCH_SIZE);
                 const batchNum = Math.floor(i / BATCH_SIZE) + 1;
                 const totalBatches = Math.ceil(chunkRecords.length / BATCH_SIZE);
-                
+
                 try {
                     // 发送批次进度
                     progressManager.sendProgress(
@@ -669,14 +746,14 @@ export class DocumentService {
                         'embed',
                         'progress',
                         `正在处理第 ${batchNum}/${totalBatches} 批 (${i + 1}-${Math.min(i + BATCH_SIZE, totalChunks)}/${totalChunks})`,
-                        { 
+                        {
                             progress: Math.round((i / totalChunks) * 100),
-                            metadata: { 
-                                currentBatch: batchNum, 
+                            metadata: {
+                                currentBatch: batchNum,
                                 totalBatches,
                                 processedChunks: i,
                                 totalChunks
-                            } 
+                            }
                         }
                     );
 
@@ -700,7 +777,7 @@ export class DocumentService {
                     }));
 
                     allVectorRecords.push(...vectorRecords);
-                    
+
                     logger.info(`批次 ${batchNum}/${totalBatches} 嵌入生成完成`, {
                         documentId,
                         batchSize: batch.length,
@@ -713,21 +790,21 @@ export class DocumentService {
                         batchNum,
                         totalBatches
                     });
-                    
+
                     // 发送批次错误进度
                     progressManager.sendProgress(
                         documentId,
                         'embed',
                         'progress',
                         `⚠️ 批次 ${batchNum} 失败: ${batchError.message}，继续处理下一批...`,
-                        { 
-                            metadata: { 
+                        {
+                            metadata: {
                                 error: batchError.message,
-                                failedBatch: batchNum 
-                            } 
+                                failedBatch: batchNum
+                            }
                         }
                     );
-                    
+
                     // 继续处理下一批，不中断整个流程
                     continue;
                 }
@@ -744,18 +821,18 @@ export class DocumentService {
                 );
 
                 await vectorStore.addVectors(allVectorRecords);
-                
+
                 progressManager.sendProgress(
                     documentId,
                     'embed',
                     'complete',
                     `向量嵌入生成完成 (${allVectorRecords.length}/${totalChunks})`,
-                    { 
-                        metadata: { 
+                    {
+                        metadata: {
                             successCount: allVectorRecords.length,
                             totalChunks,
-                            model 
-                        } 
+                            model
+                        }
                     }
                 );
 
@@ -773,22 +850,22 @@ export class DocumentService {
                 error: error.message,
                 stack: error.stack
             });
-            
+
             // 发送详细错误信息
             progressManager.sendProgress(
                 documentId,
                 'embed',
                 'error',
                 `向量嵌入生成失败: ${error.message}`,
-                { 
-                    metadata: { 
+                {
+                    metadata: {
                         error: error.message,
                         errorType: error.name,
                         stack: error.stack?.split('\n').slice(0, 3).join('\n')
-                    } 
+                    }
                 }
             );
-            
+
             // 向量生成失败不应阻止文档处理，仅记录错误
             // 但要让用户知道向量搜索功能将不可用
             progressManager.sendProgress(

@@ -53,6 +53,7 @@ const serviceCategories: Record<string, CategoryType> = {
     'DB Tool 工具': 'tool',
     'Ollama 服务': 'service',
     '知识库服务': 'service',
+    '文件服务': 'service',
     'API 服务': 'service',
     'Web 前端服务': 'service',
 }

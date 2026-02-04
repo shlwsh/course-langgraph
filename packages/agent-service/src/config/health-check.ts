@@ -68,6 +68,7 @@ export class HealthCheckService {
             this.checkEmbeddingModel(),
             this.checkRerankerModel(),
             this.skipKnowledgeCheck ? this.skipKnowledgeServiceCheck() : this.checkKnowledgeService(),
+            this.checkFileService(),
             this.skipApiCheck ? this.skipApiServiceCheck() : this.checkApiService(),
             this.checkWebService(),
         ]);
@@ -678,6 +679,65 @@ export class HealthCheckService {
             }
         });
         logger.info(`○ ${serviceName} 启动阶段跳过自检`);
+    }
+
+    /**
+     * 检查文件服务
+     */
+    private async checkFileService(): Promise<void> {
+        const startTime = Date.now();
+        const serviceName = '文件服务';
+        const fileServiceUrl = process.env.FILE_SERVICE_URL || 'http://localhost:8914';
+
+        try {
+            logger.info(`检查 ${serviceName}...`, { url: fileServiceUrl });
+
+            const response = await fetch(`${fileServiceUrl}/health`, {
+                signal: AbortSignal.timeout(5000)
+            });
+
+            if (!response.ok) {
+                throw new Error(`HTTP ${response.status}`);
+            }
+
+            const data = await response.json();
+            const duration = Date.now() - startTime;
+
+            this.addResult({
+                service: serviceName,
+                status: 'healthy',
+                message: '服务正常',
+                details: {
+                    url: fileServiceUrl,
+                    serviceStatus: data.status,
+                    database: data.database,
+                    storage: data.storage,
+                    timestamp: data.timestamp
+                },
+                duration
+            });
+
+            logger.info(`✓ ${serviceName} 健康检查通过`, { duration: `${duration}ms` });
+        } catch (error: any) {
+            const duration = Date.now() - startTime;
+
+            this.addResult({
+                service: serviceName,
+                status: 'unhealthy',
+                message: '服务异常',
+                error: error.message,
+                details: {
+                    url: fileServiceUrl,
+                    note: '请确保文件服务已启动 (cd packages/file-service && bun run dev)'
+                },
+                duration
+            });
+
+            logger.error(`✗ ${serviceName} 健康检查失败`, {
+                error: error.message,
+                duration: `${duration}ms`
+            });
+        }
     }
 
     private async checkApiService(): Promise<void> {

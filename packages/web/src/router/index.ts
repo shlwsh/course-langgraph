@@ -14,7 +14,8 @@ const routes = [
     { path: '/documents/:id/preview', component: () => import('../views/DocumentPreviewView.vue') },
     { path: '/skills', component: () => import('../views/SkillManagement.vue') },
     { path: '/logs', component: () => import('../views/TraceLogs.vue') },
-    { path: '/sessions', component: () => import('../views/SessionManagement.vue') }
+    { path: '/sessions', component: () => import('../views/SessionManagement.vue') },
+    { path: '/file-management', name: 'FileManagement', component: () => import('../views/FileManagement.vue'), meta: { title: '文件管理' } }
 ]
 
 const router = createRouter({

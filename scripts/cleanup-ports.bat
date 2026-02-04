@@ -13,6 +13,7 @@ set API_PORT=8910
 set WEB_PORT=8911
 set KNOWLEDGE_PORT=8912
 set MCP_PERSONNEL_PORT=8913
+set FILE_SERVICE_PORT=8914
 
 REM 尝试从 .env 文件读取端口配置
 if exist .env (
@@ -21,10 +22,11 @@ if exist .env (
         if "%%a"=="WEB_PORT" set WEB_PORT=%%b
         if "%%a"=="KNOWLEDGE_PORT" set KNOWLEDGE_PORT=%%b
         if "%%a"=="MCP_PERSONNEL_PORT" set MCP_PERSONNEL_PORT=%%b
+        if "%%a"=="FILE_SERVICE_PORT" set FILE_SERVICE_PORT=%%b
     )
 )
 
-echo 检查端口: API_PORT=%API_PORT%, WEB_PORT=%WEB_PORT%, KNOWLEDGE_PORT=%KNOWLEDGE_PORT%, MCP_PERSONNEL_PORT=%MCP_PERSONNEL_PORT%
+echo 检查端口: API_PORT=%API_PORT%, WEB_PORT=%WEB_PORT%, KNOWLEDGE_PORT=%KNOWLEDGE_PORT%, MCP_PERSONNEL_PORT=%MCP_PERSONNEL_PORT%, FILE_SERVICE_PORT=%FILE_SERVICE_PORT%
 
 REM 清理 API 端口
 echo.
@@ -128,6 +130,32 @@ for /f "tokens=1,2,3,4,5" %%a in ('netstat -ano ^| findstr ":%MCP_PERSONNEL_PORT
 )
 if "%found_mcp%"=="false" (
     echo 稳定: 端口 %MCP_PERSONNEL_PORT% 已经空闲
+)
+
+REM 清理文件服务端口
+echo.
+echo 检查端口 %FILE_SERVICE_PORT%...
+set "found_file=false"
+for /f "tokens=1,2,3,4,5" %%a in ('netstat -ano ^| findstr ":%FILE_SERVICE_PORT% " ^| findstr "LISTENING"') do (
+    if not "%%e"=="0" (
+        set "found_file=true"
+        echo 发现进程 %%e 占用端口 %FILE_SERVICE_PORT%. 正在强制清理...
+        taskkill /PID %%e /F /T >nul 2>&1
+        if !errorlevel! equ 0 (
+            echo ✅ 成功清理端口 %FILE_SERVICE_PORT% ^(PID: %%e^)
+        ) else (
+            echo ❌ 清理端口 %FILE_SERVICE_PORT% ^(PID: %%e^) 失败，尝试强制终止...
+            wmic process where "ProcessId=%%e" delete >nul 2>&1
+            if !errorlevel! equ 0 (
+                echo ✅ 强制清理端口 %FILE_SERVICE_PORT% ^(PID: %%e^) 成功
+            ) else (
+                echo ❌ 无法清理端口 %FILE_SERVICE_PORT% ^(PID: %%e^)
+            )
+        )
+    )
+)
+if "%found_file%"=="false" (
+    echo 稳定: 端口 %FILE_SERVICE_PORT% 已经空闲
 )
 
 echo.

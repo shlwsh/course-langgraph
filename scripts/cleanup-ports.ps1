@@ -11,6 +11,7 @@ $API_PORT = 8910
 $WEB_PORT = 8911
 $KNOWLEDGE_PORT = 8912
 $MCP_PERSONNEL_PORT = 8913
+$FILE_SERVICE_PORT = 8914
 
 if (Test-Path ".env") {
     $envContent = Get-Content ".env"
@@ -27,10 +28,13 @@ if (Test-Path ".env") {
         if ($line -match "^MCP_PERSONNEL_PORT=(.+)$") {
             $MCP_PERSONNEL_PORT = [int]$matches[1]
         }
+        if ($line -match "^FILE_SERVICE_PORT=(.+)$") {
+            $FILE_SERVICE_PORT = [int]$matches[1]
+        }
     }
 }
 
-$PORTS = @($API_PORT, $WEB_PORT, $KNOWLEDGE_PORT, $MCP_PERSONNEL_PORT)
+$PORTS = @($API_PORT, $WEB_PORT, $KNOWLEDGE_PORT, $MCP_PERSONNEL_PORT, $FILE_SERVICE_PORT)
 
 foreach ($PORT in $PORTS) {
     # 查找占用端口的进程
