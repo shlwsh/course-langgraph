@@ -13,6 +13,8 @@
 - **一键启动 & 健康检查**：单一命令启动全栈服务，启动时自动效验二进制工具及网络服务连通性
 - **多轮对话记忆**：会话上下文自动保持
 - **全链路监控**：集成 Langfuse 实现 Agent 调用全过程追踪
+- **智能文档处理**：支持 TXT、MD、JSON、PDF、DOCX 等多格式文档，集成 Kreuzberg 和 Tesseract OCR ⭐ 新增
+- **统一文件管理**：独立文件服务，提供文件存储、去重、搜索和 PageIndex 功能 ⭐ 新增
 
 ---
 
@@ -220,9 +222,11 @@ bun run dev
    - 文档结构化索引（PageIndex）
    - 文件上传、下载、删除
    - 文件元数据管理
-   - 文件去重和引用计数
+   - 文件去重和引用计数（基于 SHA-256 哈希）
    - 文件搜索（文件名、内容、结构）
    - 支持本地存储（可扩展到云存储）
+   - 流式上传下载、连接池管理
+   - 软删除机制，支持数据恢复
 
 5. **前端服务** (8911)
    - Vue 3 单页应用
@@ -393,6 +397,19 @@ description: "技能描述"
 | `/api/knowledge/search`                 | POST | 搜索文档       |
 | `/api/knowledge/search/stream`          | POST | 流式搜索 (SSE) |
 
+### 文件服务 API ⭐ 新增
+| 端点                          | 方法   | 说明                   |
+| ----------------------------- | ------ | ---------------------- |
+| `/files`                      | POST   | 上传文件               |
+| `/files/:id`                  | GET    | 下载文件               |
+| `/files/:id`                  | DELETE | 删除文件（软删除/硬删除）|
+| `/files/:id/metadata`         | GET    | 获取文件元数据         |
+| `/files/:id/content`          | GET    | 读取文本内容           |
+| `/files/search`               | GET    | 搜索文件               |
+| `/files/:id/index`            | POST   | 构建 PageIndex         |
+| `/files/:id/structure`        | GET    | 获取文档结构           |
+| `/health`                     | GET    | 健康检查               |
+
 ---
 
 ## 📖 详细文档
@@ -404,6 +421,12 @@ description: "技能描述"
 - [项目工具开发规范](./docs/conventions/tools.md)
 - [MCP 服务技术架构](./mcp-server-personnel/README.md)
 - [技术架构说明](./ARCHITECTURE.md)
+
+### 文件服务 ⭐ 新增
+- [文件服务 README](./packages/file-service/README.md) - 文件服务概述和快速开始
+- [文件服务 API 文档](./packages/file-service/docs/API.md) - 完整 API 参考
+- [文件服务集成指南](./docs/FILE_SERVICE_INTEGRATION.md) - 集成方法和故障排查
+- [OCR 配置指南](./docs/OCR_SETUP_GUIDE.md) - Tesseract OCR 安装和配置
 
 ### TypeScript 开发 ⭐ 新增
 - [TypeScript LSP 快速开始](./docs/TYPESCRIPT_LSP_QUICKSTART.md) - 5分钟配置指南
@@ -477,6 +500,8 @@ bun run typecheck:web  # 仅检查 Web 包
 ### ✨ 核心功能
 
 - ✅ **多格式文档支持**: TXT, Markdown, JSON, PDF, DOCX
+- ✅ **智能文档解析**: 集成 Kreuzberg 智能提取文档内容和结构 ⭐ 新增
+- ✅ **OCR 文字识别**: 支持 Tesseract OCR，处理扫描版 PDF 和图片文档 ⭐ 新增
 - ✅ **智能文档分块**: 考虑段落边界和文档结构的智能分块算法  
 - ✅ **二阶段检索架构**: 混合召回 + Reranker 精排，医疗级精度
 - ✅ **查询预处理优化**: 规范化、扩展、实体识别、拼写纠错，精度提升 20-30% ⭐ 新增
@@ -484,8 +509,10 @@ bun run typecheck:web  # 仅检查 Web 包
 - ✅ **深度重排序**: 使用 bge-reranker-v2-m3 模型进行精排，精度提升 25-35%
 - ✅ **本地 Embedding**: Ollama 部署 bge-m3 模型，1024 维向量
 - ✅ **流式搜索**: 基于 SSE 的实时搜索结果推送
-- ✅ **PageIndex 推理**: 基于文档结构的智能搜索
+- ✅ **PageIndex 推理**: 基于文档结构的智能搜索，由文件服务提供 ⭐ 新增
 - ✅ **异步处理**: 文档上传后异步处理,不阻塞用户操作
+- ✅ **文件去重**: 基于 SHA-256 哈希自动检测和去重 ⭐ 新增
+- ✅ **引用计数**: 自动管理文件生命周期，避免数据丢失 ⭐ 新增
 
 ### 🚀 快速开始
 

@@ -12,6 +12,7 @@ graph TD
         UI[Chat UI]
         FlowChart[Agent 流程图]
         StatusPanel[状态面板]
+        FileManager[文件管理器]
     end
 
     subgraph API [后端接入层 - Hono]
@@ -44,6 +45,7 @@ graph TD
         Traces[(traces.jsonl)]
         DB[(PostgreSQL)]
         VectorDB[(LanceDB)]
+        LocalFS[本地文件系统]
     end
 
     subgraph Knowledge [知识库检索系统]
@@ -61,10 +63,36 @@ graph TD
         Reranker[Reranker 精排]
         EmbeddingService[Embedding 服务]
         Ollama[Ollama API]
+        DocumentParser[文档解析器]
+        Kreuzberg[Kreuzberg 智能提取]
+        TesseractOCR[Tesseract OCR]
+    end
+
+    subgraph FileService [文件服务]
+        FileAPI[/files API]
+        FileManager2[文件管理器]
+        MetadataService[元数据服务]
+        SearchEngine[搜索引擎]
+        PageIndexService[PageIndex 服务]
+        ContentReader[内容读取器]
+        LocalStorage[本地存储]
+        DeduplicationService[去重服务]
     end
 
     UI --> Stream
     UI --> KnowledgeAPI
+    UI --> FileAPI
+    FileAPI --> FileManager2
+    FileManager2 --> MetadataService
+    FileManager2 --> LocalStorage
+    FileManager2 --> DeduplicationService
+    FileAPI --> SearchEngine
+    FileAPI --> PageIndexService
+    FileAPI --> ContentReader
+    MetadataService --> DB
+    PageIndexService --> DB
+    SearchEngine --> DB
+    LocalStorage --> LocalFS
     KnowledgeAPI --> QueryPreprocessor
     QueryPreprocessor --> Normalization
     QueryPreprocessor --> SpellCheck
@@ -77,13 +105,17 @@ graph TD
     SearchService --> VectorSearch
     SearchService --> KeywordSearch
     SearchService --> PageIndexSearch
+    PageIndexSearch --> FileAPI
     VectorSearch --> VectorDB
     VectorSearch --> EmbeddingService
     KeywordSearch --> DB
-    PageIndexSearch --> DB
     SearchService --> Reranker
     Reranker --> Ollama
     EmbeddingService --> Ollama
+    KnowledgeAPI --> DocumentParser
+    DocumentParser --> Kreuzberg
+    DocumentParser --> TesseractOCR
+    DocumentParser --> FileAPI
     Stream --> Graph
     Graph --> Tracer
     Tracer -->|Local| LocalTracer --> Traces
@@ -151,6 +183,24 @@ graph TD
 ### 2.7 知识库检索系统 ⭐ 新增
 采用**三阶段处理架构**，为医疗级应用提供高精度检索：
 
+#### 文档解析和处理 ⭐ 新增
+- **Kreuzberg 智能提取**：
+  - 自动检测文档类型和结构
+  - 智能提取文本内容
+  - 保留文档格式和层级
+  - 支持 PDF、DOCX、TXT、MD 等格式
+- **Tesseract OCR 集成**：
+  - 处理扫描版 PDF 和图片文档
+  - 支持中英文混合识别
+  - 可配置 DPI 和语言
+  - 自动检测是否需要 OCR
+- **文件服务集成**：
+  - 统一文件存储和管理
+  - 基于 SHA-256 哈希的文件去重
+  - 引用计数管理文件生命周期
+  - PageIndex 结构化索引
+  - 软删除和数据恢复
+
 #### 第零阶段：查询预处理 ⭐ 新增
 - **规范化模块**：
   - 停用词过滤（中英文 350+ 词）
@@ -212,7 +262,54 @@ graph TD
 
 详细架构请参考 [检索系统架构文档](./docs/KNOWLEDGE_RETRIEVAL_ARCHITECTURE.md) 和 [查询预处理文档](./packages/agent-service/src/knowledge/preprocessing/README.md)。
 
-### 2.8 配置模型 (Config)
+### 2.8 文件服务 ⭐ 新增
+独立的文件管理微服务，提供统一的文件存储、检索和 PageIndex 功能：
+
+#### 核心功能
+- **智能存储**：
+  - 按用户/主题/日期组织文件
+  - 基于 SHA-256 哈希的文件去重
+  - 引用计数管理文件生命周期
+  - 支持本地存储（可扩展到云存储）
+- **强大搜索**：
+  - 文件名模糊搜索（PostgreSQL pg_trgm）
+  - 多条件过滤（类型、大小、日期等）
+  - 分页排序
+  - 全文搜索（计划中）
+- **PageIndex 索引**：
+  - 自动提取文档结构（标题、段落、章节）
+  - 支持 Markdown 和纯文本
+  - 层级路径和语义标签
+  - 结构化搜索
+- **文件管理**：
+  - 流式上传下载
+  - 软删除和硬删除
+  - 元数据管理
+  - 内容读取
+- **高性能**：
+  - 连接池管理
+  - 自动重试机制
+  - Range 请求支持（断点续传）
+  - 异步处理
+
+#### 集成方式
+- **知识库服务集成**：
+  - 文档上传时自动调用文件服务
+  - PageIndex 搜索通过文件服务 API
+  - 降级处理机制（文件服务不可用时）
+- **前端集成**：
+  - 文件管理页面
+  - 拖拽上传
+  - 文件预览
+  - PageIndex 查看器
+- **健康检查集成**：
+  - 数据库连接状态
+  - 存储后端状态
+  - 服务可用性监控
+
+详细信息请参考 [文件服务 README](./packages/file-service/README.md)、[文件服务 API 文档](./packages/file-service/docs/API.md) 和 [文件服务集成指南](./docs/FILE_SERVICE_INTEGRATION.md)。
+
+### 2.9 配置模型 (Config)
 `packages/agent-service/src/config` 负责全局状态管理：
 - **index.ts**：基于 `zod` 的环境变量解析与验证，确保服务启动时配置合法。
 - **model.ts**：LLM 模型（如 ChatOpenAI/DashScope）的单例实例化与配置。
@@ -427,6 +524,27 @@ version-backups/            # 版本备份
 | `RERANKER_MODEL`      | Reranker 模型       | qllama/bge-reranker-v2-m3:latest |
 | `RERANKER_TOP_K`      | Reranker 返回数量   | 10                           |
 
+### 文档解析和 OCR 配置 ⭐ 新增
+| 变量                  | 说明                | 默认值                        |
+| --------------------- | ------------------- | ---------------------------- |
+| `ENABLE_KREUZBERG`    | 启用 Kreuzberg 解析 | true                         |
+| `ENABLE_OCR`          | 启用 OCR 识别       | true                         |
+| `TESSDATA_PREFIX`     | Tesseract 数据路径  | /usr/share/tesseract-ocr/5/tessdata |
+| `OCR_LANGUAGE`        | OCR 语言            | eng+chi_sim                  |
+| `OCR_DPI`             | OCR DPI 设置        | 300                          |
+
+### 文件服务配置 ⭐ 新增
+| 变量                      | 说明                | 默认值                        |
+| ------------------------- | ------------------- | ---------------------------- |
+| `FILE_SERVICE_PORT`       | 文件服务端口        | 8914                         |
+| `FILE_SERVICE_URL`        | 文件服务地址        | http://localhost:8914        |
+| `FILE_SERVICE_FALLBACK`   | 降级模式            | false                        |
+| `FILE_STORAGE_TYPE`       | 存储类型            | local                        |
+| `FILE_STORAGE_BASE_PATH`  | 存储根路径          | ./data/uploads               |
+| `FILE_STORAGE_MAX_SIZE`   | 最大文件大小（字节）| 104857600 (100MB)            |
+| `FILE_ENABLE_PAGEINDEX`   | 启用 PageIndex      | true                         |
+| `FILE_PAGEINDEX_SUPPORTED_TYPES` | 支持的文件类型 | text/plain,text/markdown     |
+
 ### 查询预处理配置
 | 变量                           | 说明                | 默认值 |
 | ------------------------------ | ------------------- | ------ |
@@ -498,6 +616,11 @@ version-backups/            # 版本备份
 - `sync_jobs` - 同步作业
 - `hit_test_records` - 命中测试记录
 
+#### 文件服务模块 ⭐ 新增
+- `files` - 文件元数据表
+- `file_references` - 文件引用计数表
+- `page_index_entries` - PageIndex 条目表（与知识库共享）
+
 #### Agent 模块
 - `bun_agent_runs` - Agent 运行记录
 - `bun_agent_checkpoints` - Agent 检查点
@@ -525,6 +648,9 @@ knowledge_datasets (1) ──< (N) knowledge_documents
 
 knowledge_datasets (1) ──< (N) sync_jobs
 knowledge_datasets (1) ──< (N) hit_test_records
+
+files (1) ──< (N) page_index_entries
+files (1) ──< (N) file_references
 
 bun_sessions (1) ──< (N) bun_messages
 
@@ -561,6 +687,7 @@ departments (1) ──< (N) departments (自引用)
 ```
 packages/agent-service/migrations/
 packages/knowledge-service/migrations/
+packages/file-service/migrations/
 ```
 
 **迁移文件命名**:

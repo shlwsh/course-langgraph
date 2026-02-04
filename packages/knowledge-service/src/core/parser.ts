@@ -4,9 +4,9 @@
  */
 
 import { readFileSync } from 'fs';
-import type { ParsedDocument, DocumentMetadata, DocumentStructure } from './types';
-import { PDFParser } from './parsers/pdf-parser';
 import { DOCXParser } from './parsers/docx-parser';
+import { PDFParserKreuzberg } from './parsers/pdf-parser-kreuzberg';
+import type { DocumentMetadata, DocumentStructure, ParsedDocument } from './types';
 
 /**
  * 文档解析器接口
@@ -249,7 +249,7 @@ export class DocumentParserFactory {
         this.registerParser(new TextParser());
         this.registerParser(new MarkdownParser());
         this.registerParser(new JsonParser());
-        this.registerParser(new PDFParser());
+        this.registerParser(new PDFParserKreuzberg()); // 使用 Kreuzberg 解析器
         this.registerParser(new DOCXParser());
     }
 

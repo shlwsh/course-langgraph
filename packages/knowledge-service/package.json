@@ -11,6 +11,7 @@
         "test": "bun test"
     },
     "dependencies": {
+        "@kreuzberg/node": "^4.2.9",
         "@lancedb/lancedb": "^0.23.0",
         "@langchain/community": "^0.3.18",
         "@langchain/core": "^0.3.24",

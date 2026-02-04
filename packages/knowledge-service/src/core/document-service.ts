@@ -428,6 +428,11 @@ export class DocumentService {
         throw new Error(`文档分块失败: ${chunkError.message}`);
       }
 
+      // 检查是否生成了分块
+      if (chunks.length === 0) {
+        throw new Error('文档分块失败：未生成任何分块，可能是文档内容为空或解析失败');
+      }
+
       // 保存文档块
       const chunkRecords = chunks.map((chunk, index) => ({
         documentId,
