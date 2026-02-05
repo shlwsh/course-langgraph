@@ -707,8 +707,14 @@ export class DocumentService {
 
         try {
           // 基于 MD 文件生成 PageIndex
-          const mdFileName = document.filename.replace(/\.[^.]+$/, '.md');
-          const mdFilePath = join(this.uploadDir, mdFileName);
+          // 构建正确的 content.md 路径
+          const filenameParts = document.filename.split(/[\\\/]/);
+          const userId = filenameParts[0];
+          const datasetId = filenameParts[1];
+          const date = filenameParts[2];
+          const docId = filenameParts[3];
+          const storagePath = join(this.uploadDir, userId, datasetId, date, docId);
+          const mdFilePath = join(storagePath, 'content.md');
 
           await this.createPageIndexFromMarkdown(documentId, mdFilePath, parsed);
 
@@ -891,6 +897,21 @@ export class DocumentService {
       // 解析 Markdown 结构
       const sections = this.parseMarkdownStructure(mdContent);
 
+      logger.info("Markdown 结构解析完成", {
+        documentId,
+        mdFilePath,
+        totalSections: sections.length,
+        sectionTypes: sections.reduce((acc, s) => {
+          acc[s.type] = (acc[s.type] || 0) + 1;
+          return acc;
+        }, {} as Record<string, number>),
+        firstFewSections: sections.slice(0, 5).map(s => ({
+          type: s.type,
+          level: s.level,
+          content: s.content.substring(0, 50)
+        }))
+      });
+
       if (sections.length === 0) {
         logger.warn("Markdown 文件无结构信息，跳过 PageIndex 创建", {
           documentId,
@@ -952,6 +973,9 @@ export class DocumentService {
     if (metadataEndIndex > 0) {
       contentToProcess = mdContent.substring(metadataEndIndex + 4);
     }
+
+    // 处理 Windows 换行符，统一为 Unix 格式
+    contentToProcess = contentToProcess.replace(/\r\n/g, '\n').replace(/\r/g, '\n');
 
     const lines = contentToProcess.split('\n');
     const headingStack: Array<{ level: number; title: string }> = [];
