@@ -131,58 +131,19 @@ if (!existsSync(UPLOAD_DIR)) {
   mkdirSync(UPLOAD_DIR, { recursive: true });
 }
 
-// 上传文件
+// 上传文件（简化实现，生产环境建议使用专门的文件服务）
 app.post("/files", async (c) => {
   try {
-    const body = await c.req.parseBody();
-    const file = body["files"];
-
-    if (!file || !(file instanceof File)) {
-      return c.json({ error: "No file uploaded" }, 400);
-    }
-
-    const fileId = crypto.randomUUID();
-    const extension = file.name.split(".").pop();
-    const filename = `${fileId}.${extension}`;
-    const filePath = `${UPLOAD_DIR}/${filename}`;
-
-    await Bun.write(filePath, file);
-
-    return c.json({
-      files: [
-        {
-          id: fileId,
-          filename: file.name,
-          path: filePath,
-          size: file.size,
-          type: file.type,
-          createdAt: new Date().toISOString(),
-        },
-      ],
-    });
+    return c.json({ error: "文件上传功能已移至专门的文件服务" }, 501);
   } catch (error: any) {
     console.error("[文件存储] 上传失败:", error);
     return c.json({ error: error.message }, 500);
   }
 });
 
-// 下载文件
+// 下载文件（简化实现，生产环境建议使用专门的文件服务）
 app.get("/files/:id", async (c) => {
-  const fileId = c.req.param("id");
-  // 简单实现：查找匹配该ID的文件（因为我们要匹配扩展名）
-  // 这里简化处理，假设存储时记录了映射，或者遍历查找
-  // 为了更简单，我们假设上传时返回的 URL 包含扩展名或者在此处遍历
-
-  // 实际生产应使用数据库记录文件元数据。这里做简单遍历
-  const glob = new Bun.Glob(`${fileId}.*`);
-  const files = Array.from(glob.scanSync(UPLOAD_DIR));
-
-  if (files.length === 0) {
-    return c.json({ error: "File not found" }, 404);
-  }
-
-  const filePath = `${UPLOAD_DIR}/${files[0]}`;
-  return new Response(Bun.file(filePath));
+  return c.json({ error: "文件下载功能已移至专门的文件服务" }, 501);
 });
 
 // PageIndex 构建 (Mock)
@@ -212,6 +173,7 @@ async function start() {
     console.log("=".repeat(60));
     console.log("向量存储服务启动中...");
     console.log("=".repeat(60));
+    console.log(`运行时: Node.js ${process.version}`);
     console.log(`后端类型: ${BACKEND}`);
     console.log(`监听端口: ${PORT}`);
 
@@ -232,15 +194,16 @@ async function start() {
 
     console.log("✓ 后端初始化成功");
 
-    // 启动 HTTP 服务
+    // 启动 HTTP 服务（使用 Node.js 适配器）
+    const { serve } = await import("@hono/node-server");
+
+    serve({
+      fetch: app.fetch,
+      port: PORT,
+    });
+
     console.log(`✓ HTTP 服务启动成功: http://localhost:${PORT}`);
     console.log("=".repeat(60));
-
-    // 使用 Bun 的 serve
-    Bun.serve({
-      port: PORT,
-      fetch: app.fetch,
-    });
   } catch (error: any) {
     console.error("✗ 服务启动失败:", error);
     process.exit(1);

@@ -4,27 +4,56 @@
  * 复用主系统的 LLM 配置（DashScope）
  */
 
-import { ChatOpenAI } from '@langchain/openai';
-import { config } from '../../config';
+import { ChatOpenAI } from "@langchain/openai";
+import { config } from "../../config";
 
 /**
  * LLM 服务类
  */
 export class LLMService {
-  private model: ChatOpenAI;
+  private model: ChatOpenAI | null = null;
   private initialized: boolean = false;
+  private available: boolean = false;
 
   constructor() {
-    // 复用主系统的 DashScope 配置
-    this.model = new ChatOpenAI({
-      openAIApiKey: process.env.DASHSCOPE_API_KEY || config.DASHSCOPE_API_KEY,
-      configuration: {
-        baseURL: process.env.DASHSCOPE_BASE_URL || config.DASHSCOPE_BASE_URL || 'https://dashscope.aliyuncs.com/compatible-mode/v1',
-      },
-      modelName: process.env.DASHSCOPE_MODEL || config.DASHSCOPE_MODEL || 'deepseek-v3',
-      temperature: 0.3,
-      maxTokens: 200,
+    // 检查是否配置了 API 密钥
+    const apiKey = process.env.DASHSCOPE_API_KEY || config.DASHSCOPE_API_KEY;
+
+    console.log("[LLM服务] 初始化检查:", {
+      hasEnvKey: !!process.env.DASHSCOPE_API_KEY,
+      hasConfigKey: !!config.DASHSCOPE_API_KEY,
+      keyPreview: apiKey ? `${apiKey.substring(0, 10)}...` : "未配置",
     });
+
+    if (!apiKey || apiKey === "your_api_key_here") {
+      console.warn("[LLM服务] 未配置 DASHSCOPE_API_KEY，查询扩展功能将被禁用");
+      this.available = false;
+      return;
+    }
+
+    try {
+      // 复用主系统的 DashScope 配置
+      this.model = new ChatOpenAI({
+        openAIApiKey: apiKey,
+        configuration: {
+          baseURL:
+            process.env.DASHSCOPE_BASE_URL ||
+            config.DASHSCOPE_BASE_URL ||
+            "https://dashscope.aliyuncs.com/compatible-mode/v1",
+        },
+        modelName:
+          process.env.DASHSCOPE_MODEL ||
+          config.DASHSCOPE_MODEL ||
+          "deepseek-v3",
+        temperature: 0.3,
+        maxTokens: 200,
+      });
+      this.available = true;
+      console.log("[LLM服务] 初始化成功，查询扩展功能已启用");
+    } catch (error: any) {
+      console.error("[LLM服务] 初始化失败:", error.message);
+      this.available = false;
+    }
   }
 
   /**
@@ -39,24 +68,36 @@ export class LLMService {
    * 调用 LLM
    */
   async call(prompt: string, maxTokens: number = 200): Promise<string> {
+    if (!this.available || !this.model) {
+      throw new Error("LLM 服务不可用：未配置 API 密钥");
+    }
+
     try {
       const response = await this.model.invoke(prompt, {
         maxTokens: maxTokens,
       });
-      
-      return typeof response.content === 'string' 
-        ? response.content.trim() 
+
+      return typeof response.content === "string"
+        ? response.content.trim()
         : String(response.content).trim();
     } catch (error: any) {
-      console.error('LLM call failed:', error.message);
-      throw new Error(`LLM call failed: ${error.message}`);
+      console.error("[LLM服务] 调用失败:", error.message);
+      throw new Error(`LLM 调用失败: ${error.message}`);
     }
   }
 
   /**
    * 生成查询扩展
    */
-  async generateExpansions(query: string, count: number = 3): Promise<string[]> {
+  async generateExpansions(
+    query: string,
+    count: number = 3,
+  ): Promise<string[]> {
+    if (!this.available) {
+      console.warn("[LLM服务] 服务不可用，跳过查询扩展");
+      return [];
+    }
+
     const prompt = `请为以下查询生成 ${count} 个语义相关的变体查询。
 要求：
 1. 保持原查询的核心意图
@@ -72,7 +113,7 @@ export class LLMService {
       const response = await this.call(prompt, 150);
       return this.parseExpansions(response, count);
     } catch (error) {
-      console.error('Failed to generate expansions:', error);
+      console.error("[LLM服务] 生成扩展失败:", error);
       return [];
     }
   }
@@ -80,7 +121,15 @@ export class LLMService {
   /**
    * 改写查询
    */
-  async rewriteQuery(query: string, intent: string = 'general'): Promise<string> {
+  async rewriteQuery(
+    query: string,
+    intent: string = "general",
+  ): Promise<string> {
+    if (!this.available) {
+      console.warn("[LLM服务] 服务不可用，返回原查询");
+      return query;
+    }
+
     const prompt = `请将以下用户查询改写为更精确、更适合搜索的表达。
 
 查询意图：${intent}
@@ -97,10 +146,10 @@ export class LLMService {
     try {
       const response = await this.call(prompt, 100);
       // 提取第一行作为改写结果
-      const lines = response.split('\n').filter(line => line.trim());
+      const lines = response.split("\n").filter((line) => line.trim());
       return lines[0] || query;
     } catch (error) {
-      console.error('Failed to rewrite query:', error);
+      console.error("[LLM服务] 改写查询失败:", error);
       return query;
     }
   }
@@ -109,6 +158,10 @@ export class LLMService {
    * 识别查询意图
    */
   async identifyIntent(query: string): Promise<string> {
+    if (!this.available) {
+      return "other";
+    }
+
     const prompt = `请识别以下查询的意图类型。
 
 查询：${query}
@@ -126,12 +179,19 @@ export class LLMService {
     try {
       const response = await this.call(prompt, 50);
       const intent = response.toLowerCase().trim();
-      
-      const validIntents = ['factual', 'definition', 'howto', 'comparison', 'opinion', 'other'];
-      return validIntents.includes(intent) ? intent : 'other';
+
+      const validIntents = [
+        "factual",
+        "definition",
+        "howto",
+        "comparison",
+        "opinion",
+        "other",
+      ];
+      return validIntents.includes(intent) ? intent : "other";
     } catch (error) {
-      console.error('Failed to identify intent:', error);
-      return 'other';
+      console.error("[LLM服务] 识别意图失败:", error);
+      return "other";
     }
   }
 
@@ -140,13 +200,13 @@ export class LLMService {
    */
   private parseExpansions(response: string, maxCount: number): string[] {
     const lines = response
-      .split('\n')
-      .map(line => line.trim())
-      .filter(line => line.length > 0)
-      .filter(line => !line.startsWith('#') && !line.startsWith('//'))
-      .map(line => line.replace(/^\d+[\.\)]\s*/, '')) // 移除编号
-      .map(line => line.replace(/^[-*]\s*/, ''))      // 移除列表符号
-      .filter(line => line.length > 2);
+      .split("\n")
+      .map((line) => line.trim())
+      .filter((line) => line.length > 0)
+      .filter((line) => !line.startsWith("#") && !line.startsWith("//"))
+      .map((line) => line.replace(/^\d+[\.\)]\s*/, "")) // 移除编号
+      .map((line) => line.replace(/^[-*]\s*/, "")) // 移除列表符号
+      .filter((line) => line.length > 2);
 
     return lines.slice(0, maxCount);
   }
@@ -158,16 +218,16 @@ export class LLMService {
     // 简单实现：串行调用
     // 可以优化为真正的批量调用
     const results: string[] = [];
-    
+
     for (const prompt of prompts) {
       try {
         const result = await this.call(prompt);
         results.push(result);
       } catch (error) {
-        results.push('');
+        results.push("");
       }
     }
-    
+
     return results;
   }
 
@@ -176,7 +236,7 @@ export class LLMService {
    */
   async isAvailable(): Promise<boolean> {
     try {
-      await this.call('test', 10);
+      await this.call("test", 10);
       return true;
     } catch (error) {
       return false;

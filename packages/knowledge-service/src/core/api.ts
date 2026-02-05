@@ -18,17 +18,53 @@ export const knowledgeApi = new Hono();
 /**
  * 获取所有知识库
  * GET /api/datasets
+ * 支持查询参数：
+ * - page: 页码（从1开始）
+ * - pageSize: 每页数量
+ * - search: 按名称搜索
  */
 knowledgeApi.get("/datasets", async (c: Context) => {
   try {
-    const datasets = await knowledgeService.getAllDatasetsAsync();
-    logger.debug("获取知识库列表", { count: datasets.length });
+    const page = parseInt(c.req.query("page") || "1");
+    const pageSize = parseInt(c.req.query("pageSize") || "20");
+    const search = c.req.query("search") || "";
+
+    // 获取所有知识库
+    let datasets = await knowledgeService.getAllDatasetsAsync();
+
+    // 按名称搜索
+    if (search.trim()) {
+      const searchLower = search.toLowerCase();
+      datasets = datasets.filter(
+        (d) =>
+          d.name.toLowerCase().includes(searchLower) ||
+          (d.description && d.description.toLowerCase().includes(searchLower)),
+      );
+    }
+
+    const total = datasets.length;
+
+    // 分页
+    const startIndex = (page - 1) * pageSize;
+    const endIndex = startIndex + pageSize;
+    const paginatedDatasets = datasets.slice(startIndex, endIndex);
+
+    logger.debug("获取知识库列表", {
+      total,
+      page,
+      pageSize,
+      search,
+      returned: paginatedDatasets.length,
+    });
 
     return c.json({
       success: true,
       data: {
-        datasets,
-        total: datasets.length,
+        datasets: paginatedDatasets,
+        total,
+        page,
+        pageSize,
+        totalPages: Math.ceil(total / pageSize),
       },
     });
   } catch (error: any) {
@@ -252,6 +288,71 @@ knowledgeApi.delete("/datasets/:id", async (c: Context) => {
     });
   } catch (error: any) {
     logger.error("删除知识库失败", { error: error.message });
+    return c.json(
+      {
+        success: false,
+        error: error.message,
+      },
+      500,
+    );
+  }
+});
+
+/**
+ * 批量删除知识库
+ * POST /api/datasets/batch-delete
+ */
+knowledgeApi.post("/datasets/batch-delete", async (c: Context) => {
+  try {
+    const body = await c.req.json();
+    const { ids } = body;
+
+    if (!ids || !Array.isArray(ids) || ids.length === 0) {
+      return c.json(
+        {
+          success: false,
+          error: "请提供要删除的知识库ID列表",
+        },
+        400,
+      );
+    }
+
+    logger.info("批量删除知识库", { count: ids.length, ids });
+
+    const results = {
+      successful: 0,
+      failed: 0,
+      errors: [] as Array<{ id: string; error: string }>,
+    };
+
+    // 并行删除
+    await Promise.all(
+      ids.map(async (id: string) => {
+        try {
+          const success = await knowledgeService.deleteDatasetAsync(id);
+          if (success) {
+            results.successful++;
+          } else {
+            results.failed++;
+            results.errors.push({ id, error: "知识库不存在" });
+          }
+        } catch (error: any) {
+          results.failed++;
+          results.errors.push({ id, error: error.message });
+          logger.error("删除知识库失败", { id, error: error.message });
+        }
+      }),
+    );
+
+    logger.info("批量删除完成", results);
+
+    return c.json({
+      success: true,
+      data: results,
+      message: `成功删除 ${results.successful} 个知识库${results.failed > 0 ? `，${results.failed} 个失败` : ""}`,
+    });
+  } catch (error: any) {
+    logger.error("批量删除知识库失败", { error: error.message });
     return c.json(
       {
         success: false,
@@ -1152,7 +1253,7 @@ knowledgeApi.post("/knowledge/answer/stream", async (c: Context) => {
         // 流式输出答案内容
         for await (const chunk of generator.generateStream(
           query,
-          searchResult.results
+          searchResult.results,
         )) {
           await stream.writeSSE({
             event: chunk.type,
@@ -1274,4 +1375,3 @@ knowledgeApi.get("/knowledge/documents/:id/validation", async (c: Context) => {
  * 注意：此端点已存在于第565行，这里提供增强版本
  */
 // 已存在，无需重复添加
-

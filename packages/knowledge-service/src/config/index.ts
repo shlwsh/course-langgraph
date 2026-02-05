@@ -10,7 +10,9 @@ export const logger = createLogger("knowledge-service");
 
 // 导出知识库专用日志记录器
 export {
-    createKnowledgeLogger, getKnowledgeLogger, KnowledgeLogger
+    createKnowledgeLogger,
+    getKnowledgeLogger,
+    KnowledgeLogger
 } from "../core/utils/knowledge-logger";
 
 // 配置对象
@@ -39,6 +41,13 @@ export const config = {
 
   // OpenAI 配置 (可选)
   OPENAI_API_KEY: process.env.OPENAI_API_KEY || "",
+
+  // DashScope API 配置（用于查询预处理的 LLM 功能）
+  DASHSCOPE_API_KEY: process.env.DASHSCOPE_API_KEY || "",
+  DASHSCOPE_BASE_URL:
+    process.env.DASHSCOPE_BASE_URL ||
+    "https://dashscope.aliyuncs.com/compatible-mode/v1",
+  DASHSCOPE_MODEL: process.env.DASHSCOPE_MODEL || "deepseek-v3",
 
   // 文件存储配置
   // 上传文件存储目录（原始文件和生成的 Markdown 文件）

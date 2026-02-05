@@ -2,6 +2,8 @@
 
 统一的向量存储服务，使用 TypeScript 实现，支持多种向量数据库后端的透明切换。
 
+**运行时**：Node.js（为避免 Bun 与 LanceDB 的兼容性问题）
+
 ## 功能特性
 
 - **统一接口**：提供统一的 HTTP API，屏蔽底层向量数据库差异
@@ -9,6 +11,7 @@
 - **透明切换**：通过配置即可切换不同的向量数据库后端
 - **独立部署**：可以独立扩展和升级，不影响其他服务
 - **类型安全**：使用 TypeScript 提供完整的类型定义
+- **Node.js 运行**：使用 Node.js 运行以确保与 LanceDB 的完全兼容
 
 ## 架构说明
 
@@ -171,10 +174,14 @@ GET /stats
 ### 开发模式
 
 ```bash
-# 安装依赖
+# 在项目根目录安装所有依赖（包括向量服务）
 bun install
 
 # 启动开发服务器（支持热重载）
+bun run dev:vector
+
+# 或者在向量服务目录中直接启动
+cd packages/vector-store-service
 bun run dev
 ```
 
@@ -182,11 +189,28 @@ bun run dev
 
 ```bash
 # 构建
+cd packages/vector-store-service
 bun run build
 
-# 启动服务
+# 启动服务（使用 Node.js）
 bun run start
 ```
+
+## 技术说明
+
+### 为什么使用 Node.js 而不是 Bun？
+
+虽然项目其他部分使用 Bun 运行，但向量存储服务使用 Node.js 是因为：
+
+1. **兼容性问题**：LanceDB 的 JavaScript 绑定在 Bun 环境下存在 "Buffer is already detached" 错误
+2. **稳定性优先**：Node.js 对 LanceDB 的支持更加成熟和稳定
+3. **微服务架构**：通过 HTTP API 通信，运行时差异对其他服务透明
+
+### 依赖管理
+
+- 使用 Bun 安装依赖（`bun install`）
+- 使用 tsx + Node.js 运行服务（`bunx tsx`）
+- 这种混合方式兼顾了包管理的便利性和运行时的稳定性
 
 ## 使用示例
 
