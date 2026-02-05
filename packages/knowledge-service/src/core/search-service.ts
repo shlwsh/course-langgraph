@@ -361,11 +361,11 @@ export class SearchService {
       logger.debug("向量搜索已禁用或无数据集");
     }
 
-    // 如果有扩展查询，也执行搜索
+    // 如果有扩展查询，也执行搜索（优化：增加扩展查询数量）
     if (query.expandedQueries && query.expandedQueries.length > 0) {
       logger.debug("执行扩展查询搜索", { count: query.expandedQueries.length });
-      for (const expandedQuery of query.expandedQueries.slice(0, 2)) {
-        // 最多使用2个扩展查询
+      for (const expandedQuery of query.expandedQueries.slice(0, 4)) {
+        // 最多使用4个扩展查询（原来是2个）
         searchPromises.push(
           this.keywordSearch({ ...query, query: expandedQuery }),
         );
@@ -392,18 +392,18 @@ export class SearchService {
       ...recallMetrics,
     });
 
-    // 获取搜索权重
+    // 获取搜索权重（优化后的配置）
     const weights: SearchWeights =
       enableVectorSearch && vectorResults.length > 0
         ? {
-            vectorWeight: 0.4,
-            keywordWeight: 0.3,
-            pageIndexWeight: 0.3,
+            vectorWeight: 0.5,      // 40% → 50% (提升向量搜索权重)
+            keywordWeight: 0.2,     // 30% → 20% (降低关键词权重)
+            pageIndexWeight: 0.3,   // 保持 30%
           }
         : {
             vectorWeight: 0.0,
-            keywordWeight: 0.5,
-            pageIndexWeight: 0.5,
+            keywordWeight: 0.4,     // 50% → 40%
+            pageIndexWeight: 0.6,   // 50% → 60%
           };
 
     logger.debug("搜索权重配置", weights);
@@ -440,8 +440,8 @@ export class SearchService {
     const rerankService = getRerankService();
 
     if (rerankService.getInfo().enabled && mergedResults.length > 0) {
-      // 对 top-N 候选进行 rerank（通常取前 50-100 个）
-      const candidateCount = Math.min(mergedResults.length, 50);
+      // 对 top-N 候选进行 rerank（优化：增加候选数量）
+      const candidateCount = Math.min(mergedResults.length, 100); // 原来是 50
       const candidates = mergedResults.slice(0, candidateCount);
 
       logger.startTimer("rerank");
@@ -464,7 +464,20 @@ export class SearchService {
         ...rerankMetrics,
       });
 
-      return rerankedResults;
+      // 优化：添加最低分数阈值过滤
+      const MIN_RERANK_SCORE = 0.3;
+      const filteredResults = rerankedResults.filter(r => r.score >= MIN_RERANK_SCORE);
+
+      if (filteredResults.length < rerankedResults.length) {
+        logger.debug("过滤低分结果", {
+          before: rerankedResults.length,
+          after: filteredResults.length,
+          threshold: MIN_RERANK_SCORE,
+          filteredCount: rerankedResults.length - filteredResults.length,
+        });
+      }
+
+      return filteredResults;
     } else {
       logger.debug("Reranker 已禁用或无结果");
     }
@@ -648,8 +661,8 @@ export class SearchService {
       }
     }
 
-    // 处理扩展查询结果（权重较低）
-    const expandedWeight = 0.2; // 扩展查询的权重
+    // 处理扩展查询结果（优化：提升扩展查询权重）
+    const expandedWeight = 0.3; // 扩展查询的权重（原来是 0.2）
     for (const result of expandedResults) {
       const key = result.chunkId;
       const weightedScore = result.score * expandedWeight;

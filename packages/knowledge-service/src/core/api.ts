@@ -1013,6 +1013,7 @@ knowledgeApi.post("/search/stream", async (c: Context) => {
         });
 
         // 执行详细的流式搜索
+        let finalResults: any[] = [];
         for await (const event of searchService.streamSearchWithProgress({
           query,
           datasetIds,
@@ -1025,6 +1026,24 @@ knowledgeApi.post("/search/stream", async (c: Context) => {
             data: JSON.stringify(event.data),
             id: String(Date.now()),
           });
+          
+          // 保存最终结果用于 LLM 处理
+          if (event.type === "complete" && event.data.results) {
+            finalResults = event.data.results;
+          }
+        }
+
+        // 如果启用 LLM 处理且有结果
+        if (options?.enableLLMProcessing && finalResults.length > 0) {
+          const { streamProcessSearchResults } = await import("./llm-processor");
+          
+          for await (const llmEvent of streamProcessSearchResults(query, finalResults)) {
+            await stream.writeSSE({
+              event: llmEvent.type,
+              data: JSON.stringify(llmEvent.data),
+              id: String(Date.now()),
+            });
+          }
         }
       } catch (error: any) {
         logger.error("流式搜索错误", { error: error.message });

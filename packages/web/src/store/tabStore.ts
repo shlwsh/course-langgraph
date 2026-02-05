@@ -15,10 +15,29 @@ interface TabState {
     activeTabId: string
 }
 
-export const tabState = reactive<TabState>({
-    tabs: [],
-    activeTabId: ''
-})
+// 从 sessionStorage 恢复标签页状态（仅在页面刷新时）
+const loadTabState = (): TabState => {
+    try {
+        const saved = sessionStorage.getItem('tab-state')
+        if (saved) {
+            return JSON.parse(saved)
+        }
+    } catch (error) {
+        console.error('恢复标签页状态失败:', error)
+    }
+    return { tabs: [], activeTabId: '' }
+}
+
+// 保存标签页状态到 sessionStorage（页面切换时）
+const saveTabState = (state: TabState) => {
+    try {
+        sessionStorage.setItem('tab-state', JSON.stringify(state))
+    } catch (error) {
+        console.error('保存标签页状态失败:', error)
+    }
+}
+
+export const tabState = reactive<TabState>(loadTabState())
 
 export function useTabs() {
     const router = useRouter()
@@ -78,6 +97,9 @@ export function useTabs() {
 
         tabState.tabs.push(newTab)
         tabState.activeTabId = newTab.id
+        
+        // 保存状态到 sessionStorage（页面切换时保留）
+        saveTabState(tabState)
     }
 
     const closeTab = (id: string) => {
@@ -99,6 +121,9 @@ export function useTabs() {
                 router.push('/')
             }
         }
+        
+        // 保存状态
+        saveTabState(tabState)
     }
 
     const closeOthers = (id: string) => {
@@ -107,6 +132,9 @@ export function useTabs() {
             tabState.activeTabId = id
             router.push(tabState.tabs.find(t => t.id === id)?.path || '/')
         }
+        
+        // 保存状态
+        saveTabState(tabState)
     }
 
     const closeAll = () => {
@@ -117,6 +145,9 @@ export function useTabs() {
         } else {
             router.push('/')
         }
+        
+        // 保存状态
+        saveTabState(tabState)
     }
 
     return {

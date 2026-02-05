@@ -24,7 +24,7 @@ export interface PreprocessConfig {
   };
 }
 
-// 默认配置
+// 默认配置（优化后）
 export const DEFAULT_PREPROCESS_CONFIG: PreprocessConfig = {
   enabled: true,
   modules: {
@@ -35,8 +35,8 @@ export const DEFAULT_PREPROCESS_CONFIG: PreprocessConfig = {
     spellCheck: true,
   },
   options: {
-    maxExpansions: 3,
-    entityWeightBoost: 1.5,
+    maxExpansions: 4,              // 3 → 4 (增加扩展查询数量)
+    entityWeightBoost: 2.0,        // 1.5 → 2.0 (提升实体权重提升倍数)
     rewriteThreshold: 0.6,
     cacheEnabled: true,
     cacheTTL: 3600,
@@ -175,15 +175,16 @@ export interface EntityWeightsConfig {
 }
 
 // 默认实体权重
+// 默认实体权重配置（优化后）
 export const DEFAULT_ENTITY_WEIGHTS: EntityWeightsConfig = {
-  person: 1.8,
-  location: 1.6,
-  organization: 1.7,
-  date: 1.3,
-  time: 1.2,
-  number: 1.1,
-  term: 2.0,
-  other: 1.0,
+  person: 2.0,        // 1.8 → 2.0 (提升人名权重)
+  location: 1.8,      // 1.6 → 1.8 (提升地名权重)
+  organization: 2.0,  // 1.7 → 2.0 (提升组织名权重)
+  date: 2.0,          // 1.3 → 2.0 (提升日期权重)
+  time: 1.5,          // 1.2 → 1.5 (提升时间权重)
+  number: 1.3,        // 1.1 → 1.3 (提升数字权重)
+  term: 2.5,          // 2.0 → 2.5 (提升专业术语权重)
+  other: 1.0,         // 保持不变
 };
 
 // ============================================
