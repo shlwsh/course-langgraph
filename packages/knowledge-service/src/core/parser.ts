@@ -5,7 +5,7 @@
 
 import { readFileSync } from 'fs';
 import { DOCXParser } from './parsers/docx-parser';
-import { PDFParserKreuzberg } from './parsers/pdf-parser-kreuzberg';
+import { PDFParser } from './parsers/pdf-parser';
 import type { DocumentMetadata, DocumentStructure, ParsedDocument } from './types';
 
 /**
@@ -249,7 +249,7 @@ export class DocumentParserFactory {
         this.registerParser(new TextParser());
         this.registerParser(new MarkdownParser());
         this.registerParser(new JsonParser());
-        this.registerParser(new PDFParserKreuzberg()); // 使用 Kreuzberg 解析器
+        this.registerParser(new PDFParser()); // 使用 Tesseract OCR 解析器
         this.registerParser(new DOCXParser());
     }
 

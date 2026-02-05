@@ -8,7 +8,19 @@
       "Bash(bunx vue-tsc:*)",
       "Bash(chmod:*)",
       "Bash(bun run:*)",
-      "Bash(find:*)"
+      "Bash(find:*)",
+      "Bash(lsof:*)",
+      "Bash(netstat:*)",
+      "Bash(findstr:*)",
+      "Bash(curl:*)",
+      "Bash(echo:*)",
+      "Bash(xargs:*)",
+      "Bash(psql:*)",
+      "Bash(ls:*)",
+      "Bash(git add:*)",
+      "Bash(git commit:*)",
+      "Bash(git push:*)",
+      "Bash(grep:*)"
     ]
   }
 }

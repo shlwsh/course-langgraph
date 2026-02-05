@@ -5,9 +5,9 @@
  */
 
 import { execSync } from 'child_process';
-import { unlinkSync, existsSync, readdirSync, mkdirSync } from 'fs';
-import { join } from 'path';
+import { existsSync, mkdirSync, readdirSync, unlinkSync } from 'fs';
 import { tmpdir } from 'os';
+import { join } from 'path';
 import { getKnowledgeLogger } from './utils/knowledge-logger';
 
 export interface TesseractOCROptions {
@@ -42,7 +42,8 @@ export class TesseractOCR {
      */
     isTesseractAvailable(): boolean {
         try {
-            execSync('which tesseract', { stdio: 'pipe' });
+            const command = process.platform === 'win32' ? 'where tesseract' : 'which tesseract';
+            execSync(command, { stdio: 'pipe' });
             return true;
         } catch {
             return false;
@@ -54,7 +55,8 @@ export class TesseractOCR {
      */
     isPdfToPpmAvailable(): boolean {
         try {
-            execSync('which pdftoppm', { stdio: 'pipe' });
+            const command = process.platform === 'win32' ? 'where pdftoppm' : 'which pdftoppm';
+            execSync(command, { stdio: 'pipe' });
             return true;
         } catch {
             return false;
@@ -98,19 +100,19 @@ export class TesseractOCR {
 
         const startTime = Date.now();
         const tempDir = join(tmpdir(), `pdf_ocr_${Date.now()}`);
-        
+
         try {
             // 创建临时目录
             mkdirSync(tempDir, { recursive: true });
-            
+
             // 步骤 1: 将 PDF 转换为图片
             this.logger.info('步骤 1: 将 PDF 转换为图片', { pdfPath, tempDir });
-            
+
             const imagePrefix = join(tempDir, 'page');
             const convertCommand = `pdftoppm -png -r ${this.dpi} "${pdfPath}" "${imagePrefix}"`;
-            
+
             this.logger.info('执行 PDF 转图片命令', { convertCommand });
-            
+
             execSync(convertCommand, {
                 stdio: 'pipe',
                 timeout: 120000, // 2 分钟超时
@@ -147,7 +149,7 @@ export class TesseractOCR {
 
                 try {
                     const result = await this.ocrImage(imagePath);
-                    
+
                     if (result.success && result.text.trim().length > 0) {
                         pageTexts.push(`\n--- 第 ${pageNum} 页 ---\n${result.text}`);
                         this.logger.info(`第 ${pageNum} 页 OCR 成功`, {
@@ -252,14 +254,14 @@ export class TesseractOCR {
 
         try {
             const command = `tesseract "${imagePath}" "${outputBase}" -l ${this.language} --psm ${this.psm}`;
-            
+
             execSync(command, {
                 stdio: 'pipe',
                 timeout: 60000, // 1 分钟超时
             });
 
             const text = require('fs').readFileSync(outputFile, 'utf-8');
-            
+
             // 清理临时文件
             try {
                 unlinkSync(outputFile);

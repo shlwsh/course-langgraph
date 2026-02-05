@@ -1,12 +1,13 @@
 /**
  * PDF 文档解析器
- * 使用 pdfjs-dist/legacy 库解析 PDF 文件
- * 如果失败，降级使用 pdf-parse
- * 针对 Node.js/Bun 环境优化
+ * 优先使用 pdf-parse 提取文本，如果文本不足则使用 Tesseract OCR
+ * 适用于所有类型的 PDF（包括扫描版）
  */
 
 import * as fs from 'fs';
 import * as path from 'path';
+import pdfParse from 'pdf-parse';
+import { getTesseractOCR } from '../tesseract-ocr';
 import type { DocumentParser, DocumentSection, ParsedDocument } from '../types';
 import { getKnowledgeLogger } from '../utils/knowledge-logger';
 
@@ -19,7 +20,7 @@ export class PDFParser implements DocumentParser {
 
     async parse(content: string | Buffer, filename?: string): Promise<ParsedDocument> {
         const logger = getKnowledgeLogger();
-        logger.setContext({ operation: 'parse_pdf' });
+        logger.setContext({ operation: 'parse_pdf_hybrid' });
 
         // 记录解析开始
         logger.logParsing('pdf', filename, 0, {
@@ -28,317 +29,219 @@ export class PDFParser implements DocumentParser {
         logger.startTimer('pdf_parse');
 
         try {
-            // 首先尝试使用 pdfjs-dist
-            return await this.parseWithPdfjs(content, filename);
-        } catch (pdfjsError: any) {
-            logger.warn('pdfjs-dist 解析失败，尝试使用 pdf-parse', {
-                error: pdfjsError.message,
-            });
-
-            // 降级使用 pdf-parse
-            try {
-                return await this.parseWithPdfParse(content, filename);
-            } catch (pdfParseError: any) {
-                logger.endTimer('pdf_parse');
-                logger.error('所有 PDF 解析方法都失败', {
-                    pdfjsError: pdfjsError.message,
-                    pdfParseError: pdfParseError.message,
-                });
-                throw new Error(`PDF 解析失败: ${pdfParseError.message}`);
-            }
-        }
-    }
-
-    /**
-     * 使用 pdf-parse 解析 PDF（降级方案）
-     */
-    private async parseWithPdfParse(content: string | Buffer, filename?: string): Promise<ParsedDocument> {
-        const logger = getKnowledgeLogger();
-        logger.info('使用 pdf-parse 解析 PDF', { filename });
-
-        // 动态导入 pdf-parse
-        const pdfParse = (await import('pdf-parse')).default;
-
-        // 确保 content 是 Buffer
-        let buffer: Buffer;
-        let actualFilename = filename;
-
-        if (Buffer.isBuffer(content)) {
-            buffer = content;
-            if (!actualFilename) {
-                actualFilename = 'document.pdf';
-            }
-        } else if (typeof content === 'string') {
-            if (fs.existsSync(content)) {
-                buffer = fs.readFileSync(content);
-                if (!actualFilename) {
-                    actualFilename = path.basename(content);
-                }
-            } else {
-                buffer = Buffer.from(content, 'utf-8');
-                if (!actualFilename) {
-                    actualFilename = 'document.pdf';
-                }
-            }
-        } else {
-            throw new Error('Invalid content type for PDF parser');
-        }
-
-        // 解析 PDF
-        const data = await pdfParse(buffer);
-
-        // 清理文本
-        const cleanText = this.sanitizeText(data.text);
-
-        // 按页分割（pdf-parse 不提供页面信息，我们简单估算）
-        const sections: DocumentSection[] = [];
-        const estimatedPageLength = Math.ceil(cleanText.length / data.numpages);
-
-        for (let i = 0; i < data.numpages; i++) {
-            const startOffset = i * estimatedPageLength;
-            const endOffset = Math.min((i + 1) * estimatedPageLength, cleanText.length);
-            const pageContent = cleanText.substring(startOffset, endOffset);
-
-            if (pageContent.trim()) {
-                sections.push({
-                    level: 1,
-                    title: `第 ${i + 1} 页`,
-                    content: pageContent,
-                    startOffset,
-                    endOffset,
-                    subsections: [],
-                });
-            }
-        }
-
-        const wordCount = cleanText.split(/\s+/).filter(w => w.length > 0).length;
-
-        logger.info('pdf-parse 解析完成', {
-            filename: actualFilename,
-            pages: data.numpages,
-            textLength: cleanText.length,
-            wordCount,
-        });
-
-        return {
-            content: cleanText.trim(),
-            metadata: {
-                title: data.info?.Title || path.basename(actualFilename || 'document.pdf', '.pdf'),
-                author: data.info?.Author,
-                subject: data.info?.Subject,
-                creator: data.info?.Creator,
-                producer: data.info?.Producer,
-                creationDate: data.info?.CreationDate,
-                modificationDate: data.info?.ModDate,
-                pageCount: data.numpages,
-                wordCount,
-                language: 'zh',
-                extractedAt: new Date().toISOString(),
-            },
-            structure: {
-                type: 'document',
-                title: data.info?.Title || path.basename(actualFilename || 'document.pdf', '.pdf'),
-                sections,
-            },
-            chunks: [],
-        };
-    }
-
-    /**
-     * 使用 pdfjs-dist 解析 PDF
-     */
-    private async parseWithPdfjs(content: string | Buffer, filename?: string): Promise<ParsedDocument> {
-        const logger = getKnowledgeLogger();
-
-        try {
-            // 动态导入 pdfjs-dist/legacy - Node.js 兼容版本
-            logger.debug('加载 PDF 库', { filename });
-            const pdfjsLib = await import('pdfjs-dist/legacy/build/pdf.mjs');
-
-            // 确保 content 是 Uint8Array
-            let uint8Array: Uint8Array;
+            // 确保 content 是文件路径或 Buffer
+            let filePath: string;
+            let pdfBuffer: Buffer;
             let actualFilename = filename;
+            let isTemporaryFile = false;
 
             if (Buffer.isBuffer(content)) {
-                uint8Array = new Uint8Array(content);
+                pdfBuffer = content;
+                // 如果是 Buffer，保存为临时文件（用于 OCR 备用）
+                const tmpDir = path.join(process.cwd(), 'temp');
+                if (!fs.existsSync(tmpDir)) {
+                    fs.mkdirSync(tmpDir, { recursive: true });
+                }
+                filePath = path.join(tmpDir, `temp_${Date.now()}.pdf`);
+                fs.writeFileSync(filePath, content);
+                isTemporaryFile = true;
                 if (!actualFilename) {
                     actualFilename = 'document.pdf';
                 }
             } else if (typeof content === 'string') {
                 if (fs.existsSync(content)) {
-                    const buffer = fs.readFileSync(content);
-                    uint8Array = new Uint8Array(buffer);
+                    filePath = content;
+                    pdfBuffer = fs.readFileSync(content);
                     if (!actualFilename) {
                         actualFilename = path.basename(content);
                     }
                 } else {
-                    const buffer = Buffer.from(content, 'utf-8');
-                    uint8Array = new Uint8Array(buffer);
-                    if (!actualFilename) {
-                        actualFilename = 'document.pdf';
-                    }
+                    throw new Error('提供的文件路径不存在');
                 }
             } else {
                 throw new Error('Invalid content type for PDF parser');
             }
 
-            // 加载 PDF 文档
-            logger.startTimer('pdf_load');
-            logger.debug('加载 PDF 文档', { filename: actualFilename, size: uint8Array.length });
-            const loadingTask = pdfjsLib.getDocument({
-                data: uint8Array,
-                useWorkerFetch: false,
-                isEvalSupported: false,
-                useSystemFonts: true,
-                stopAtErrors: false,
-                verbosity: 0,
-            });
-
-            const pdfDocument = await loadingTask.promise;
-            const numPages = pdfDocument.numPages;
-            const loadMetrics = logger.endTimer('pdf_load');
-
-            logger.info('PDF 加载成功', {
+            logger.info('开始解析 PDF（混合模式：pdf-parse + OCR）', {
                 filename: actualFilename,
-                pages: numPages,
-                size: uint8Array.length,
-                ...loadMetrics,
+                filePath,
+                isTemporaryFile
             });
 
-            // 提取所有页面的文本
-            const sections: DocumentSection[] = [];
+            // 步骤 1: 尝试使用 pdf-parse 提取文本
+            logger.info('步骤 1: 使用 pdf-parse 提取文本');
             let fullText = '';
-            let currentOffset = 0;
+            let pageCount = 0;
+            let useOCR = false;
 
-            // 逐页提取文本
-            logger.debug('开始逐页解析', { totalPages: numPages });
-            for (let i = 0; i < numPages; i++) {
-                if (i % 5 === 0 || i === numPages - 1) {
-                    const progress = Math.floor(((i + 1) / numPages) * 100);
-                    logger.logParsing('pdf', actualFilename, progress);
-                }
+            try {
+                const pdfData = await pdfParse(pdfBuffer);
+                fullText = pdfData.text;
+                pageCount = pdfData.numpages;
 
-                logger.startTimer(`pdf_page_${i + 1}`);
-                let pageText = '';
+                logger.info('pdf-parse 提取完成', {
+                    pageCount,
+                    textLength: fullText.length,
+                    wordCount: fullText.split(/\s+/).filter(w => w.length > 0).length
+                });
 
-                try {
-                    const page = await pdfDocument.getPage(i + 1);
-                    const textContent = await page.getTextContent();
-                    pageText = textContent.items
-                        .map((item: any) => item.str)
-                        .join(' ');
-
-                    pageText = this.sanitizeText(pageText);
-                } catch (pageError: any) {
-                    logger.warn(`页面 ${i + 1} 解析失败，跳过`, {
-                        error: pageError.message,
-                        page: i + 1,
+                // 检查提取的文本是否足够（每页平均至少 50 个字符）
+                const avgCharsPerPage = fullText.length / pageCount;
+                if (avgCharsPerPage < 50) {
+                    logger.warn('pdf-parse 提取的文本不足，将使用 OCR', {
+                        avgCharsPerPage,
+                        threshold: 50
                     });
+                    useOCR = true;
                 }
+            } catch (parseError: any) {
+                logger.warn('pdf-parse 提取失败，将使用 OCR', {
+                    error: parseError.message
+                });
+                useOCR = true;
+            }
 
-                logger.endTimer(`pdf_page_${i + 1}`);
+            // 步骤 2: 如果需要，使用 Tesseract OCR
+            if (useOCR) {
+                logger.info('步骤 2: 使用 Tesseract OCR 处理 PDF');
 
-                if (pageText.trim()) {
-                    sections.push({
-                        level: 1,
-                        title: `第 ${i + 1} 页`,
-                        content: pageText,
-                        startOffset: currentOffset,
-                        endOffset: currentOffset + pageText.length,
-                        subsections: [],
-                    });
-                }
+                const tesseractOCR = getTesseractOCR({
+                    language: process.env.OCR_LANGUAGE || 'eng+chi_sim',
+                    dpi: parseInt(process.env.OCR_DPI || '300'),
+                    psm: 3
+                });
 
-                fullText += pageText + '\n';
-                currentOffset += pageText.length + 1;
+                const ocrResult = await tesseractOCR.ocrPDF(filePath);
 
-                if ((i + 1) % 10 === 0) {
-                    logger.debug(`PDF 解析进度`, {
-                        currentPage: i + 1,
-                        totalPages: numPages,
-                        sectionsCount: sections.length,
-                        textLength: fullText.length,
+                if (!ocrResult.success) {
+                    // OCR 失败，但如果 pdf-parse 有提取到一些文本，就使用它
+                    if (fullText.trim().length > 0) {
+                        logger.warn('OCR 失败，使用 pdf-parse 提取的文本', {
+                            error: ocrResult.error,
+                            textLength: fullText.length
+                        });
+                    } else {
+                        throw new Error(`OCR 处理失败: ${ocrResult.error}`);
+                    }
+                } else {
+                    fullText = ocrResult.text;
+                    logger.info('OCR 处理成功', {
+                        textLength: fullText.length
                     });
                 }
             }
 
-            // 获取元数据
-            logger.startTimer('pdf_metadata');
-            logger.debug('提取 PDF 元数据');
-            const metadata = await pdfDocument.getMetadata();
-            const info = metadata.info || {};
-            const pdfInfo = info as any;
-            logger.endTimer('pdf_metadata');
-
-            // 清理资源
-            await pdfDocument.destroy();
+            // 清理临时文件
+            if (isTemporaryFile && fs.existsSync(filePath)) {
+                try {
+                    fs.unlinkSync(filePath);
+                } catch (e) {
+                    logger.warn('清理临时文件失败', { filePath });
+                }
+            }
 
             // 检查是否提取到足够的文本
-            if (fullText.trim().length < 100) {
-                throw new Error('提取的文本内容过少，可能是 PDF 损坏或加密');
+            if (fullText.trim().length < 10) {
+                logger.warn('提取的文本内容过少', {
+                    textLength: fullText.length,
+                    suggestion: '请检查 PDF 文件是否损坏或为空白页'
+                });
+            }
+
+            // 按页分割文本
+            const sections: DocumentSection[] = [];
+            let currentOffset = 0;
+
+            if (useOCR) {
+                // OCR 模式：基于 "--- 第 X 页 ---" 标记分割
+                const pageRegex = /--- 第 (\d+) 页 ---\n([\s\S]*?)(?=\n--- 第 \d+ 页 ---|$)/g;
+                let match;
+
+                while ((match = pageRegex.exec(fullText)) !== null) {
+                    const pageNum = parseInt(match[1]);
+                    const pageContent = match[2].trim();
+
+                    if (pageContent && pageContent !== '[OCR 失败或无内容]' && !pageContent.startsWith('[OCR 异常:')) {
+                        sections.push({
+                            level: 1,
+                            title: `第 ${pageNum} 页`,
+                            content: pageContent,
+                            startOffset: currentOffset,
+                            endOffset: currentOffset + pageContent.length,
+                            subsections: [],
+                        });
+                        currentOffset += pageContent.length + 1;
+                    }
+                }
+            } else {
+                // pdf-parse 模式：简单按页数分割（假设文本均匀分布）
+                const avgCharsPerPage = Math.ceil(fullText.length / pageCount);
+                for (let i = 0; i < pageCount; i++) {
+                    const start = i * avgCharsPerPage;
+                    const end = Math.min((i + 1) * avgCharsPerPage, fullText.length);
+                    const pageContent = fullText.substring(start, end).trim();
+
+                    if (pageContent) {
+                        sections.push({
+                            level: 1,
+                            title: `第 ${i + 1} 页`,
+                            content: pageContent,
+                            startOffset: currentOffset,
+                            endOffset: currentOffset + pageContent.length,
+                            subsections: [],
+                        });
+                        currentOffset += pageContent.length + 1;
+                    }
+                }
             }
 
             const totalMetrics = logger.endTimer('pdf_parse');
             const wordCount = fullText.split(/\s+/).filter(w => w.length > 0).length;
 
             logger.logParsing('pdf', filename, 100, {
-                pages: numPages,
+                pages: sections.length || pageCount,
                 sections: sections.length,
                 textLength: fullText.length,
                 wordCount,
+                method: useOCR ? 'ocr' : 'pdf-parse',
                 ...totalMetrics,
             });
 
             logger.info('PDF 解析完成', {
-                filename,
-                pages: numPages,
+                filename: actualFilename,
+                pages: sections.length || pageCount,
                 sections: sections.length,
                 wordCount,
                 textLength: fullText.length,
+                method: useOCR ? 'ocr' : 'pdf-parse',
                 ...totalMetrics,
             });
 
             return {
                 content: fullText.trim(),
                 metadata: {
-                    title: pdfInfo.Title || path.basename(actualFilename || 'document.pdf', '.pdf'),
-                    author: pdfInfo.Author,
-                    subject: pdfInfo.Subject,
-                    creator: pdfInfo.Creator,
-                    producer: pdfInfo.Producer,
-                    creationDate: pdfInfo.CreationDate,
-                    modificationDate: pdfInfo.ModDate,
-                    pageCount: numPages,
+                    title: path.basename(actualFilename || 'document.pdf', '.pdf'),
+                    pageCount: sections.length || pageCount,
                     wordCount,
                     language: 'zh',
                     extractedAt: new Date().toISOString(),
+                    ocrMethod: useOCR ? 'tesseract' : 'pdf-parse',
                 },
                 structure: {
                     type: 'document',
-                    title: pdfInfo.Title || path.basename(actualFilename || 'document.pdf', '.pdf'),
+                    title: path.basename(actualFilename || 'document.pdf', '.pdf'),
                     sections,
                 },
                 chunks: [],
             };
         } catch (error: any) {
-            logger.error('pdfjs-dist 解析失败', {
+            logger.endTimer('pdf_parse');
+            logger.error('PDF 解析失败', {
                 filename: filename || 'unknown',
                 error: error.message,
+                stack: error.stack,
             });
-            throw error;
+            throw new Error(`PDF 解析失败: ${error.message}`);
         }
-    }
-
-    /**
-     * 清理文本中不支持的 Unicode 字符
-     */
-    private sanitizeText(text: string): string {
-        return text
-            .replace(/\u0000/g, '')
-            .replace(/[\u0001-\u0008\u000B-\u000C\u000E-\u001F\u007F-\u009F]/g, '')
-            .replace(/[\uE000-\uF8FF]/g, '')
-            .replace(/[\uD800-\uDFFF]/g, '')
-            .replace(/\s+/g, ' ')
-            .trim();
     }
 }
