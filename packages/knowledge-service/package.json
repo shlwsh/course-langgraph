@@ -38,6 +38,7 @@
         "@types/node": "^22.10.2",
         "@types/pg": "^8.11.10",
         "bun-types": "latest",
+        "fast-check": "^4.5.3",
         "typescript": "^5.7.2"
     }
 }

@@ -4,17 +4,18 @@
  */
 
 import crypto from "crypto";
-import { existsSync, mkdirSync, writeFileSync, readFileSync } from "fs";
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from "fs";
 import { join } from "path";
 import { Pool } from "pg";
 import { FileServiceAdapter } from "../adapters/file-service-adapter";
-import { DocumentChunker, createDefaultChunker } from "./chunker";
+import { DocumentChunker } from "./chunker";
+import { DocumentVerification } from "./document-verification";
 import { DocumentParserFactory, createParserFactory } from "./parser";
 import { KnowledgeRepository } from "./repository";
+import { createSemanticChunker } from "./semantic-chunker";
 import type { BatchUploadResult, Document, ProcessingStatus } from "./types";
 import { getKnowledgeLogger } from "./utils/knowledge-logger";
 import { progressManager } from "./utils/progress-manager";
-import { DocumentVerification } from "./document-verification";
 
 export interface UploadOptions {
   datasetId: string;
@@ -41,8 +42,9 @@ export class DocumentService {
   ) {
     this.repository = new KnowledgeRepository(pool);
     this.parserFactory = createParserFactory();
-    // 转换为绝对路径
-    this.uploadDir = uploadDir.startsWith('/') ? uploadDir : join(process.cwd(), uploadDir);
+    // 转换为绝对路径（兼容 Windows 和 Unix）
+    const path = require('path');
+    this.uploadDir = path.isAbsolute(uploadDir) ? uploadDir : join(process.cwd(), uploadDir);
 
     // 初始化文件服务适配器
     this.fileServiceAdapter = new FileServiceAdapter({
@@ -115,7 +117,7 @@ export class DocumentService {
 
       // 阶段2: 保存文件（使用分级存储）
       logger.startTimer("save");
-      
+
       // 先创建文档记录以获取 documentId
       const tempDocument = await this.repository.createDocument({
         datasetId,
@@ -128,22 +130,22 @@ export class DocumentService {
       });
 
       documentId = tempDocument.id;
-      
+
       // 获取用户 ID（从 dataset 的 owner_id）
       const userId = dataset.ownerId;
-      
+
       // 生成分级存储路径
       const storagePath = this.getStoragePath(userId, datasetId, documentId);
-      
+
       // 确保存储目录存在
       if (!existsSync(storagePath)) {
         mkdirSync(storagePath, { recursive: true });
       }
-      
+
       // 保存原始文件：original.{ext}
       const originalFilePath = join(storagePath, `original.${fileType}`);
       writeFileSync(originalFilePath, buffer);
-      
+
       // 更新文档记录中的 filename（存储相对路径）
       const relativeFilePath = join(userId, datasetId, new Date().toISOString().split('T')[0], documentId, `original.${fileType}`);
       await this.pool.query(
@@ -163,7 +165,7 @@ export class DocumentService {
         if (!metadata) metadata = {};
         metadata.fileId = fileId;
         metadata.storageType = "file-service";
-        
+
         await this.pool.query(
           'UPDATE knowledge_documents SET metadata = $1 WHERE id = $2',
           [JSON.stringify(metadata), documentId]
@@ -176,7 +178,7 @@ export class DocumentService {
       }
 
       const saveMetrics = logger.endTimer("save");
-      
+
       // 获取更新后的文档记录
       const document = await this.repository.getDocument(documentId);
       if (!document) {
@@ -270,7 +272,7 @@ export class DocumentService {
     metadata?: Record<string, any>,
   ): Promise<Document> {
     const logger = getKnowledgeLogger();
-    
+
     // 验证知识库是否存在
     const dataset = await this.repository.getDataset(datasetId);
     if (!dataset) {
@@ -308,22 +310,22 @@ export class DocumentService {
     });
 
     const documentId = tempDocument.id;
-    
+
     // 获取用户 ID（从 dataset 的 owner_id）
     const userId = dataset.ownerId;
-    
+
     // 生成分级存储路径
     const storagePath = this.getStoragePath(userId, datasetId, documentId);
-    
+
     // 确保存储目录存在
     if (!existsSync(storagePath)) {
       mkdirSync(storagePath, { recursive: true });
     }
-    
+
     // 保存原始文件：original.{ext}
     const originalFilePath = join(storagePath, `original.${fileType}`);
     writeFileSync(originalFilePath, buffer);
-    
+
     // 更新文档记录中的 filename（存储相对路径）
     const relativeFilePath = join(userId, datasetId, new Date().toISOString().split('T')[0], documentId, `original.${fileType}`);
     await this.pool.query(
@@ -489,7 +491,7 @@ export class DocumentService {
       );
 
       logger.startTimer("markdown");
-      
+
       // 使用分级存储路径保存 Markdown 文件
       // 从 document.filename 中提取存储路径信息
       const filenameParts = document.filename.split('/');
@@ -499,10 +501,10 @@ export class DocumentService {
         const datasetId = filenameParts[1];
         const date = filenameParts[2];
         const docId = filenameParts[3];
-        
+
         const storagePath = join(this.uploadDir, userId, datasetId, date, docId);
         const mdFilePath = join(storagePath, 'content.md');
-        
+
         try {
           // 生成 Markdown 格式内容
           let mdContent = `# ${document.originalFilename}\n\n`;
@@ -513,9 +515,9 @@ export class DocumentService {
           mdContent += parsed.content;
 
           writeFileSync(mdFilePath, mdContent, 'utf-8');
-          
+
           const mdMetrics = logger.endTimer("markdown");
-          
+
           progressManager.sendProgress(
             documentId,
             "markdown",
@@ -561,21 +563,58 @@ export class DocumentService {
       );
 
       logger.startTimer("chunk");
-      const chunker = createDefaultChunker(
-        indexingConfig.chunkSize || 512,
-        indexingConfig.chunkOverlap || 50,
-      );
+
+      // 读取结构化 Markdown 文件
+      let markdownContent = parsed.content; // 默认使用原始内容
+      const chunkFilenameParts = document.filename.split('/');
+      if (chunkFilenameParts.length >= 4) {
+        const userId = chunkFilenameParts[0];
+        const datasetId = chunkFilenameParts[1];
+        const date = chunkFilenameParts[2];
+        const docId = chunkFilenameParts[3];
+        const storagePath = join(this.uploadDir, userId, datasetId, date, docId);
+        const mdFilePath = join(storagePath, 'content.md');
+
+        if (existsSync(mdFilePath)) {
+          try {
+            markdownContent = readFileSync(mdFilePath, 'utf-8');
+            logger.info("使用结构化 Markdown 进行分片", {
+              documentId,
+              mdFilePath,
+              contentLength: markdownContent.length,
+            });
+          } catch (readError: any) {
+            logger.warn("读取 Markdown 文件失败，使用原始内容", {
+              documentId,
+              error: readError.message,
+            });
+          }
+        } else {
+          logger.warn("Markdown 文件不存在，使用原始内容", {
+            documentId,
+            mdFilePath,
+          });
+        }
+      }
+
+      // 使用语义分片器
+      const semanticChunker = createSemanticChunker();
 
       progressManager.sendProgress(
         documentId,
         "chunk",
         "progress",
-        `使用智能分块算法 (块大小: ${indexingConfig.chunkSize || 512}, 重叠: ${indexingConfig.chunkOverlap || 50})...`,
+        `使用语义分片算法 (块大小: ${indexingConfig.chunkSize || 512}, 重叠: ${indexingConfig.chunkOverlap || 50})...`,
       );
 
       let chunks;
       try {
-        chunks = chunker.smartChunk(parsed.content, parsed.structure);
+        chunks = await semanticChunker.chunk(markdownContent, {
+          chunkSize: indexingConfig.chunkSize || 512,
+          chunkOverlap: indexingConfig.chunkOverlap || 50,
+          maxChunkSize: indexingConfig.maxChunkSize || 2048,
+          preserveStructure: true,
+        });
       } catch (chunkError: any) {
         throw new Error(`文档分块失败: ${chunkError.message}`);
       }
@@ -585,10 +624,10 @@ export class DocumentService {
         throw new Error('文档分块失败：未生成任何分块，可能是文档内容为空或解析失败');
       }
 
-      // 保存文档块
-      const chunkRecords = chunks.map((chunk, index) => ({
+      // 保存文档块（包含 page_references）
+      const chunkRecords = chunks.map((chunk) => ({
         documentId,
-        chunkIndex: index,
+        chunkIndex: chunk.chunkIndex,
         content: chunk.content,
         contentHash: this.calculateHash(Buffer.from(chunk.content)),
         startOffset: chunk.startOffset,
@@ -596,6 +635,7 @@ export class DocumentService {
         chunkType: chunk.chunkType,
         metadata: chunk.metadata,
         tokenCount: DocumentChunker.estimateTokenCount(chunk.content),
+        pageReferences: chunk.metadata.pageReferences, // 添加页面引用
       }));
 
       progressManager.sendProgress(
@@ -668,7 +708,7 @@ export class DocumentService {
           // 基于 MD 文件生成 PageIndex
           const mdFileName = document.filename.replace(/\.[^.]+$/, '.md');
           const mdFilePath = join(this.uploadDir, mdFileName);
-          
+
           await this.createPageIndexFromMarkdown(documentId, mdFilePath, parsed);
 
           progressManager.sendProgress(
@@ -752,7 +792,7 @@ export class DocumentService {
 
       try {
         const verificationResult = await this.verification.verify(documentId);
-        
+
         if (verificationResult.success) {
           progressManager.sendProgress(
             documentId,
@@ -846,10 +886,10 @@ export class DocumentService {
       }
 
       const mdContent = readFileSync(mdFilePath, 'utf-8');
-      
+
       // 解析 Markdown 结构
       const sections = this.parseMarkdownStructure(mdContent);
-      
+
       if (sections.length === 0) {
         logger.warn("Markdown 文件无结构信息，跳过 PageIndex 创建", {
           documentId,
@@ -910,7 +950,7 @@ export class DocumentService {
 
     for (let i = 0; i < lines.length; i++) {
       const line = lines[i];
-      
+
       // 匹配标题 (# 开头)
       const headingMatch = line.match(/^(#{1,6})\s+(.+)$/);
       if (headingMatch) {
@@ -934,12 +974,12 @@ export class DocumentService {
           lineNumber: i + 1,
         });
       }
-      
+
       // 匹配列表项
       else if (line.match(/^[\s]*[-*+]\s+(.+)$/)) {
         const content = line.trim();
         const path = [...headingStack.map(h => h.title), '列表项'];
-        
+
         sections.push({
           path,
           content,
@@ -948,13 +988,13 @@ export class DocumentService {
           lineNumber: i + 1,
         });
       }
-      
+
       // 匹配段落 (非空行且不是特殊格式)
       else if (line.trim().length > 0 && !line.match(/^[>#\-*+`|]/)) {
         const content = line.trim();
         if (content.length > 20) { // 只索引较长的段落
           const path = [...headingStack.map(h => h.title), '段落'];
-          
+
           sections.push({
             path,
             content: content.substring(0, 200), // 限制长度

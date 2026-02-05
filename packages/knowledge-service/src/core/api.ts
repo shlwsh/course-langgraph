@@ -4,9 +4,9 @@ import { logger } from "../config/index";
 import { documentService, searchService } from "./index";
 import { knowledgeService } from "./service";
 import type {
-    CreateDatasetInput,
-    ProcessingStatus,
-    UpdateDatasetInput,
+  CreateDatasetInput,
+  ProcessingStatus,
+  UpdateDatasetInput,
 } from "./types";
 
 export const knowledgeApi = new Hono();
@@ -954,3 +954,324 @@ knowledgeApi.get("/validation/batch-uploads", async (c: Context) => {
     }
   });
 });
+
+// ============================================
+// 答案生成 API
+// ============================================
+
+/**
+ * 生成答案（非流式）
+ * POST /api/knowledge/answer
+ */
+knowledgeApi.post("/knowledge/answer", async (c: Context) => {
+  try {
+    const body = await c.req.json();
+    const { query, datasetIds, streaming = false } = body;
+
+    if (!query || !query.trim()) {
+      return c.json(
+        {
+          success: false,
+          error: "查询不能为空",
+        },
+        400,
+      );
+    }
+
+    if (!datasetIds || !Array.isArray(datasetIds) || datasetIds.length === 0) {
+      return c.json(
+        {
+          success: false,
+          error: "必须指定至少一个数据集",
+        },
+        400,
+      );
+    }
+
+    logger.info("生成答案请求", { query, datasetIds, streaming });
+
+    // 如果请求流式响应，重定向到流式端点
+    if (streaming) {
+      return c.json(
+        {
+          success: false,
+          error: "请使用 /api/knowledge/answer/stream 端点进行流式答案生成",
+        },
+        400,
+      );
+    }
+
+    // 1. 执行混合检索
+    const searchResult = await searchService.search({
+      query,
+      datasetIds,
+      options: {
+        searchMode: "hybrid",
+        limit: 10,
+      },
+    });
+
+    logger.info("检索完成", {
+      resultCount: searchResult.totalResults,
+      searchTime: searchResult.searchTime,
+    });
+
+    // 2. 生成答案
+    const { AnswerGenerator } = await import("./answer-generator");
+    const generator = new AnswerGenerator();
+
+    const answer = await generator.generate(query, searchResult.results);
+
+    logger.info("答案生成完成", {
+      answerLength: answer.answer.length,
+      referenceCount: answer.references.length,
+      confidence: answer.confidence,
+      generationTime: answer.generationTime,
+    });
+
+    return c.json({
+      success: true,
+      data: {
+        query,
+        answer: answer.answer,
+        references: answer.references,
+        confidence: answer.confidence,
+        searchResults: searchResult.results,
+        metadata: {
+          searchTime: searchResult.searchTime,
+          generationTime: answer.generationTime,
+          totalTime: searchResult.searchTime + answer.generationTime,
+          searchMode: searchResult.searchMode,
+        },
+      },
+    });
+  } catch (error: any) {
+    logger.error("答案生成失败", {
+      error: error.message,
+      stack: error.stack,
+    });
+    return c.json(
+      {
+        success: false,
+        error: error.message,
+      },
+      500,
+    );
+  }
+});
+
+/**
+ * 生成答案（流式）
+ * POST /api/knowledge/answer/stream
+ */
+knowledgeApi.post("/knowledge/answer/stream", async (c: Context) => {
+  try {
+    const body = await c.req.json();
+    const { query, datasetIds } = body;
+
+    if (!query || !query.trim()) {
+      return c.json(
+        {
+          success: false,
+          error: "查询不能为空",
+        },
+        400,
+      );
+    }
+
+    if (!datasetIds || !Array.isArray(datasetIds) || datasetIds.length === 0) {
+      return c.json(
+        {
+          success: false,
+          error: "必须指定至少一个数据集",
+        },
+        400,
+      );
+    }
+
+    logger.info("流式答案生成请求", { query, datasetIds });
+
+    return streamSSE(c, async (stream) => {
+      try {
+        // 发送开始事件
+        await stream.writeSSE({
+          event: "start",
+          data: JSON.stringify({
+            query,
+            timestamp: new Date().toISOString(),
+          }),
+          id: String(Date.now()),
+        });
+
+        // 1. 执行混合检索
+        await stream.writeSSE({
+          event: "stage",
+          data: JSON.stringify({
+            stage: "search",
+            status: "start",
+            message: "开始检索相关文档",
+          }),
+          id: String(Date.now()),
+        });
+
+        const searchResult = await searchService.search({
+          query,
+          datasetIds,
+          options: {
+            searchMode: "hybrid",
+            limit: 10,
+          },
+        });
+
+        await stream.writeSSE({
+          event: "stage",
+          data: JSON.stringify({
+            stage: "search",
+            status: "complete",
+            message: "检索完成",
+            resultCount: searchResult.totalResults,
+            searchTime: searchResult.searchTime,
+          }),
+          id: String(Date.now()),
+        });
+
+        // 2. 流式生成答案
+        await stream.writeSSE({
+          event: "stage",
+          data: JSON.stringify({
+            stage: "generate",
+            status: "start",
+            message: "开始生成答案",
+          }),
+          id: String(Date.now()),
+        });
+
+        const { AnswerGenerator } = await import("./answer-generator");
+        const generator = new AnswerGenerator();
+
+        // 流式输出答案内容
+        for await (const chunk of generator.generateStream(
+          query,
+          searchResult.results
+        )) {
+          await stream.writeSSE({
+            event: chunk.type,
+            data: JSON.stringify(chunk),
+            id: String(Date.now()),
+          });
+        }
+
+        // 发送完成事件
+        await stream.writeSSE({
+          event: "complete",
+          data: JSON.stringify({
+            message: "答案生成完成",
+            timestamp: new Date().toISOString(),
+          }),
+          id: String(Date.now()),
+        });
+      } catch (error: any) {
+        logger.error("流式答案生成错误", { error: error.message });
+        await stream.writeSSE({
+          event: "error",
+          data: JSON.stringify({
+            error: error.message,
+            timestamp: new Date().toISOString(),
+          }),
+          id: String(Date.now()),
+        });
+      }
+    });
+  } catch (error: any) {
+    logger.error("流式答案生成失败", { error: error.message });
+    return c.json(
+      {
+        success: false,
+        error: error.message,
+      },
+      500,
+    );
+  }
+});
+
+// ============================================
+// 文档验证 API
+// ============================================
+
+/**
+ * 获取文档验证结果
+ * GET /api/knowledge/documents/:id/validation
+ */
+knowledgeApi.get("/knowledge/documents/:id/validation", async (c: Context) => {
+  try {
+    const id = c.req.param("id");
+
+    logger.info("获取文档验证结果", { documentId: id });
+
+    // 获取文档信息
+    const document = await documentService.getDocument(id);
+
+    if (!document) {
+      return c.json(
+        {
+          success: false,
+          error: "文档不存在",
+        },
+        404,
+      );
+    }
+
+    // 检查验证状态
+    if (!document.verification_status) {
+      return c.json({
+        success: true,
+        data: {
+          documentId: id,
+          filename: document.original_filename,
+          verificationStatus: "pending",
+          message: "文档尚未验证",
+        },
+      });
+    }
+
+    // 返回验证结果
+    return c.json({
+      success: true,
+      data: {
+        documentId: id,
+        filename: document.original_filename,
+        verificationStatus: document.verification_status,
+        verificationResult: document.verification_result,
+        processingStatus: document.processing_status,
+        metadata: {
+          fileSize: document.file_size,
+          fileType: document.file_type,
+          chunkCount: document.chunk_count,
+          createdAt: document.created_at,
+          updatedAt: document.updated_at,
+        },
+      },
+    });
+  } catch (error: any) {
+    logger.error("获取文档验证结果失败", {
+      error: error.message,
+      stack: error.stack,
+    });
+    return c.json(
+      {
+        success: false,
+        error: error.message,
+      },
+      500,
+    );
+  }
+});
+
+/**
+ * 重新处理文档
+ * POST /api/knowledge/documents/:id/reprocess
+ *
+ * 注意：此端点已存在于第565行，这里提供增强版本
+ */
+// 已存在，无需重复添加
+
