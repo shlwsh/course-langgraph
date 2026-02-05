@@ -629,7 +629,7 @@ await validateAllTools([
     // process.exit(1);  // 临时禁用以测试 LanceDB
 });
 
-// 3. 执行系统健康检查（启动阶段跳过 API 服务、知识库服务和 MCP 服务自检）
+// 3. 执行系统健康检查（启动阶段跳过 Agent 服务、知识库服务和 MCP 服务自检）
 await runHealthCheck({ skipApiCheck: true, skipKnowledgeCheck: true, skipMcpCheck: true }).catch(err => {
     logger.error('健康检查执行失败', { error: err.message });
     logger.warn('健康检查失败不影响系统启动');

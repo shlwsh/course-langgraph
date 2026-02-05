@@ -83,7 +83,7 @@ LOG_TO_FILE=true
 ### 3. 端口配置
 
 ```env
-# API 服务端口
+# Agent 服务端口
 API_PORT=3000
 
 # Web 前端端口

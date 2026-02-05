@@ -47,6 +47,7 @@ const serviceCategories: Record<string, CategoryType> = {
     '大语言模型 (LLM)': 'model',
     '嵌入模型 (Embedding)': 'model',
     'Reranker 排序模型': 'model',
+    '向量存储服务': 'database',
     'LanceDB 向量库': 'database',
     'PostgreSQL 数据库': 'database',
     'MCP Personnel 服务': 'mcp',
@@ -54,7 +55,7 @@ const serviceCategories: Record<string, CategoryType> = {
     'Ollama 服务': 'service',
     '知识库服务': 'service',
     '文件服务': 'service',
-    'API 服务': 'service',
+    'Agent 服务': 'service',
     'Web 前端服务': 'service',
 }
 

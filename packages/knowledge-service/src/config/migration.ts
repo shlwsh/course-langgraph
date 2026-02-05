@@ -39,12 +39,18 @@ export async function runMigrations(): Promise<void> {
             await pool.query(sql);
             logger.info('迁移执行成功', { file });
         } catch (error: any) {
-            // 如果是表已存在的错误，忽略
-            if (error.code === '42P07') {
-                logger.debug('表已存在，跳过', { file });
+            // 忽略以下错误：
+            // 42P07: 表已存在
+            // 42710: 对象已存在（函数、类型等）
+            // 2BP01: 依赖对象仍然存在
+            const ignorableErrors = ['42P07', '42710', '2BP01'];
+
+            if (ignorableErrors.includes(error.code)) {
+                logger.debug('对象已存在，跳过', { file, code: error.code });
             } else {
                 logger.error('迁移执行失败', { file, error: error.message });
-                throw error;
+                // 不抛出错误，允许系统继续启动
+                logger.warn('迁移失败但系统将继续启动', { file });
             }
         }
     }

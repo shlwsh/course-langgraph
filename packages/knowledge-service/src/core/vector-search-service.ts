@@ -1,11 +1,10 @@
 /**
  * 向量搜索服务
- * 提供基于 LanceDB 的向量相似度搜索功能
+ * 提供基于统一向量存储服务的向量相似度搜索功能
  */
 
-import { lanceDBVectorStore } from './lancedb-vector-store';
+import { config, logger } from '../config/index';
 import { getEmbeddingService } from './embedding-service';
-import { logger, config } from '../config/index';
 
 export interface VectorSearchResult {
     chunkId: string;
@@ -17,6 +16,7 @@ export interface VectorSearchResult {
 
 export class VectorSearchService {
     private embeddingService = getEmbeddingService();
+    private vectorStore = getVectorStore();
     private enableVectorSearch: boolean;
 
     constructor() {
@@ -40,8 +40,8 @@ export class VectorSearchService {
             // 生成查询向量
             const queryEmbedding = await this.embeddingService.embedText(query);
 
-            // 使用 LanceDB 搜索
-            const results = await lanceDBVectorStore.search(
+            // 使用统一向量存储服务搜索
+            const results = await this.vectorStore.search(
                 queryEmbedding.embedding,
                 datasetId,
                 limit
@@ -107,7 +107,7 @@ export class VectorSearchService {
      */
     async deleteDocumentVectors(documentId: string): Promise<void> {
         try {
-            await lanceDBVectorStore.deleteByDocumentId(documentId);
+            await this.vectorStore.deleteByDocumentId(documentId);
             logger.info('文档向量删除成功', { documentId });
         } catch (error: any) {
             logger.error('文档向量删除失败', {
@@ -123,7 +123,7 @@ export class VectorSearchService {
      */
     async deleteDatasetVectors(datasetId: string): Promise<void> {
         try {
-            await lanceDBVectorStore.deleteByDatasetId(datasetId);
+            await this.vectorStore.deleteByDatasetId(datasetId);
             logger.info('知识库向量删除成功', { datasetId });
         } catch (error: any) {
             logger.error('知识库向量删除失败', {
@@ -139,7 +139,7 @@ export class VectorSearchService {
      */
     async getStats(datasetId?: string): Promise<{ total: number; byDataset?: Record<string, number> }> {
         try {
-            return await lanceDBVectorStore.getStats(datasetId);
+            return await this.vectorStore.getStats(datasetId);
         } catch (error: any) {
             logger.error('获取统计信息失败', { error: error.message });
             return { total: 0 };

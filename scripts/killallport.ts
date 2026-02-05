@@ -17,6 +17,7 @@ const DEFAULT_PORTS = {
   KNOWLEDGE_PORT: 8912,
   MCP_PERSONNEL_PORT: 8913,
   FILE_SERVICE_PORT: 8914,
+  VECTOR_STORE_PORT: 8915,
 };
 
 // 颜色输出
@@ -46,7 +47,7 @@ function loadPortsFromEnv(): Record<string, number> {
       const lines = envContent.split('\n');
 
       for (const line of lines) {
-        const match = line.match(/^(API_PORT|WEB_PORT|KNOWLEDGE_PORT|MCP_PERSONNEL_PORT|FILE_SERVICE_PORT)=(\d+)/);
+        const match = line.match(/^(API_PORT|WEB_PORT|KNOWLEDGE_PORT|MCP_PERSONNEL_PORT|FILE_SERVICE_PORT|VECTOR_STORE_PORT)=(\d+)/);
         if (match) {
           const [, key, value] = match;
           ports[key as keyof typeof DEFAULT_PORTS] = parseInt(value, 10);

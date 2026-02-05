@@ -34,7 +34,7 @@ async function adjustVersion(targetVersion: string, description?: string) {
   // 验证版本号格式
   const versionRegex = /^(\d+)\.(\d{8})\.(\d{3})$/;
   const match = targetVersion.match(versionRegex);
-  
+
   if (!match) {
     console.error('❌ 版本号格式错误，应为: 主版本.日期.序号 (例: 10.20260126.001)');
     process.exit(1);
@@ -58,7 +58,7 @@ async function adjustVersion(targetVersion: string, description?: string) {
     // 读取现有历史记录
     let history: VersionHistory;
     const historyPath = path.join(process.cwd(), 'version-history.json');
-    
+
     if (fs.existsSync(historyPath)) {
       const historyContent = fs.readFileSync(historyPath, 'utf-8');
       history = JSON.parse(historyContent);
@@ -108,7 +108,7 @@ async function adjustVersion(targetVersion: string, description?: string) {
  */
 function showCurrentVersion() {
   const versionPath = path.join(process.cwd(), 'version.json');
-  
+
   if (!fs.existsSync(versionPath)) {
     console.log('📋 当前没有版本文件');
     return;
@@ -117,7 +117,7 @@ function showCurrentVersion() {
   try {
     const versionContent = fs.readFileSync(versionPath, 'utf-8');
     const versionInfo: VersionInfo = JSON.parse(versionContent);
-    
+
     console.log('📋 当前版本信息:');
     console.log(`   版本号: ${versionInfo.version}`);
     console.log(`   主版本: ${versionInfo.majorVersion}`);
@@ -173,7 +173,7 @@ function showHelp() {
  */
 function generateNextVersion() {
   const versionPath = path.join(process.cwd(), 'version.json');
-  
+
   if (!fs.existsSync(versionPath)) {
     const today = new Date().toISOString().slice(0, 10).replace(/-/g, '');
     const nextVersion = `10.${today}.001`;
@@ -184,20 +184,20 @@ function generateNextVersion() {
   try {
     const versionContent = fs.readFileSync(versionPath, 'utf-8');
     const currentVersion: VersionInfo = JSON.parse(versionContent);
-    
+
     const today = new Date().toISOString().slice(0, 10).replace(/-/g, '');
     let nextSequence = 1;
-    
+
     // 如果是同一天，序号递增
     if (currentVersion.date === today) {
       nextSequence = currentVersion.sequence + 1;
     }
-    
+
     const nextVersion = `10.${today}.${nextSequence.toString().padStart(3, '0')}`;
     console.log(`📋 建议的下一个版本号: ${nextVersion}`);
     console.log(`   当前版本: ${currentVersion.version}`);
     console.log(`   升级类型: ${currentVersion.date === today ? '同日升级' : '跨日升级'}`);
-    
+
   } catch (error: any) {
     console.error(`❌ 生成下一个版本号失败: ${error.message}`);
   }
@@ -208,69 +208,69 @@ function generateNextVersion() {
  */
 function resetVersionSystem() {
   console.log('🔄 重置版本系统...');
-  
+
   const versionPath = path.join(process.cwd(), 'version.json');
   const historyPath = path.join(process.cwd(), 'version-history.json');
-  
+
   // 备份现有文件
   const backupDir = path.join(process.cwd(), 'version-backups');
   if (!fs.existsSync(backupDir)) {
     fs.mkdirSync(backupDir);
   }
-  
+
   const timestamp = new Date().toISOString().replace(/[:.]/g, '-');
-  
+
   if (fs.existsSync(versionPath)) {
     const backupVersionPath = path.join(backupDir, `version-${timestamp}.json`);
     fs.copyFileSync(versionPath, backupVersionPath);
     fs.unlinkSync(versionPath);
     console.log(`✅ 已备份并删除版本文件: ${backupVersionPath}`);
   }
-  
+
   if (fs.existsSync(historyPath)) {
     const backupHistoryPath = path.join(backupDir, `version-history-${timestamp}.json`);
     fs.copyFileSync(historyPath, backupHistoryPath);
     fs.unlinkSync(historyPath);
     console.log(`✅ 已备份并删除历史文件: ${backupHistoryPath}`);
   }
-  
-  console.log('🎉 版本系统重置完成！重启API服务后将自动初始化新版本。');
+
+  console.log('🎉 版本系统重置完成！重启Agent服务后将自动初始化新版本。');
 }
 
 // 主程序
 async function main() {
   const args = process.argv.slice(2);
-  
+
   if (args.length === 0 || args.includes('--help') || args.includes('-h')) {
     showHelp();
     return;
   }
-  
+
   if (args.includes('--current') || args.includes('-c')) {
     showCurrentVersion();
     return;
   }
-  
+
   if (args.includes('--next') || args.includes('-n')) {
     generateNextVersion();
     return;
   }
-  
+
   if (args.includes('--reset')) {
     resetVersionSystem();
     return;
   }
-  
+
   // 调整版本
   const targetVersion = args[0];
   const description = args[1];
-  
+
   if (!targetVersion) {
     console.error('❌ 请提供目标版本号');
     showHelp();
     process.exit(1);
   }
-  
+
   await adjustVersion(targetVersion, description);
 }
 

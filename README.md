@@ -23,7 +23,7 @@
 ```
 my-langgraph-app/
 ├── packages/
-│   ├── agent-service/          # Agent 服务（主 API 服务，端口 8910）
+│   ├── agent-service/          # Agent 服务（端口 8910）
 │   │   ├── src/
 │   │   │   ├── agents/         # 多智能体逻辑：图定义与工具绑定
 │   │   │   ├── config/         # 配置管理：模型实例化、环境验证、健康检查
@@ -128,7 +128,7 @@ cp .env.example .env
 
 主要配置项：
 - `KNOWLEDGE_PORT=3100` - 知识库服务端口
-- `API_PORT=3000` - 主 API 服务端口
+- `API_PORT=3000` - Agent 服务端口
 - `WEB_PORT=5173` - 前端服务端口
 - `DATABASE_URL` - PostgreSQL 数据库连接
 - `OLLAMA_BASE_URL` - Ollama 服务地址
@@ -160,7 +160,7 @@ bun run dev
 - 知识库服务 (8912端口)
 - 文件服务 (8914端口) ⭐ 新增
 - MCP Personnel 服务 (8913端口)
-- API 服务 (8910端口)
+- Agent 服务 (8910端口)
 - Web 前端服务 (8911端口)
 
 #### 方式二：手动启动
@@ -170,7 +170,7 @@ bun run dev
 cd packages/knowledge-service
 bun run dev
 
-# 终端 2：启动主 API 服务
+# 终端 2：启动 Agent 服务
 cd packages/agent-service
 bun run dev
 
@@ -318,7 +318,7 @@ DATABASE_URL=postgres://postgres:postgres@localhost:5432/personnel_db
 bun run dev
 ```
 该命令将使用 `concurrently` 同时启动：
-1. **API 服务 (Port 3000)**：包含 Agent 决策大脑
+1. **Agent 服务 (Port 3000)**：包含 Agent 决策大脑
 2. **Web 界面 (Port 5173)**：可视化聊天前端
 3. **MCP 服务 (Port 3001)**：人员信息后台
 

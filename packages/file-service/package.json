@@ -4,8 +4,8 @@
   "description": "独立的文件管理微服务",
   "type": "module",
   "scripts": {
-    "dev": "bun run --watch src/main.ts",
-    "start": "bun run src/main.ts",
+    "dev": "bun run --watch --env-file=../../.env src/main.ts",
+    "start": "bun run --env-file=../../.env src/main.ts",
     "test": "bun test",
     "test:properties": "bun test tests/properties",
     "test:integration": "bun test tests/integration",

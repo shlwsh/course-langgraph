@@ -102,7 +102,7 @@ function showHelp() {
   --help, -h              显示帮助信息
   --description, -d TEXT  版本升级描述
   --force, -f             强制升级
-  --api-url URL           API服务地址 (默认: http://localhost:8910)
+  --api-url URL           Agent服务地址 (默认: http://localhost:8910)
 
 示例:
   # 基本升级

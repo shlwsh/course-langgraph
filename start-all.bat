@@ -12,8 +12,8 @@ echo [2/4] 启动文件服务 (端口 8914)...
 start "文件服务" cmd /k "cd packages\file-service && bun run dev"
 timeout /t 3 /nobreak >nul
 
-echo [3/4] 启动主 API 服务 (端口 8910)...
-start "主 API 服务" cmd /k "cd packages\api && bun run dev"
+echo [3/4] 启动 Agent 服务 (端口 8910)...
+start "Agent 服务" cmd /k "cd packages\api && bun run dev"
 timeout /t 5 /nobreak >nul
 
 echo [4/4] 启动前端服务 (端口 8911)...
@@ -26,7 +26,7 @@ echo ========================================
 echo.
 echo 访问地址:
 echo   - 主前端: http://localhost:8911
-echo   - 主 API: http://localhost:8910
+echo   - Agent 服务: http://localhost:8910
 echo   - 知识库服务: http://localhost:8912
 echo   - 文件服务: http://localhost:8914
 echo.

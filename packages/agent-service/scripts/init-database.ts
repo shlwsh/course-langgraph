@@ -6,10 +6,10 @@
  * bun run packages/agent-service/scripts/init-database.ts
  */
 
-import { Client } from 'pg';
+import { config } from 'dotenv';
 import { readFileSync } from 'fs';
 import { resolve } from 'path';
-import { config } from 'dotenv';
+import { Client } from 'pg';
 
 // 加载环境变量
 config({ path: resolve(process.cwd(), '.env') });
@@ -118,7 +118,7 @@ async function main() {
         console.log('🎉 数据库初始化完成！');
         console.log('\n📊 下一步:');
         console.log('   1. 运行系统状态检查: bun run packages/agent-service/scripts/check-system-status.ts');
-        console.log('   2. 启动 API 服务: bun run dev');
+        console.log('   2. 启动 Agent 服务: bun run dev');
         console.log('');
 
     } catch (error: any) {

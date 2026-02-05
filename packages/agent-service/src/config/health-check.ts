@@ -147,39 +147,27 @@ export class HealthCheckService {
 
     /**
      * 检查向量存储服务连接
-     * 用于集群环境的健康检查
+     * 强制使用远程向量存储服务
      */
     private async checkVectorStoreConnection(): Promise<void> {
         try {
-            // 检查向量存储服务健康状态
             const vectorStoreUrl = process.env.VECTOR_STORE_SERVICE_URL;
 
             if (!vectorStoreUrl) {
-                // 如果未配置向量存储服务 URL，检查本地 LanceDB
-                const { connect } = await import('@lancedb/lancedb');
-                const dbPath = process.env.LANCEDB_PATH || './data/lancedb';
-                const db = await connect(dbPath);
-
-                // 尝试获取表列表以验证连接
-                try {
-                    await db.tableNames();
-                    logger.debug('LanceDB 本地连接检查通过');
-                } catch (error: any) {
-                    // 数据库为空时可能失败，但连接是有效的
-                    logger.debug('LanceDB 连接有效（数据库可能为空）');
-                }
-            } else {
-                // 检查远程向量存储服务
-                const response = await fetch(`${vectorStoreUrl}/health`, {
-                    signal: AbortSignal.timeout(5000)
-                });
-
-                if (!response.ok) {
-                    throw new Error(`向量存储服务返回状态码 ${response.status}`);
-                }
-
-                logger.debug('向量存储服务连接检查通过');
+                throw new Error('未配置向量存储服务地址 (VECTOR_STORE_SERVICE_URL)');
             }
+
+            // 检查远程向量存储服务
+            const response = await fetch(`${vectorStoreUrl}/health`, {
+                signal: AbortSignal.timeout(5000)
+            });
+
+            if (!response.ok) {
+                throw new Error(`向量存储服务返回状态码 ${response.status}`);
+            }
+
+            const data = await response.json();
+            logger.debug('向量存储服务连接检查通过', { status: data.status });
         } catch (error: any) {
             logger.error('向量存储服务连接检查失败', { error: error.message });
             throw new Error(`向量存储服务不可用: ${error.message}`);
@@ -240,63 +228,49 @@ export class HealthCheckService {
 
     private async checkVectorStore(): Promise<void> {
         const startTime = Date.now();
-        const serviceName = 'LanceDB 向量库';
+        const serviceName = '向量存储服务';
+        const vectorStoreUrl = process.env.VECTOR_STORE_SERVICE_URL;
+
+        if (!vectorStoreUrl) {
+            this.addResult({
+                service: serviceName,
+                status: 'disabled',
+                message: '未配置',
+                details: { note: '未设置 VECTOR_STORE_SERVICE_URL 环境变量' }
+            });
+            logger.info(`○ ${serviceName} 未配置`);
+            return;
+        }
+
         try {
-            logger.info(`检查 ${serviceName}...`);
+            logger.info(`检查 ${serviceName}...`, { url: vectorStoreUrl });
 
-            // 动态导入 LanceDB
-            const { connect } = await import('@lancedb/lancedb');
-            const dbPath = process.env.LANCEDB_PATH || './data/lancedb';
+            const response = await fetch(`${vectorStoreUrl}/health`, {
+                method: 'GET',
+                signal: AbortSignal.timeout(5000)
+            });
 
-            // 连接到 LanceDB
-            const db = await connect(dbPath);
-
-            // 获取表列表
-            let tables: string[] = [];
-            let tableListAvailable = true;
-
-            try {
-                const tableNamesResult = await db.tableNames();
-                // 处理不同版本的返回值
-                if (Array.isArray(tableNamesResult)) {
-                    tables = tableNamesResult;
-                } else if (typeof tableNamesResult === 'string') {
-                    tables = [tableNamesResult];
-                }
-            } catch (tableError: any) {
-                // 某些版本的 LanceDB 在数据库为空时 tableNames() 可能失败
-                // 这不影响连接的有效性，只是表示数据库为空
-                tableListAvailable = false;
-                tables = [];
+            if (!response.ok) {
+                throw new Error(`HTTP ${response.status}: ${response.statusText}`);
             }
 
+            const health = await response.json();
             const duration = Date.now() - startTime;
-
-            // 构建详情信息
-            const details: Record<string, any> = {
-                path: dbPath,
-                tableCount: tables.length
-            };
-
-            if (tables.length > 0) {
-                details.tables = tables.slice(0, 5);
-            } else if (!tableListAvailable) {
-                details.note = '数据库为空（新安装或未初始化）';
-            } else {
-                details.note = '数据库已连接但暂无数据表';
-            }
 
             this.addResult({
                 service: serviceName,
                 status: 'healthy',
                 message: '连接正常',
-                details,
+                details: {
+                    url: vectorStoreUrl,
+                    status: health.status,
+                    version: health.version
+                },
                 duration
             });
 
             logger.info(`✓ ${serviceName} 健康检查通过`, {
-                tableCount: tables.length,
-                isEmpty: tables.length === 0,
+                url: vectorStoreUrl,
                 duration: `${duration}ms`
             });
         } catch (error: any) {
@@ -307,8 +281,8 @@ export class HealthCheckService {
                 message: '连接失败',
                 error: error.message,
                 details: {
-                    path: process.env.LANCEDB_PATH || './data/lancedb',
-                    note: '请确保 LanceDB 数据目录存在且可访问'
+                    url: vectorStoreUrl,
+                    note: '请确保向量存储服务已启动'
                 },
                 duration
             });
@@ -586,7 +560,15 @@ export class HealthCheckService {
             if (!tagsResponse.ok) throw new Error(`HTTP ${tagsResponse.status}`);
             const tagsData = await tagsResponse.json();
             const models = tagsData.models || [];
-            const modelExists = models.some((m: any) => m.name === rerankerModel);
+
+            // 支持模糊匹配：移除 :latest 后缀进行比较
+            const normalizeModelName = (name: string) => name.replace(/:latest$/, '');
+            const normalizedRerankerModel = normalizeModelName(rerankerModel);
+
+            const modelExists = models.some((m: any) => {
+                const normalizedName = normalizeModelName(m.name);
+                return normalizedName === normalizedRerankerModel || m.name === rerankerModel;
+            });
 
             if (!modelExists) {
                 throw new Error(`模型 ${rerankerModel} 未安装`);
@@ -742,7 +724,7 @@ export class HealthCheckService {
 
     private async checkApiService(): Promise<void> {
         const startTime = Date.now();
-        const serviceName = 'API 服务';
+        const serviceName = 'Agent 服务';
         try {
             const apiUrl = `http://localhost:${config.API_PORT}`;
             logger.info(`检查 ${serviceName}...`, { url: apiUrl, port: config.API_PORT });
@@ -759,7 +741,7 @@ export class HealthCheckService {
     }
 
     private async skipApiServiceCheck(): Promise<void> {
-        const serviceName = 'API 服务';
+        const serviceName = 'Agent 服务';
         this.addResult({
             service: serviceName,
             status: 'disabled',
@@ -806,6 +788,8 @@ export class HealthCheckService {
         logger.info(`✓ 健康: ${healthy} 项`);
         if (unhealthy > 0) logger.warn(`✗ 异常: ${unhealthy} 项`);
         if (disabled > 0) logger.info(`○ 禁用: ${disabled} 项`);
+
+        // 输出异常服务详情
         const unhealthyServices = this.results.filter(r => r.status === 'unhealthy');
         if (unhealthyServices.length > 0) {
             logger.warn('异常服务详情:');
@@ -813,12 +797,70 @@ export class HealthCheckService {
                 logger.warn(`  - ${service.service}: ${service.error}`);
             });
         }
+
         logger.info('========================================');
+
+        // 输出所有正常服务的详细信息
+        const healthyServices = this.results.filter(r => r.status === 'healthy');
+        if (healthyServices.length > 0) {
+            logger.info('正常运行的服务列表:');
+            logger.info('========================================');
+
+            healthyServices.forEach(service => {
+                const details = service.details || {};
+                let serviceInfo = `✓ ${service.service}`;
+
+                // 提取服务地址和端口信息
+                if (details.url) {
+                    serviceInfo += ` - ${details.url}`;
+                } else if (details.baseUrl) {
+                    serviceInfo += ` - ${details.baseUrl}`;
+                }
+
+                // 添加版本信息
+                if (details.version) {
+                    serviceInfo += ` (v${details.version})`;
+                }
+
+                logger.info(serviceInfo);
+
+                // 输出额外的详细信息
+                if (details.database) {
+                    logger.info(`  数据库: ${details.database}`);
+                }
+                if (details.modelCount !== undefined) {
+                    logger.info(`  模型数量: ${details.modelCount}`);
+                }
+                if (details.model) {
+                    logger.info(`  模型: ${details.model}`);
+                }
+                if (details.topK !== undefined) {
+                    logger.info(`  Top-K: ${details.topK}`);
+                }
+                if (details.tableCount !== undefined) {
+                    logger.info(`  表数量: ${details.tableCount}`);
+                }
+            });
+
+            logger.info('========================================');
+        }
+
+        // 输出系统访问地址
+        logger.info('系统访问地址:');
+        logger.info('========================================');
+        logger.info(`🌐 Web 前端:    http://localhost:${config.WEB_PORT || 8911}`);
+        logger.info(`🤖 Agent 服务:  http://localhost:${config.API_PORT || 8910}`);
+        logger.info(`📚 知识库服务:  http://localhost:${config.KNOWLEDGE_PORT || 8912}`);
+        logger.info(`🗄️  MCP 服务:    http://localhost:${config.MCP_PERSONNEL_PORT || 8913}`);
+        logger.info(`📁 文件服务:    http://localhost:${process.env.FILE_SERVICE_PORT || 8914}`);
+        logger.info(`🔍 向量库服务:  http://localhost:${process.env.VECTOR_STORE_PORT || 8915}`);
+        logger.info('========================================');
+
         if (unhealthy > 0) {
             logger.warn('部分服务存在异常，但系统将继续启动');
             logger.warn('请检查配置和服务状态，确保所有依赖服务正常运行');
         } else {
-            logger.info('所有服务健康检查通过！');
+            logger.info('🎉 所有服务健康检查通过！系统已就绪');
         }
         logger.info('========================================');
     }

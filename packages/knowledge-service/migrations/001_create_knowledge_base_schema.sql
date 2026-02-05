@@ -246,6 +246,8 @@ CREATE INDEX IF NOT EXISTS idx_hittest_created ON hit_test_records(created_at);
 -- ============================================
 -- 9. 创建统计视图
 -- ============================================
+-- 先删除旧视图（如果存在）
+DROP VIEW IF EXISTS dataset_statistics CASCADE;
 CREATE OR REPLACE VIEW dataset_statistics AS
 SELECT d.id,
     d.name,

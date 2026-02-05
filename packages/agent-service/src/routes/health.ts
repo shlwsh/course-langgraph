@@ -108,10 +108,10 @@ health.get('/', async (c) => {
         logger.debug('通用健康检查');
 
         const healthCheckService = getHealthCheckService();
-        
+
         // 使用 Promise.race 添加总超时控制（15秒）
         const checkPromise = healthCheckService.checkAll({
-            skipApiCheck: true,  // 跳过 API 自检
+            skipApiCheck: false,  // 检查 Agent 服务
             skipKnowledgeCheck: false,
             skipMcpCheck: false
         });
@@ -169,10 +169,10 @@ health.post('/check', async (c) => {
         logger.info('手动触发健康检查');
 
         const healthCheckService = getHealthCheckService();
-        
+
         // 执行完整的健康检查
         const results = await healthCheckService.checkAll({
-            skipApiCheck: true,  // 跳过 API 自检
+            skipApiCheck: false,  // 检查 Agent 服务
             skipKnowledgeCheck: false,
             skipMcpCheck: false
         });

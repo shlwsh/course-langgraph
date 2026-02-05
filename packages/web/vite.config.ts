@@ -19,12 +19,12 @@ export default defineConfig(({ mode }) => {
                 '/api': {
                     target: `http://localhost:${env.API_PORT || '3000'}`,
                     changeOrigin: true,
-                    // 在 API 服务启动前忽略连接错误
+                    // 在 Agent 服务启动前忽略连接错误
                     configure: (proxy, _options) => {
                         proxy.on('error', (err, _req, _res) => {
                             // 静默处理启动阶段的连接错误
                             if (err.code === 'ECONNREFUSED') {
-                                // API 服务还未启动,忽略错误
+                                // Agent 服务还未启动,忽略错误
                                 return;
                             }
                             console.log('代理错误:', err);

@@ -6,10 +6,12 @@
 
 | 服务 | 端口 | 说明 |
 |------|------|------|
-| API 服务 | 8910 | 主 API 服务,提供业务接口 |
+| Agent 服务 | 8910 | Agent 服务,提供业务接口 |
 | Web 前端 | 8911 | Vue 前端应用 |
 | 知识库服务 | 8912 | 独立的知识库服务 |
 | MCP Personnel 服务 | 8913 | 人事数据 MCP 服务 |
+| 文件服务 | 8914 | 文件管理服务 |
+| 向量存储服务 | 8915 | 统一向量存储服务 |
 
 ## 配置文件
 
@@ -23,6 +25,8 @@ API_PORT=8910
 WEB_PORT=8911
 KNOWLEDGE_PORT=8912
 MCP_PERSONNEL_PORT=8913
+FILE_SERVICE_PORT=8914
+VECTOR_STORE_PORT=8915
 ```
 
 ### 前端配置文件 (packages/web/.env)
@@ -63,9 +67,11 @@ MCP_PERSONNEL_URL=http://localhost:8913
 启动所有服务后,可通过以下地址访问:
 
 - **前端界面**: http://localhost:8911
-- **API 服务**: http://localhost:8910
+- **Agent 服务**: http://localhost:8910
 - **知识库服务**: http://localhost:8912
 - **MCP Personnel**: http://localhost:8913
+- **文件服务**: http://localhost:8914
+- **向量存储服务**: http://localhost:8915
 
 ## 端口清理
 
@@ -104,8 +110,8 @@ scripts\cleanup-ports.bat
 
 1. **端口范围**: 建议使用 8910-8920 范围,避免与常用服务冲突
 2. **防火墙**: 确保防火墙允许这些端口的访问
-3. **服务依赖**: 前端服务依赖 API 服务,API 服务依赖知识库服务
-4. **启动顺序**: 建议按照 知识库服务 → API 服务 → 前端服务 的顺序启动
+3. **服务依赖**: 前端服务依赖 Agent 服务,Agent 服务依赖知识库服务
+4. **启动顺序**: 建议按照 向量存储服务 → 文件服务 → 知识库服务 → MCP 服务 → Agent 服务 → 前端服务 的顺序启动
 
 ## 相关文件
 
@@ -126,8 +132,8 @@ scripts\cleanup-ports.bat
 
 ### 代码文件
 - `packages/web/src/config/api.ts` - 前端 API 配置(统一管理端口)
-- `packages/agent-service/src/main.ts` - API 服务主文件
-- `packages/agent-service/src/config/index.ts` - API 配置
+- `packages/agent-service/src/main.ts` - Agent 服务主文件
+- `packages/agent-service/src/config/index.ts` - Agent 配置
 - `packages/agent-service/src/config/health-check.ts` - 健康检查配置
 - `packages/web/src/views/*.vue` - 前端视图文件(使用统一配置)
 - `packages/knowledge-service/src/config/index.ts` - 知识库服务配置
@@ -150,6 +156,6 @@ netstat -ano | findstr :8910
 4. 查看服务日志
 
 ### 前端无法连接后端
-1. 确认 API 服务已启动 (http://localhost:8910)
+1. 确认 Agent 服务已启动 (http://localhost:8910)
 2. 检查前端代码中的 API_BASE 配置
 3. 查看浏览器控制台错误信息

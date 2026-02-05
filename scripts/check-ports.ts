@@ -23,7 +23,7 @@ envFile.split('\n').forEach(line => {
 });
 
 const services = [
-    { name: 'API 服务', port: envVars.API_PORT || '8910' },
+    { name: 'Agent 服务', port: envVars.API_PORT || '8910' },
     { name: '前端服务', port: envVars.WEB_PORT || '8911' },
     { name: '知识库服务', port: envVars.KNOWLEDGE_PORT || '8912' },
     { name: 'MCP 人事服务', port: envVars.MCP_PERSONNEL_PORT || '8913' },
