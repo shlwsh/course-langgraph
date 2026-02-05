@@ -619,12 +619,53 @@ async function uploadFiles(files: FileList) {
     }
   }
 
+  // 计算文件校验和
+  console.log('📊 开始计算文件校验和...');
+  const checksums: Record<string, string> = {};
+  
+  try {
+    for (const file of fileArray) {
+      const checksum = await calculateFileChecksum(file);
+      checksums[file.name] = checksum;
+      console.log(`✅ ${file.name}: ${checksum.substring(0, 16)}...`);
+    }
+  } catch (error: any) {
+    console.error('❌ 计算校验和失败:', error);
+    alert('计算文件校验和失败: ' + error.message);
+    return;
+  }
+
   const formData = new FormData();
-  for (let i = 0; i < files.length; i++) {
-    formData.append("files", files[i]);
+  // 使用 fileArray 而不是 files，确保使用相同的文件对象
+  for (let i = 0; i < fileArray.length; i++) {
+    formData.append("files", fileArray[i]);
+  }
+  
+  // 添加校验和
+  formData.append("checksums", JSON.stringify(checksums));
+  
+  // 验证：再次读取文件并计算校验和
+  console.log('🔍 验证：再次计算校验和...');
+  for (const file of fileArray) {
+    const verifyChecksum = await calculateFileChecksum(file);
+    if (verifyChecksum === checksums[file.name]) {
+      console.log(`  ✅ ${file.name} 校验和一致`);
+    } else {
+      console.error(`  ❌ ${file.name} 校验和不一致!`);
+      console.error(`     第一次: ${checksums[file.name].substring(0, 16)}...`);
+      console.error(`     第二次: ${verifyChecksum.substring(0, 16)}...`);
+      alert(`文件 ${file.name} 校验和不一致，请重新选择文件`);
+      return;
+    }
   }
 
   try {
+    console.log('🚀 发送上传请求...', {
+      url: `${API_BASE}/datasets/${datasetId.value}/documents`,
+      fileCount: files.length,
+      checksumCount: Object.keys(checksums).length,
+    });
+
     const response = await fetch(
       `${API_BASE}/datasets/${datasetId.value}/documents`,
       {
@@ -633,11 +674,21 @@ async function uploadFiles(files: FileList) {
       },
     );
 
+    console.log('📡 收到响应', {
+      status: response.status,
+      statusText: response.statusText,
+      ok: response.ok,
+    });
+
     const data = await response.json();
+    console.log('📦 响应数据', data);
 
     if (data.success) {
       const uploadedDocs = data.data.documents || [];
-      console.log("📤 上传成功", { uploadedCount: uploadedDocs.length });
+      console.log("📤 上传成功", { 
+        uploadedCount: uploadedDocs.length,
+        documents: uploadedDocs.map((d: any) => ({ id: d.id, name: d.originalFilename }))
+      });
 
       for (let i = 0; i < uploadedDocs.length; i++) {
         const doc = uploadedDocs[i];
@@ -654,12 +705,28 @@ async function uploadFiles(files: FileList) {
       activeTab.value = "progress";
       rightPanelVisible.value = true;
     } else {
+      console.error('❌ 上传失败', { error: data.error });
       alert("上传失败: " + data.error);
     }
-  } catch (error) {
-    console.error("上传文档失败:", error);
-    alert("上传失败");
+  } catch (error: any) {
+    console.error("❌ 上传文档失败:", error);
+    console.error("错误详情:", {
+      message: error.message,
+      stack: error.stack,
+    });
+    alert("上传失败: " + error.message);
   }
+}
+
+/**
+ * 计算文件的 SHA-256 校验和
+ */
+async function calculateFileChecksum(file: File): Promise<string> {
+  const buffer = await file.arrayBuffer();
+  const hashBuffer = await crypto.subtle.digest('SHA-256', buffer);
+  const hashArray = Array.from(new Uint8Array(hashBuffer));
+  const hashHex = hashArray.map(b => b.toString(16).padStart(2, '0')).join('');
+  return hashHex;
 }
 
 function connectToProgress(documentId: string, filename: string) {

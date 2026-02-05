@@ -4,7 +4,7 @@
  */
 
 import crypto from "crypto";
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from "fs";
+import { existsSync, mkdirSync, readFileSync, unlinkSync, writeFileSync } from "fs";
 import { join } from "path";
 import { Pool } from "pg";
 import { FileServiceAdapter } from "../adapters/file-service-adapter";
@@ -23,6 +23,7 @@ export interface UploadOptions {
   filename: string;
   metadata?: Record<string, any>;
   userId?: string; // 用户 ID，用于分级存储
+  clientChecksum?: string; // 客户端计算的 SHA-256 校验和，用于验证文件完整性
 }
 
 /**
@@ -77,13 +78,13 @@ export class DocumentService {
    * 上传单个文档
    */
   async uploadDocument(options: UploadOptions): Promise<Document> {
-    let { datasetId, file, filename, metadata } = options;
+    let { datasetId, file, filename, metadata, clientChecksum } = options;
     const logger = getKnowledgeLogger();
     let documentId = "";
 
     try {
       // 阶段1: 开始上传
-      logger.info("开始上传文档", { filename, datasetId });
+      logger.info("开始上传文档", { filename, datasetId, hasClientChecksum: !!clientChecksum });
 
       // 验证知识库是否存在
       const dataset = await this.repository.getDataset(datasetId);
@@ -93,9 +94,57 @@ export class DocumentService {
 
       // 获取文件内容
       logger.startTimer("upload");
+      
+      // 调试：记录原始文件信息
+      logger.info("读取文件内容", {
+        filename,
+        fileType: typeof file,
+        fileSize: file.size,
+        fileConstructor: file.constructor.name,
+      });
+      
       const buffer = Buffer.from(await file.arrayBuffer());
-      const contentHash = this.calculateHash(buffer);
       const uploadMetrics = logger.endTimer("upload");
+      
+      // 调试：记录读取后的信息
+      logger.info("文件内容读取完成", {
+        filename,
+        bufferLength: buffer.length,
+        originalFileSize: file.size,
+        sizeMismatch: buffer.length !== file.size,
+      });
+      
+      // 计算服务端哈希
+      logger.startTimer("checksum");
+      const contentHash = this.calculateHash(buffer);
+      const checksumMetrics = logger.endTimer("checksum");
+      
+      // 校验文件完整性
+      if (clientChecksum) {
+        if (clientChecksum.toLowerCase() !== contentHash.toLowerCase()) {
+          const error = new Error(
+            `文件完整性校验失败: 客户端=${clientChecksum.substring(0, 8)}..., 服务端=${contentHash.substring(0, 8)}...`
+          );
+          logger.error("文件完整性校验失败", {
+            filename,
+            clientChecksum: clientChecksum.substring(0, 16),
+            serverChecksum: contentHash.substring(0, 16),
+            fileSize: buffer.length,
+          });
+          throw error;
+        }
+        logger.info("文件完整性校验通过", {
+          filename,
+          checksum: contentHash.substring(0, 16),
+          fileSize: buffer.length,
+          checksumDuration: checksumMetrics.duration,
+        });
+      } else {
+        logger.info("未提供客户端校验和，跳过完整性校验", {
+          filename,
+          serverChecksum: contentHash.substring(0, 16),
+        });
+      }
 
       // 检查文件是否已存在
       const existingDocs = await this.repository.listDocuments(datasetId);
@@ -145,6 +194,41 @@ export class DocumentService {
       // 保存原始文件：original.{ext}
       const originalFilePath = join(storagePath, `original.${fileType}`);
       writeFileSync(originalFilePath, buffer);
+      
+      // 验证保存后的文件完整性
+      logger.startTimer("verify-save");
+      const savedBuffer = readFileSync(originalFilePath);
+      const savedHash = this.calculateHash(savedBuffer);
+      const verifyMetrics = logger.endTimer("verify-save");
+      
+      if (savedHash !== contentHash) {
+        // 保存失败，删除文件和数据库记录
+        try {
+          unlinkSync(originalFilePath);
+          await this.repository.deleteDocument(documentId);
+        } catch (cleanupError) {
+          logger.error("清理失败的文件时出错", { error: cleanupError });
+        }
+        
+        const error = new Error(
+          `文件保存后校验失败: 原始=${contentHash.substring(0, 8)}..., 保存后=${savedHash.substring(0, 8)}...`
+        );
+        logger.error("文件保存后校验失败", {
+          filename,
+          originalHash: contentHash.substring(0, 16),
+          savedHash: savedHash.substring(0, 16),
+          originalSize: buffer.length,
+          savedSize: savedBuffer.length,
+        });
+        throw error;
+      }
+      
+      logger.info("文件保存后校验通过", {
+        filename,
+        checksum: savedHash.substring(0, 16),
+        fileSize: savedBuffer.length,
+        verifyDuration: verifyMetrics.duration,
+      });
 
       // 更新文档记录中的 filename（存储相对路径）
       const relativeFilePath = join(userId, datasetId, new Date().toISOString().split('T')[0], documentId, `original.${fileType}`);
@@ -368,19 +452,20 @@ export class DocumentService {
   }
   async batchUpload(
     datasetId: string,
-    files: Array<{ file: File | Blob; filename: string }>,
+    files: Array<{ file: File | Blob; filename: string; clientChecksum?: string }>,
   ): Promise<BatchUploadResult> {
     const batchId = crypto.randomUUID();
     const documents: Document[] = [];
     const errors: Array<{ filename: string; error: string }> = [];
 
-    for (const { file, filename } of files) {
+    for (const { file, filename, clientChecksum } of files) {
       try {
         const doc = await this.uploadDocument({
           datasetId,
           file,
           filename,
           metadata: { batchId },
+          clientChecksum, // 传递客户端校验和
         });
         documents.push(doc);
       } catch (error: any) {

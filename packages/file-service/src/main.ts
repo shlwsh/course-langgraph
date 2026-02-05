@@ -118,7 +118,60 @@ app.post('/files', async (c) => {
   }
 });
 
-// 下载文件
+// 搜索文件 - 必须在动态路由 /files/:id 之前定义
+app.get('/files/search', async (c) => {
+  try {
+    // 参数映射：前端驼峰命名 -> 数据库下划线命名
+    const sortByMap: Record<string, string> = {
+      'createdAt': 'created_at',
+      'created_at': 'created_at',
+      'size': 'size',
+      'filename': 'filename'
+    };
+
+    const sortBy = c.req.query('sortBy') || 'createdAt';
+    const mappedSortBy = sortByMap[sortBy] || 'created_at';
+
+    const options = {
+      filename: c.req.query('filename'),
+      mimeType: c.req.query('mimeType'),
+      userId: c.req.query('userId'),
+      topicId: c.req.query('topicId'),
+      minSize: c.req.query('minSize') ? parseInt(c.req.query('minSize')!) : undefined,
+      maxSize: c.req.query('maxSize') ? parseInt(c.req.query('maxSize')!) : undefined,
+      limit: c.req.query('pageSize') ? parseInt(c.req.query('pageSize')!) : 20,
+      offset: c.req.query('page') ? (parseInt(c.req.query('page')!) - 1) * (parseInt(c.req.query('pageSize')!) || 20) : 0,
+      sortBy: mappedSortBy as 'created_at' | 'size' | 'filename',
+      sortOrder: (c.req.query('sortOrder') || 'desc') as 'asc' | 'desc'
+    };
+
+    logger.debug('开始搜索文件', options);
+
+    const result = await searchEngine.search(options);
+
+    logger.info('文件搜索完成', {
+      total: result.total,
+      returned: result.files.length
+    });
+
+    // 返回格式适配前端
+    return c.json({
+      items: result.files,
+      total: result.total,
+      page: c.req.query('page') ? parseInt(c.req.query('page')!) : 1,
+      pageSize: result.limit
+    });
+
+  } catch (error: any) {
+    logger.error('搜索失败', { error: error.message });
+    return c.json({
+      error: '搜索失败，请稍后重试',
+      details: error.message
+    }, 500);
+  }
+});
+
+// 下载文件 - 动态路由，必须在静态路由之后定义
 app.get('/files/:id', async (c) => {
   try {
     const id = c.req.param('id');
@@ -214,40 +267,6 @@ app.delete('/files/:id', async (c) => {
     });
     return c.json({ 
       error: '文件删除失败，请稍后重试',
-      details: error.message 
-    }, 500);
-  }
-});
-
-// 搜索文件
-app.get('/files/search', async (c) => {
-  try {
-    const options = {
-      filename: c.req.query('filename'),
-      mimeType: c.req.query('mimeType'),
-      userId: c.req.query('userId'),
-      topicId: c.req.query('topicId'),
-      minSize: c.req.query('minSize') ? parseInt(c.req.query('minSize')!) : undefined,
-      maxSize: c.req.query('maxSize') ? parseInt(c.req.query('maxSize')!) : undefined,
-      limit: c.req.query('limit') ? parseInt(c.req.query('limit')!) : 20,
-      offset: c.req.query('offset') ? parseInt(c.req.query('offset')!) : 0
-    };
-    
-    logger.debug('开始搜索文件', options);
-    
-    const result = await searchEngine.search(options);
-    
-    logger.info('文件搜索完成', { 
-      total: result.total,
-      returned: result.items.length 
-    });
-    
-    return c.json(result);
-    
-  } catch (error: any) {
-    logger.error('搜索失败', { error: error.message });
-    return c.json({ 
-      error: '搜索失败，请稍后重试',
       details: error.message 
     }, 500);
   }

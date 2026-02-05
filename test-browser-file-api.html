@@ -1,0 +1,190 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>测试浏览器 File API</title>
+    <style>
+        body {
+            font-family: Arial, sans-serif;
+            max-width: 800px;
+            margin: 50px auto;
+            padding: 20px;
+        }
+        .upload-area {
+            border: 2px dashed #ccc;
+            padding: 40px;
+            text-align: center;
+            margin: 20px 0;
+            cursor: pointer;
+        }
+        .upload-area:hover {
+            border-color: #666;
+            background: #f9f9f9;
+        }
+        .log {
+            background: #f5f5f5;
+            padding: 15px;
+            border-radius: 5px;
+            font-family: monospace;
+            font-size: 12px;
+            max-height: 400px;
+            overflow-y: auto;
+            white-space: pre-wrap;
+        }
+        .success { color: green; }
+        .error { color: red; }
+        .info { color: blue; }
+    </style>
+</head>
+<body>
+    <h1>测试浏览器 File API 和文件上传</h1>
+    
+    <div class="upload-area" onclick="document.getElementById('fileInput').click()">
+        <p>点击选择文件或拖拽文件到此处</p>
+        <input type="file" id="fileInput" style="display: none;" multiple>
+    </div>
+    
+    <div class="log" id="log"></div>
+    
+    <script>
+        const log = document.getElementById('log');
+        
+        function addLog(message, type = 'info') {
+            const timestamp = new Date().toLocaleTimeString();
+            const line = document.createElement('div');
+            line.className = type;
+            line.textContent = `[${timestamp}] ${message}`;
+            log.appendChild(line);
+            log.scrollTop = log.scrollHeight;
+        }
+        
+        async function calculateChecksum(file) {
+            addLog(`开始计算 ${file.name} 的校验和...`);
+            const buffer = await file.arrayBuffer();
+            addLog(`  文件大小: ${buffer.byteLength} bytes`);
+            
+            const hashBuffer = await crypto.subtle.digest('SHA-256', buffer);
+            const hashArray = Array.from(new Uint8Array(hashBuffer));
+            const hashHex = hashArray.map(b => b.toString(16).padStart(2, '0')).join('');
+            
+            addLog(`  校验和: ${hashHex.substring(0, 16)}...`, 'success');
+            return hashHex;
+        }
+        
+        async function testFileUpload(files) {
+            addLog('='.repeat(60));
+            addLog(`选择了 ${files.length} 个文件`);
+            
+            const fileArray = Array.from(files);
+            const checksums = {};
+            
+            // 第一次读取：计算校验和
+            for (const file of fileArray) {
+                const checksum = await calculateChecksum(file);
+                checksums[file.name] = checksum;
+            }
+            
+            // 第二次读取：验证校验和是否一致
+            addLog('\n验证文件是否可以重复读取...');
+            for (const file of fileArray) {
+                const checksum2 = await calculateChecksum(file);
+                if (checksum2 === checksums[file.name]) {
+                    addLog(`  ✅ ${file.name} 校验和一致`, 'success');
+                } else {
+                    addLog(`  ❌ ${file.name} 校验和不一致!`, 'error');
+                    addLog(`     第一次: ${checksums[file.name].substring(0, 16)}...`, 'error');
+                    addLog(`     第二次: ${checksum2.substring(0, 16)}...`, 'error');
+                }
+            }
+            
+            // 测试 FormData
+            addLog('\n测试 FormData...');
+            const formData = new FormData();
+            for (const file of fileArray) {
+                formData.append('files', file);
+            }
+            formData.append('checksums', JSON.stringify(checksums));
+            
+            addLog(`  FormData 创建成功`);
+            addLog(`  文件数量: ${fileArray.length}`);
+            addLog(`  校验和数量: ${Object.keys(checksums).length}`);
+            
+            // 尝试上传
+            addLog('\n准备上传到服务器...');
+            addLog(`  URL: http://localhost:8912/api/datasets/fa431926-bf11-474b-8378-80e0dd8b2c0c/documents`);
+            
+            try {
+                const response = await fetch(
+                    'http://localhost:8912/api/datasets/fa431926-bf11-474b-8378-80e0dd8b2c0c/documents',
+                    {
+                        method: 'POST',
+                        body: formData,
+                    }
+                );
+                
+                addLog(`  响应状态: ${response.status} ${response.statusText}`);
+                
+                const data = await response.json();
+                
+                if (data.success) {
+                    addLog(`  ✅ 上传成功!`, 'success');
+                    addLog(`  成功: ${data.data.successful}, 失败: ${data.data.failed}`);
+                    
+                    if (data.data.documents) {
+                        data.data.documents.forEach(doc => {
+                            addLog(`    - ${doc.originalFilename} (${doc.id})`);
+                        });
+                    }
+                } else {
+                    addLog(`  ❌ 上传失败: ${data.error}`, 'error');
+                }
+                
+                if (data.data.errors && data.data.errors.length > 0) {
+                    addLog(`  错误详情:`, 'error');
+                    data.data.errors.forEach(err => {
+                        addLog(`    - ${err.filename}: ${err.error}`, 'error');
+                    });
+                }
+            } catch (error) {
+                addLog(`  ❌ 上传异常: ${error.message}`, 'error');
+                console.error(error);
+            }
+        }
+        
+        document.getElementById('fileInput').addEventListener('change', (e) => {
+            const files = e.target.files;
+            if (files && files.length > 0) {
+                testFileUpload(files);
+            }
+        });
+        
+        // 拖拽支持
+        const uploadArea = document.querySelector('.upload-area');
+        uploadArea.addEventListener('dragover', (e) => {
+            e.preventDefault();
+            uploadArea.style.borderColor = '#666';
+            uploadArea.style.background = '#f9f9f9';
+        });
+        
+        uploadArea.addEventListener('dragleave', (e) => {
+            e.preventDefault();
+            uploadArea.style.borderColor = '#ccc';
+            uploadArea.style.background = '';
+        });
+        
+        uploadArea.addEventListener('drop', (e) => {
+            e.preventDefault();
+            uploadArea.style.borderColor = '#ccc';
+            uploadArea.style.background = '';
+            
+            const files = e.dataTransfer.files;
+            if (files && files.length > 0) {
+                testFileUpload(files);
+            }
+        });
+        
+        addLog('测试页面已加载，请选择文件进行测试');
+    </script>
+</body>
+</html>

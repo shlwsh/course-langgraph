@@ -51,6 +51,28 @@ bun run verify-file-upload.ts
 
 ## 常用操作
 
+### 数据库管理 ⭐ 新增
+
+```bash
+# 备份数据库（自动清理旧备份）
+bun run backup
+
+# 恢复数据库（自动使用最新备份）
+bun run restore
+
+# 或使用平台特定脚本
+cd database
+./restore.sh           # macOS/Linux
+restore.bat            # Windows CMD
+.\restore.ps1          # Windows PowerShell
+```
+
+**配置说明**：
+- 数据库连接信息从项目根目录的 `.env` 文件读取
+- 支持 `DATABASE_URL` 或单独的环境变量配置
+- 备份文件存储在 `database` 目录
+- 恢复时自动使用最新的 `.dump` 文件
+
 ### 上传文件
 
 ```bash
@@ -105,9 +127,27 @@ psql -U postgres -c "SELECT 1"
 
 # 检查 .env 配置
 cat .env | grep DATABASE_URL
+
+# 恢复数据库（如果数据丢失）
+bun run restore
 ```
 
-### Q3: 文件上传后找不到？
+### Q3: 如何恢复数据库备份？ ⭐ 新增
+
+**解决方案**：
+```bash
+# 使用最新备份恢复
+bun run restore
+
+# 查看可用的备份文件
+ls -lh database/*.dump
+
+# 手动指定备份文件恢复（如需要）
+cd database
+PGPASSWORD=postgres pg_restore -h localhost -U postgres -d personnel_db -v personnel_db_backup_YYYYMMDD_HHMMSS.dump
+```
+
+### Q4: 文件上传后找不到？
 
 **解决方案**：
 ```bash
@@ -118,7 +158,7 @@ ls -la packages/file-service/data/uploads
 psql -U postgres -d personnel_db -c "SELECT * FROM files ORDER BY created_at DESC LIMIT 5;"
 ```
 
-### Q4: 如何查看日志？
+### Q5: 如何查看日志？
 
 **解决方案**：
 ```bash
@@ -265,12 +305,16 @@ bun run migrate:up
 cd packages/file-service
 bun run migrate:down
 bun run migrate:up
+
+# 或使用备份恢复到已知状态
+bun run restore
 ```
 
 ---
 
 ## 有用的链接
 
+- **数据库备份与恢复**: `database/README.md` ⭐ 新增
 - **完整验证报告**: `FINAL_COMPLETE_REPORT.md`
 - **部署指南**: `DEPLOYMENT_GUIDE.md`
 - **代码修改清单**: `CODE_CHANGES.md`

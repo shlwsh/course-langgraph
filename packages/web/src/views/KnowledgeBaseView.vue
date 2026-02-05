@@ -1,13 +1,6 @@
 <template>
   <div class="knowledge-base-view">
-    <div class="header">
-      <h1>知识库管理</h1>
-      <button @click="showCreateDialog = true" class="btn-primary">
-        创建知识库
-      </button>
-    </div>
-
-    <!-- 搜索和批量操作栏 -->
+    <!-- 搜索和操作栏 -->
     <div class="toolbar">
       <div class="search-box">
         <Search :size="18" class="search-icon" />
@@ -18,6 +11,9 @@
           class="search-input"
         />
       </div>
+      <button @click="showCreateDialog = true" class="btn-primary">
+        创建知识库
+      </button>
       <div class="batch-actions" v-if="selectedIds.length > 0">
         <span class="selected-count">已选择 {{ selectedIds.length }} 个</span>
         <button @click="batchDelete" class="btn-danger">
@@ -445,25 +441,22 @@ function formatSize(bytes: number): string {
 
 <style scoped>
 .knowledge-base-view {
+  height: 100vh;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
   padding: 20px;
   max-width: 1400px;
   margin: 0 auto;
 }
 
-.header {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  margin-bottom: 20px;
-}
-
 /* 工具栏 */
 .toolbar {
   display: flex;
-  justify-content: space-between;
   align-items: center;
-  margin-bottom: 20px;
   gap: 15px;
+  margin-bottom: 20px;
+  flex-shrink: 0;
 }
 
 .search-box {
@@ -509,7 +502,9 @@ function formatSize(bytes: number): string {
 
 /* 列表容器 */
 .dataset-list-container {
-  min-height: 400px;
+  flex: 1;
+  overflow-y: auto;
+  min-height: 0;
 }
 
 .dataset-grid {
@@ -517,6 +512,7 @@ function formatSize(bytes: number): string {
   grid-template-columns: repeat(auto-fill, minmax(320px, 1fr));
   gap: 20px;
   margin-bottom: 30px;
+  padding-bottom: 20px;
 }
 
 .dataset-card {
@@ -635,9 +631,12 @@ function formatSize(bytes: number): string {
   align-items: center;
   justify-content: center;
   gap: 8px;
-  margin-top: 30px;
   padding: 20px 0;
   border-top: 1px solid #e9ecef;
+  flex-shrink: 0;
+  background: white;
+  position: sticky;
+  bottom: 0;
 }
 
 .page-btn {

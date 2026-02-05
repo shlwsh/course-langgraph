@@ -1,0 +1,93 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <title>测试 FormData 文件完整性</title>
+    <style>
+        body { font-family: monospace; padding: 20px; }
+        .log { background: #f5f5f5; padding: 10px; margin: 10px 0; }
+        .error { color: red; }
+        .success { color: green; }
+    </style>
+</head>
+<body>
+    <h2>测试 FormData 文件完整性</h2>
+    <input type="file" id="fileInput">
+    <div id="output"></div>
+    
+    <script>
+        const output = document.getElementById('output');
+        
+        function log(msg, isError = false) {
+            const div = document.createElement('div');
+            div.className = 'log ' + (isError ? 'error' : 'success');
+            div.textContent = msg;
+            output.appendChild(div);
+        }
+        
+        async function calculateHash(file) {
+            const buffer = await file.arrayBuffer();
+            const hashBuffer = await crypto.subtle.digest('SHA-256', buffer);
+            const hashArray = Array.from(new Uint8Array(hashBuffer));
+            return hashArray.map(b => b.toString(16).padStart(2, '0')).join('');
+        }
+        
+        document.getElementById('fileInput').addEventListener('change', async (e) => {
+            output.innerHTML = '';
+            const file = e.target.files[0];
+            if (!file) return;
+            
+            log(`文件: ${file.name}`);
+            log(`大小: ${file.size} bytes`);
+            log(`类型: ${file.type}`);
+            
+            // 第一次计算
+            log('\n第一次读取和计算哈希...');
+            const hash1 = await calculateHash(file);
+            log(`哈希1: ${hash1.substring(0, 32)}...`);
+            
+            // 第二次计算
+            log('\n第二次读取和计算哈希...');
+            const hash2 = await calculateHash(file);
+            log(`哈希2: ${hash2.substring(0, 32)}...`);
+            
+            if (hash1 === hash2) {
+                log('\n✅ 两次哈希一致', false);
+            } else {
+                log('\n❌ 两次哈希不一致!', true);
+            }
+            
+            // 测试 FormData
+            log('\n创建 FormData...');
+            const formData = new FormData();
+            formData.append('file', file);
+            formData.append('checksum', hash1);
+            
+            // 第三次计算（确认文件对象没有被 FormData 改变）
+            log('\n第三次读取和计算哈希（FormData 创建后）...');
+            const hash3 = await calculateHash(file);
+            log(`哈希3: ${hash3.substring(0, 32)}...`);
+            
+            if (hash1 === hash3) {
+                log('\n✅ FormData 创建后哈希仍然一致', false);
+            } else {
+                log('\n❌ FormData 创建后哈希改变了!', true);
+            }
+            
+            // 尝试从 FormData 中读取文件
+            log('\n从 FormData 中读取文件...');
+            const fileFromFormData = formData.get('file');
+            if (fileFromFormData instanceof File) {
+                const hash4 = await calculateHash(fileFromFormData);
+                log(`哈希4: ${hash4.substring(0, 32)}...`);
+                
+                if (hash1 === hash4) {
+                    log('\n✅ FormData 中的文件哈希一致', false);
+                } else {
+                    log('\n❌ FormData 中的文件哈希不一致!', true);
+                }
+            }
+        });
+    </script>
+</body>
+</html>

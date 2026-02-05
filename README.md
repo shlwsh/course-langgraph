@@ -467,7 +467,32 @@ bun run clean          # 端口清理
 bun run savesession    # 总结并保存会话 (工作流: /savesession)
 bun run loadsession    # 加载最近会话 (工作流: /loadsession)
 bun run updateproject  # 升级项目版本
+bun run backup         # 备份数据库 ⭐ 新增
+bun run restore        # 恢复数据库 ⭐ 新增
 ```
+
+### 数据库管理 ⭐ 新增
+```bash
+# 备份数据库（自动清理旧备份）
+bun run backup
+
+# 恢复数据库（自动使用最新备份）
+bun run restore
+
+# 或使用平台特定脚本
+cd database
+./restore.sh           # macOS/Linux
+restore.bat            # Windows CMD
+.\restore.ps1          # Windows PowerShell
+```
+
+**配置说明**：
+- 数据库连接信息从项目根目录的 `.env` 文件读取
+- 支持 `DATABASE_URL` 或单独的环境变量配置
+- 备份文件存储在 `database` 目录
+- 恢复时自动使用最新的 `.dump` 文件
+
+详细说明请参考 [数据库备份与恢复文档](./database/README.md)。
 
 ### TypeScript 开发命令 ⭐ 新增
 ```bash

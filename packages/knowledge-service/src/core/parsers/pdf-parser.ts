@@ -142,9 +142,14 @@ export class PDFParser implements DocumentParser {
 
             // 检查是否提取到足够的文本
             if (fullText.trim().length < 10) {
-                logger.warn('提取的文本内容过少', {
+                const errorMsg = fullText.trim().length === 0 
+                    ? 'PDF 文件可能损坏、为空白页或格式不支持。请检查：\n1. PDF 文件是否完整\n2. 是否为扫描版但图片质量太差\n3. 是否包含特殊加密或保护'
+                    : '提取的文本内容过少，请检查 PDF 文件质量';
+                    
+                logger.warn(errorMsg, {
                     textLength: fullText.length,
-                    suggestion: '请检查 PDF 文件是否损坏或为空白页'
+                    useOCR,
+                    suggestion: '建议使用其他 PDF 工具检查文件完整性'
                 });
             }
 

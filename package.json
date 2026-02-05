@@ -31,7 +31,8 @@
     "lsp:summary": "bun run scripts/show-lsp-summary.ts",
     "lsp:done": "bun run scripts/lsp-done.ts",
     "lsp:complete": "bun run scripts/lsp-complete.ts",
-    "backup": "bun run scripts/backup-database.ts"
+    "backup": "bun run scripts/backup-database.ts",
+    "restore": "bun run database/restore.ts"
   },
   "devDependencies": {
     "concurrently": "^8.2.2",

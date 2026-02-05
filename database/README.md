@@ -1,10 +1,32 @@
-# 数据库备份说明
+# 数据库备份与恢复工具
 
 ## 快速开始
 
-### 创建备份
+### 恢复数据库
 
-使用跨平台 Bun 命令（推荐）：
+所有恢复脚本会自动：
+- 从项目根目录的 `.env` 文件读取数据库配置
+- 使用 `database` 目录下最新的 `.dump` 文件
+- 支持 `DATABASE_URL` 或单独的环境变量配置
+
+**跨平台方式（推荐）：**
+```bash
+bun run restore
+```
+
+**其他方式：**
+```bash
+# macOS/Linux
+cd database && ./restore.sh
+
+# Windows (CMD)
+cd database && restore.bat
+
+# Windows (PowerShell)
+cd database && .\restore.ps1
+```
+
+### 备份数据库
 
 ```bash
 bun run backup
@@ -12,32 +34,39 @@ bun run backup
 
 **注意**：备份时会自动清理所有旧备份文件，保持目录整洁，只保留最新的备份。
 
-### 恢复备份
+## 配置说明
 
-使用自动化脚本：
+数据库连接信息从项目根目录的 `.env` 文件读取，支持两种配置方式：
 
-- **Linux/Mac**: `cd database && ./restore.sh`
-- **Windows PowerShell**: `cd database && .\restore.ps1`
-- **Windows CMD**: `cd database && restore.bat`
+### 方式 1：使用 DATABASE_URL（推荐）
 
-恢复脚本会自动使用当前目录下的最新备份文件。
+```env
+DATABASE_URL=postgres://postgres:postgres@localhost:5432/personnel_db
+```
 
----
+### 方式 2：使用单独的环境变量
+
+```env
+DB_HOST=localhost
+DB_PORT=5432
+DB_USER=postgres
+DB_PASSWORD=postgres
+DB_NAME=personnel_db
+```
 
 ## 备份文件
 
-本目录包含 PostgreSQL 数据库 `personnel_db` 的完整备份。
+- 备份文件存储在 `database` 目录
+- 文件名格式：`personnel_db_backup_YYYYMMDD_HHMMSS.dump`
+- 恢复时自动使用最新的备份文件
 
-### 备份文件列表
+## 注意事项
 
-- `personnel_db_backup_20260203_100325.dump` - 二进制格式备份（347KB）
-  - 使用 `pg_restore` 恢复
-  - 支持并行恢复
-  - 文件更小，恢复更快
-- `personnel_db_backup_20260203_100325.sql` - SQL 文本格式备份（1.6MB）
-  - 使用 `psql` 恢复
-  - 可读性强，便于查看和编辑
-  - 跨平台兼容性好
+1. 恢复操作会覆盖现有数据，请谨慎操作
+2. 恢复前会提示确认，可以选择是否删除现有数据库
+3. 所有脚本都会验证恢复结果并显示表数量
+
+---
 
 ## 数据库信息
 

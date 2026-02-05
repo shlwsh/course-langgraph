@@ -12,7 +12,9 @@ const routes = [
   { path: "/health", component: () => import("../views/HealthCheckView.vue") },
   {
     path: "/knowledge",
+    name: "Knowledge",
     component: () => import("../views/KnowledgeBaseView.vue"),
+    meta: { title: "知识库管理" },
   },
   {
     path: "/knowledge/search",
@@ -53,6 +55,14 @@ const routes = [
 const router = createRouter({
   history: createWebHistory(),
   routes,
+});
+
+// 设置页面标题
+router.afterEach((to) => {
+  const title = to.meta.title as string;
+  if (title) {
+    document.title = title;
+  }
 });
 
 export default router;

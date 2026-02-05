@@ -544,14 +544,34 @@ api.all("/datasets/*", async (c: Context) => {
   const url = `${KNOWLEDGE_SERVICE_URL}/api${path}`;
 
   try {
+    // 获取请求体 - 根据 Content-Type 选择正确的处理方式
+    let body: BodyInit | undefined = undefined;
+    if (c.req.method !== "GET" && c.req.method !== "HEAD") {
+      const contentType = c.req.header("content-type") || "";
+
+      // 对于 multipart/form-data（文件上传），使用 blob() 保持二进制数据完整性
+      if (contentType.includes("multipart/form-data")) {
+        body = await c.req.raw.clone().blob();
+        logger.debug("代理 FormData 请求", { path, contentType });
+      } else {
+        // 对于其他类型（JSON、文本等），使用 text()
+        body = await c.req.raw.clone().text();
+      }
+    }
+
     const response = await fetch(url, {
       method: c.req.method,
       headers: c.req.header(),
-      body:
-        c.req.method !== "GET" && c.req.method !== "HEAD"
-          ? await c.req.raw.clone().text()
-          : undefined,
+      body,
     });
+
+    // 对于 SSE 流式响应，直接返回流
+    if (response.headers.get("content-type")?.includes("text/event-stream")) {
+      return new Response(response.body, {
+        status: response.status,
+        headers: response.headers,
+      });
+    }
 
     const data = await response.text();
     return new Response(data, {
@@ -575,15 +595,50 @@ api.all("/documents/*", async (c: Context) => {
   const url = `${KNOWLEDGE_SERVICE_URL}/api${path}`;
 
   try {
+    // 获取请求体 - 根据 Content-Type 选择正确的处理方式
+    let body: BodyInit | undefined = undefined;
+    if (c.req.method !== "GET" && c.req.method !== "HEAD") {
+      const contentType = c.req.header("content-type") || "";
+
+      // 对于 multipart/form-data（文件上传），使用 blob() 保持二进制数据完整性
+      if (contentType.includes("multipart/form-data")) {
+        body = await c.req.raw.clone().blob();
+        logger.debug("代理 FormData 请求", { path, contentType });
+      } else {
+        // 对于其他类型（JSON、文本等），使用 text()
+        body = await c.req.raw.clone().text();
+      }
+    }
+
     const response = await fetch(url, {
       method: c.req.method,
       headers: c.req.header(),
-      body:
-        c.req.method !== "GET" && c.req.method !== "HEAD"
-          ? await c.req.raw.clone().text()
-          : undefined,
+      body,
     });
 
+    const contentType = response.headers.get("content-type");
+
+    // 对于 SSE 流式响应，直接返回流
+    if (contentType?.includes("text/event-stream")) {
+      return new Response(response.body, {
+        status: response.status,
+        headers: response.headers,
+      });
+    }
+
+    // 对于二进制文件（如文件下载），直接返回原始响应
+    if (
+      contentType?.includes("application/octet-stream") ||
+      contentType?.includes("application/pdf") ||
+      response.headers.get("content-disposition")?.includes("attachment")
+    ) {
+      return new Response(response.body, {
+        status: response.status,
+        headers: response.headers,
+      });
+    }
+
+    // 对于 JSON 或文本响应，读取为文本
     const data = await response.text();
     return new Response(data, {
       status: response.status,
@@ -606,13 +661,25 @@ api.all("/search/*", async (c: Context) => {
   const url = `${KNOWLEDGE_SERVICE_URL}/api${path}`;
 
   try {
+    // 获取请求体 - 根据 Content-Type 选择正确的处理方式
+    let body: BodyInit | undefined = undefined;
+    if (c.req.method !== "GET" && c.req.method !== "HEAD") {
+      const contentType = c.req.header("content-type") || "";
+
+      // 对于 multipart/form-data（文件上传），使用 blob() 保持二进制数据完整性
+      if (contentType.includes("multipart/form-data")) {
+        body = await c.req.raw.clone().blob();
+        logger.debug("代理 FormData 请求", { path, contentType });
+      } else {
+        // 对于其他类型（JSON、文本等），使用 text()
+        body = await c.req.raw.clone().text();
+      }
+    }
+
     const response = await fetch(url, {
       method: c.req.method,
       headers: c.req.header(),
-      body:
-        c.req.method !== "GET" && c.req.method !== "HEAD"
-          ? await c.req.raw.clone().text()
-          : undefined,
+      body,
     });
 
     // 对于 SSE 流式响应，直接返回
@@ -645,14 +712,34 @@ api.all("/datasources/*", async (c: Context) => {
   const url = `${KNOWLEDGE_SERVICE_URL}/api${path}`;
 
   try {
+    // 获取请求体 - 根据 Content-Type 选择正确的处理方式
+    let body: BodyInit | undefined = undefined;
+    if (c.req.method !== "GET" && c.req.method !== "HEAD") {
+      const contentType = c.req.header("content-type") || "";
+
+      // 对于 multipart/form-data（文件上传），使用 blob() 保持二进制数据完整性
+      if (contentType.includes("multipart/form-data")) {
+        body = await c.req.raw.clone().blob();
+        logger.debug("代理 FormData 请求", { path, contentType });
+      } else {
+        // 对于其他类型（JSON、文本等），使用 text()
+        body = await c.req.raw.clone().text();
+      }
+    }
+
     const response = await fetch(url, {
       method: c.req.method,
       headers: c.req.header(),
-      body:
-        c.req.method !== "GET" && c.req.method !== "HEAD"
-          ? await c.req.raw.clone().text()
-          : undefined,
+      body,
     });
+
+    // 对于 SSE 流式响应，直接返回流
+    if (response.headers.get("content-type")?.includes("text/event-stream")) {
+      return new Response(response.body, {
+        status: response.status,
+        headers: response.headers,
+      });
+    }
 
     const data = await response.text();
     return new Response(data, {

@@ -113,10 +113,31 @@ export class TesseractOCR {
 
             this.logger.info('执行 PDF 转图片命令', { convertCommand });
 
-            execSync(convertCommand, {
-                stdio: 'pipe',
-                timeout: 120000, // 2 分钟超时
-            });
+            try {
+                const output = execSync(convertCommand, {
+                    stdio: 'pipe',
+                    timeout: 120000, // 2 分钟超时
+                    encoding: 'utf-8',
+                });
+                
+                // 检查是否有错误输出
+                if (output && output.includes('Bad FCHECK')) {
+                    this.logger.warn('PDF 文件可能损坏或格式异常', {
+                        error: 'Bad FCHECK in flate stream',
+                        suggestion: 'PDF 压缩流可能损坏，OCR 结果可能不准确'
+                    });
+                }
+            } catch (execError: any) {
+                // 即使有错误，也继续处理（pdftoppm 可能仍然生成了图片）
+                const stderr = execError.stderr?.toString() || '';
+                if (stderr.includes('Bad FCHECK')) {
+                    this.logger.warn('PDF 文件存在格式问题但继续处理', {
+                        error: 'Bad FCHECK in flate stream'
+                    });
+                } else {
+                    throw execError;
+                }
+            }
 
             // 步骤 2: 获取所有生成的图片文件
             const imageFiles = readdirSync(tempDir)

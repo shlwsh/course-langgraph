@@ -1,32 +1,68 @@
 # PostgreSQL 数据库恢复脚本 (PowerShell)
 # 用于快速恢复 personnel_db 数据库
 
-# 配置
+# 获取脚本所在目录
+$SCRIPT_DIR = Split-Path -Parent $MyInvocation.MyCommand.Path
+
+# 加载项目根目录的 .env 文件
+$envFile = Join-Path (Split-Path -Parent $SCRIPT_DIR) ".env"
+if (Test-Path $envFile) {
+    Get-Content $envFile | ForEach-Object {
+        if ($_ -match '^([^#][^=]+)=(.*)$') {
+            $key = $matches[1].Trim()
+            $value = $matches[2].Trim()
+            [Environment]::SetEnvironmentVariable($key, $value, "Process")
+        }
+    }
+}
+
+# 从 DATABASE_URL 解析配置（如果存在）
+$DATABASE_URL = $env:DATABASE_URL
+if ($DATABASE_URL) {
+    try {
+        $uri = [System.Uri]$DATABASE_URL
+        $env:DB_HOST = $uri.Host
+        $env:DB_PORT = $uri.Port
+        $env:DB_USER = $uri.UserInfo.Split(':')[0]
+        $env:DB_PASSWORD = $uri.UserInfo.Split(':')[1]
+        $env:DB_NAME = $uri.AbsolutePath.TrimStart('/')
+    } catch {
+        Write-Host "⚠️  DATABASE_URL 解析失败，使用默认配置" -ForegroundColor Yellow
+    }
+}
+
+# 配置（使用环境变量或默认值）
 $DB_HOST = if ($env:DB_HOST) { $env:DB_HOST } else { "localhost" }
 $DB_PORT = if ($env:DB_PORT) { $env:DB_PORT } else { "5432" }
 $DB_USER = if ($env:DB_USER) { $env:DB_USER } else { "postgres" }
 $DB_PASSWORD = if ($env:DB_PASSWORD) { $env:DB_PASSWORD } else { "postgres" }
 $DB_NAME = if ($env:DB_NAME) { $env:DB_NAME } else { "personnel_db" }
-$BACKUP_FILE = "personnel_db_backup_20260203_100325.dump"
 
 # 设置 PostgreSQL 密码环境变量
 $env:PGPASSWORD = $DB_PASSWORD
 
 Write-Host "=== PostgreSQL 数据库恢复工具 ===" -ForegroundColor Green
 Write-Host ""
+
+# 获取脚本所在目录
+$SCRIPT_DIR = Split-Path -Parent $MyInvocation.MyCommand.Path
+
+# 查找最新的 .dump 文件
+$BACKUP_FILE = Get-ChildItem -Path $SCRIPT_DIR -Filter "*.dump" | Sort-Object LastWriteTime -Descending | Select-Object -First 1 -ExpandProperty FullName
+
+# 检查是否找到备份文件
+if (-not $BACKUP_FILE) {
+    Write-Host "错误: 在 $SCRIPT_DIR 目录下未找到 .dump 备份文件" -ForegroundColor Red
+    exit 1
+}
+
 Write-Host "配置信息:"
 Write-Host "  主机: $DB_HOST"
 Write-Host "  端口: $DB_PORT"
 Write-Host "  用户: $DB_USER"
 Write-Host "  数据库: $DB_NAME"
-Write-Host "  备份文件: $BACKUP_FILE"
+Write-Host "  备份文件: $(Split-Path -Leaf $BACKUP_FILE)"
 Write-Host ""
-
-# 检查备份文件是否存在
-if (-not (Test-Path $BACKUP_FILE)) {
-    Write-Host "错误: 备份文件 $BACKUP_FILE 不存在" -ForegroundColor Red
-    exit 1
-}
 
 # 询问用户确认
 $confirmation = Read-Host "是否继续恢复？这将覆盖现有数据！(y/N)"

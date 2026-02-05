@@ -416,6 +416,10 @@ knowledgeApi.get("/datasets/:datasetId/documents", async (c: Context) => {
 /**
  * 上传文档
  * POST /api/datasets/:datasetId/documents
+ * 
+ * 支持的表单字段：
+ * - files: 文件列表（必需）
+ * - checksums: 文件校验和列表（可选，JSON 数组格式）
  */
 knowledgeApi.post("/datasets/:datasetId/documents", async (c: Context) => {
   try {
@@ -436,6 +440,17 @@ knowledgeApi.post("/datasets/:datasetId/documents", async (c: Context) => {
     // 获取上传的文件
     const formData = await c.req.formData();
     const files = formData.getAll("files");
+    const checksumsStr = formData.get("checksums");
+
+    // 调试：记录接收到的文件信息
+    logger.info("接收到的文件信息", {
+      fileCount: files.length,
+      files: files.map((f: any) => ({
+        name: f.name,
+        size: f.size,
+        type: f.type,
+      })),
+    });
 
     if (!files || files.length === 0) {
       return c.json(
@@ -447,12 +462,24 @@ knowledgeApi.post("/datasets/:datasetId/documents", async (c: Context) => {
       );
     }
 
+    // 解析客户端提供的校验和
+    let checksums: Record<string, string> = {};
+    if (checksumsStr && typeof checksumsStr === 'string') {
+      try {
+        checksums = JSON.parse(checksumsStr);
+        logger.info("收到客户端校验和", { count: Object.keys(checksums).length });
+      } catch (error) {
+        logger.warn("解析校验和失败", { error });
+      }
+    }
+
     logger.info("开始上传文档", { datasetId, fileCount: files.length });
 
     // 批量上传文档
     const fileList = files.map((file: any) => ({
       file: file as Blob,
       filename: file.name || "unknown",
+      clientChecksum: checksums[file.name], // 传递客户端校验和
     }));
 
     const result = await documentService.batchUpload(datasetId, fileList);
@@ -697,6 +724,7 @@ knowledgeApi.get("/documents/:id/download", async (c: Context) => {
     const id = c.req.param("id");
     const { readFileSync } = await import("fs");
     const { join } = await import("path");
+    const { createHash } = await import("crypto");
 
     // 获取文档信息
     const document = await documentService.getDocument(id);
@@ -716,6 +744,23 @@ knowledgeApi.get("/documents/:id/download", async (c: Context) => {
 
     try {
       const fileBuffer = readFileSync(filePath);
+      
+      // 计算文件哈希并与数据库中的哈希对比
+      const fileHash = createHash('sha256').update(fileBuffer).digest('hex');
+      if (fileHash !== document.contentHash) {
+        logger.error("文件哈希不匹配", {
+          id,
+          dbHash: document.contentHash.substring(0, 16),
+          fileHash: fileHash.substring(0, 16),
+        });
+        return c.json(
+          {
+            success: false,
+            error: "文件完整性校验失败，文件可能已损坏",
+          },
+          500,
+        );
+      }
 
       // 设置响应头
       c.header("Content-Type", "application/octet-stream");
@@ -724,6 +769,7 @@ knowledgeApi.get("/documents/:id/download", async (c: Context) => {
         `attachment; filename="${encodeURIComponent(document.originalFilename)}"`,
       );
       c.header("Content-Length", fileBuffer.length.toString());
+      c.header("X-Content-Hash", fileHash); // 添加哈希头供客户端验证
 
       return c.body(fileBuffer);
     } catch (fileError: any) {
