@@ -34,8 +34,25 @@ export class ContentReader {
    * 检查是否为文本文件
    */
   private isTextFile(mimeType: string): boolean {
-    return mimeType.startsWith('text/') || 
+    return mimeType.startsWith('text/') ||
            mimeType.includes('json') ||
-           mimeType.includes('markdown');
+           mimeType.includes('markdown') ||
+           mimeType.includes('xml') ||
+           mimeType.includes('html') ||
+           mimeType.includes('javascript') ||
+           mimeType.includes('typescript') ||
+           // Office 文档类型
+           mimeType.includes('wordprocessingml') ||
+           mimeType.includes('spreadsheetml') ||
+           mimeType.includes('presentationml') ||
+           mimeType.includes('msword') ||
+           mimeType.includes('ms-excel') ||
+           mimeType.includes('ms-powerpoint') ||
+           // PDF
+           mimeType.includes('pdf') ||
+           // 其他常见文本格式
+           mimeType.includes('csv') ||
+           mimeType.includes('yaml') ||
+           mimeType.includes('toml');
   }
 }

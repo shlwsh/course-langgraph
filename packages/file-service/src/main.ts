@@ -132,10 +132,13 @@ app.get('/files/:id', async (c) => {
       size: metadata.size
     });
     
+    // 对文件名进行 URL 编码以支持中文和特殊字符
+    const encodedFilename = encodeURIComponent(metadata.originalFilename || metadata.filename);
+
     return new Response(stream, {
       headers: {
         'Content-Type': metadata.mimeType,
-        'Content-Disposition': `attachment; filename="${metadata.filename}"`,
+        'Content-Disposition': `attachment; filename*=UTF-8''${encodedFilename}`,
         'Content-Length': metadata.size.toString()
       }
     });

@@ -592,19 +592,21 @@ export class KnowledgeRepository {
 
       for (const entry of entries) {
         await client.query(
-          `INSERT INTO page_index_entries 
-           (document_id, chunk_id, section_path, content, structure_type, semantic_tags, page_references, relationships, metadata)
-           VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)`,
+          `INSERT INTO page_index_entries
+           (document_id, chunk_id, node_type, section_path, content, structure_type, semantic_tags, page_references, relationships, metadata, position)
+           VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11)`,
           [
             entry.documentId,
             entry.chunkId || null,
+            entry.structureType, // node_type
             entry.sectionPath,
             entry.content,
-            entry.structureType,
+            entry.structureType, // structure_type
             entry.semanticTags || [],
             entry.pageReferences || [],
             safeJsonStringify(entry.relationships || {}),
             safeJsonStringify(entry.metadata || {}),
+            entry.metadata?.lineNumber || 0, // position
           ],
         );
       }

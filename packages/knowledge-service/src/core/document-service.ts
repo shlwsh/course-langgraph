@@ -494,7 +494,8 @@ export class DocumentService {
 
       // 使用分级存储路径保存 Markdown 文件
       // 从 document.filename 中提取存储路径信息
-      const filenameParts = document.filename.split('/');
+      // Windows 使用反斜杠，Unix 使用正斜杠，统一处理
+      const filenameParts = document.filename.replace(/\\/g, '/').split('/');
       if (filenameParts.length >= 4) {
         // filename 格式：userId/datasetId/date/documentId/original.ext
         const userId = filenameParts[0];
@@ -945,7 +946,14 @@ export class DocumentService {
       lineNumber: number;
     }> = [];
 
-    const lines = mdContent.split('\n');
+    // 跳过文档开头的元数据部分（如果存在）
+    let contentToProcess = mdContent;
+    const metadataEndIndex = mdContent.indexOf('---\n', 10);
+    if (metadataEndIndex > 0) {
+      contentToProcess = mdContent.substring(metadataEndIndex + 4);
+    }
+
+    const lines = contentToProcess.split('\n');
     const headingStack: Array<{ level: number; title: string }> = [];
 
     for (let i = 0; i < lines.length; i++) {

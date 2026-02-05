@@ -47,7 +47,7 @@ export class PageIndexService {
   async createEntry(input: CreatePageIndexInput): Promise<PageIndexEntry> {
     const result = await pool.query(
       `INSERT INTO page_index_entries (
-        file_id, node_type, title, content, level, position,
+        document_id, node_type, title, content, level, position,
         parent_id, path, semantic_tags, metadata
       ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)
       RETURNING *`,
@@ -64,7 +64,7 @@ export class PageIndexService {
         input.metadata ? JSON.stringify(input.metadata) : null
       ]
     );
-    
+
     return this.mapRow(result.rows[0]);
   }
 
@@ -73,10 +73,10 @@ export class PageIndexService {
    */
   async getStructure(fileId: string): Promise<PageIndexEntry[]> {
     const result = await pool.query(
-      'SELECT * FROM page_index_entries WHERE file_id = $1 ORDER BY position',
+      'SELECT * FROM page_index_entries WHERE document_id = $1 ORDER BY position',
       [fileId]
     );
-    
+
     return result.rows.map(row => this.mapRow(row));
   }
 
@@ -97,10 +97,10 @@ export class PageIndexService {
    */
   async deleteByFileId(fileId: string): Promise<void> {
     await pool.query(
-      'DELETE FROM page_index_entries WHERE file_id = $1',
+      'DELETE FROM page_index_entries WHERE document_id = $1',
       [fileId]
     );
-    
+
     logger.info('PageIndex 删除完成', { fileId });
   }
 
@@ -120,7 +120,7 @@ export class PageIndexService {
   private mapRow(row: any): PageIndexEntry {
     return {
       id: row.id,
-      fileId: row.file_id,
+      fileId: row.document_id,
       nodeType: row.node_type,
       title: row.title,
       content: row.content,
