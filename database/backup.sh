@@ -43,6 +43,13 @@ if ! psql -h $DB_HOST -p $DB_PORT -U $DB_USER -d $DB_NAME -c "SELECT 1" > /dev/n
 fi
 echo -e "${GREEN}✓ 数据库连接成功${NC}"
 
+# 清理所有旧备份
+echo ""
+echo -e "${YELLOW}清理旧备份...${NC}"
+rm -f "${BACKUP_DIR}/${BACKUP_PREFIX}_"*.dump 2>/dev/null || true
+rm -f "${BACKUP_DIR}/${BACKUP_PREFIX}_"*.sql 2>/dev/null || true
+echo -e "${GREEN}✓ 旧备份已清理${NC}"
+
 # 创建二进制备份
 echo ""
 echo -e "${YELLOW}创建二进制备份（.dump）...${NC}"
@@ -78,16 +85,6 @@ echo "  pg_restore -h $DB_HOST -U $DB_USER -d $DB_NAME $DUMP_FILE"
 echo "  或"
 echo "  psql -h $DB_HOST -U $DB_USER -d $DB_NAME -f $SQL_FILE"
 echo ""
-
-# 清理旧备份（可选，保留最近 7 天）
-read -p "是否清理 7 天前的旧备份？(y/N) " -n 1 -r
-echo
-if [[ $REPLY =~ ^[Yy]$ ]]; then
-    echo -e "${YELLOW}清理旧备份...${NC}"
-    find "$BACKUP_DIR" -name "${BACKUP_PREFIX}_*.dump" -mtime +7 -delete
-    find "$BACKUP_DIR" -name "${BACKUP_PREFIX}_*.sql" -mtime +7 -delete
-    echo -e "${GREEN}✓ 旧备份已清理${NC}"
-fi
 
 echo ""
 echo -e "${GREEN}备份任务完成！${NC}"

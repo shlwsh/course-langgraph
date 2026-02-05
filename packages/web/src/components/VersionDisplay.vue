@@ -1,68 +1,76 @@
 <template>
-  <div :class="[
-    'version-display',
-    `version-display--${displayFormat}`,
-    `version-display--${position}`
-  ]">
+  <div
+    :class="[
+      'version-display',
+      `version-display--${displayFormat}`,
+      `version-display--${position}`,
+    ]"
+  >
     <div v-if="loading" class="version-loading">
       <span class="loading-spinner"></span>
       <span class="loading-text">加载中...</span>
     </div>
-    
+
     <div v-else-if="error" class="version-error" :title="error">
       <span class="error-icon">⚠️</span>
       <span class="error-text">版本信息加载失败</span>
     </div>
-    
+
     <div v-else class="version-content">
       <!-- 完整格式 -->
-      <div 
-        v-if="displayFormat === 'full'" 
+      <div
+        v-if="displayFormat === 'full'"
         class="version-full"
         @click="handleClick"
         @dblclick="handleDoubleClick"
         :title="clickHint"
       >
         <span class="version-label">版本:</span>
-        <span class="version-number" :title="versionTooltip">{{ formattedVersion }}</span>
+        <span class="version-number" :title="versionTooltip">{{
+          formattedVersion
+        }}</span>
         <span v-if="versionInfo?.description" class="version-description">
           ({{ versionInfo.description }})
         </span>
       </div>
-      
+
       <!-- 简短格式 -->
-      <div 
-        v-else-if="displayFormat === 'short'" 
+      <div
+        v-else-if="displayFormat === 'short'"
         class="version-short"
         @click="handleClick"
         @dblclick="handleDoubleClick"
         :title="clickHint"
       >
-        <span class="version-number" :title="versionTooltip">{{ shortVersion }}</span>
+        <span class="version-number" :title="versionTooltip">{{
+          shortVersion
+        }}</span>
       </div>
-      
+
       <!-- 最小格式 -->
-      <div 
-        v-else 
+      <div
+        v-else
         class="version-minimal"
         @click="handleClick"
         @dblclick="handleDoubleClick"
         :title="clickHint"
       >
-        <span class="version-number" :title="versionTooltip">{{ minimalVersion }}</span>
+        <span class="version-number" :title="versionTooltip">{{
+          minimalVersion
+        }}</span>
       </div>
-      
+
       <!-- 详情链接 -->
-      <button 
-        v-if="showDetailsLink && !isMinimal" 
+      <button
+        v-if="showDetailsLink && !isMinimal"
         @click="showDetails = !showDetails"
         class="version-details-toggle"
         :title="showDetails ? '隐藏详情' : '显示详情'"
       >
-        {{ showDetails ? '▼' : '▶' }}
+        {{ showDetails ? "▼" : "▶" }}
       </button>
     </div>
-    
+
     <!-- 详情面板 -->
     <div v-if="showDetails && versionInfo" class="version-details-panel">
       <div class="version-detail-item">
@@ -87,69 +95,104 @@
       </div>
     </div>
   </div>
-  
+
   <!-- 版本历史弹窗 -->
   <Teleport to="body">
-    <div v-if="showHistoryDialog" class="version-history-dialog-overlay" @click="closeHistoryDialog">
+    <div
+      v-if="showHistoryDialog"
+      class="version-history-dialog-overlay"
+      @click="closeHistoryDialog"
+    >
       <div class="version-history-dialog" @click.stop>
         <div class="dialog-header">
           <h2>版本变更记录</h2>
-          <button class="close-button" @click="closeHistoryDialog" title="关闭">✕</button>
+          <button class="close-button" @click="closeHistoryDialog" title="关闭">
+            ✕
+          </button>
         </div>
-        
+
         <div class="dialog-content">
           <div v-if="loadingHistory" class="loading-state">
             <span class="loading-spinner"></span>
             <span>加载中...</span>
           </div>
-          
+
           <div v-else-if="historyError" class="error-state">
             <span class="error-icon">⚠️</span>
             <span>{{ historyError }}</span>
-            <button @click="loadVersionHistory" class="retry-button">重试</button>
+            <button @click="loadVersionHistory" class="retry-button">
+              重试
+            </button>
           </div>
-          
+
           <div v-else-if="versionHistory.length === 0" class="empty-state">
             <span>暂无版本记录</span>
           </div>
-          
+
           <div v-else class="version-timeline">
-            <div 
-              v-for="(version, index) in versionHistory" 
+            <div
+              v-for="(version, index) in versionHistory"
               :key="version.version"
               class="timeline-item"
-              :class="{ 'is-current': version.version === versionInfo?.version }"
+              :class="{
+                'is-current': version.version === versionInfo?.version,
+              }"
             >
               <div class="timeline-marker">
                 <div class="marker-dot"></div>
-                <div v-if="index < versionHistory.length - 1" class="marker-line"></div>
+                <div
+                  v-if="index < versionHistory.length - 1"
+                  class="marker-line"
+                ></div>
               </div>
-              
+
               <div class="timeline-content">
                 <div class="timeline-header">
-                  <span class="timeline-version">{{ formatVersion(version.version) }}</span>
-                  <span v-if="version.version === versionInfo?.version" class="current-badge">当前</span>
-                  <span class="timeline-date">{{ formatHistoryDate(version.timestamp) }}</span>
+                  <span class="timeline-version">{{
+                    formatVersion(version.version)
+                  }}</span>
+                  <span
+                    v-if="version.version === versionInfo?.version"
+                    class="current-badge"
+                    >当前</span
+                  >
+                  <span class="timeline-date">{{
+                    formatHistoryDate(version.timestamp)
+                  }}</span>
                 </div>
-                
+
                 <div v-if="version.description" class="timeline-description">
                   {{ version.description }}
                 </div>
-                
+
                 <div class="timeline-meta">
                   <span class="meta-item">序号: #{{ version.sequence }}</span>
-                  <span class="meta-item">日期: {{ parseVersionDate(version.version) }}</span>
+                  <span class="meta-item"
+                    >日期: {{ parseVersionDate(version.version) }}</span
+                  >
                 </div>
               </div>
             </div>
           </div>
         </div>
-        
+
         <div class="dialog-footer">
-          <button @click="loadMoreHistory" :disabled="loadingHistory || !hasMoreHistory" class="load-more-button">
-            {{ loadingHistory ? '加载中...' : hasMoreHistory ? '加载更多' : '没有更多了' }}
+          <button
+            @click="loadMoreHistory"
+            :disabled="loadingHistory || !hasMoreHistory"
+            class="load-more-button"
+          >
+            {{
+              loadingHistory
+                ? "加载中..."
+                : hasMoreHistory
+                  ? "加载更多"
+                  : "没有更多了"
+            }}
           </button>
-          <button @click="closeHistoryDialog" class="close-footer-button">关闭</button>
+          <button @click="closeHistoryDialog" class="close-footer-button">
+            关闭
+          </button>
         </div>
       </div>
     </div>
@@ -163,270 +206,296 @@ import {
     getShortVersion,
     parseVersionDate,
     VERSION_DISPLAY_CONFIG,
-    type FrontendVersionInfo
-} from '@/constants/version'
-import { getVersion, getVersionHistory } from '@/utils/version'
-import { computed, onMounted, onUnmounted, ref } from 'vue'
+    type FrontendVersionInfo,
+} from "@/constants/version";
+import { getVersion, getVersionHistory } from "@/utils/version";
+import { computed, onMounted, onUnmounted, ref } from "vue";
 
 // Props
 interface Props {
   /** 显示格式 */
-  displayFormat?: 'full' | 'short' | 'minimal'
+  displayFormat?: "full" | "short" | "minimal";
   /** 显示位置 */
-  position?: 'header' | 'footer' | 'sidebar'
+  position?: "header" | "footer" | "sidebar";
   /** 是否显示详情链接 */
-  showDetailsLink?: boolean
+  showDetailsLink?: boolean;
   /** 自动刷新间隔（毫秒），0表示不自动刷新 */
-  refreshInterval?: number
+  refreshInterval?: number;
 }
 
 const props = withDefaults(defineProps<Props>(), {
   displayFormat: VERSION_DISPLAY_CONFIG.DISPLAY_FORMAT,
   position: VERSION_DISPLAY_CONFIG.DISPLAY_POSITION,
   showDetailsLink: VERSION_DISPLAY_CONFIG.SHOW_DETAILS_LINK,
-  refreshInterval: VERSION_DISPLAY_CONFIG.REFRESH_INTERVAL
-})
+  refreshInterval: VERSION_DISPLAY_CONFIG.REFRESH_INTERVAL,
+});
 
 // 响应式数据
-const loading = ref(true)
-const error = ref<string | null>(null)
-const versionInfo = ref<FrontendVersionInfo | null>(null)
-const showDetails = ref(false)
+const loading = ref(true);
+const error = ref<string | null>(null);
+const versionInfo = ref<FrontendVersionInfo | null>(null);
+const showDetails = ref(false);
 
 // 版本历史相关
-const showHistoryDialog = ref(false)
-const loadingHistory = ref(false)
-const historyError = ref<string | null>(null)
-const versionHistory = ref<FrontendVersionInfo[]>([])
-const historyOffset = ref(0)
-const historyLimit = ref(20)
-const hasMoreHistory = ref(true)
+const showHistoryDialog = ref(false);
+const loadingHistory = ref(false);
+const historyError = ref<string | null>(null);
+const versionHistory = ref<FrontendVersionInfo[]>([]);
+const historyOffset = ref(0);
+const historyLimit = ref(20);
+const hasMoreHistory = ref(true);
 
 // 点击相关
-let clickTimer: number | null = null
-const clickDelay = 300 // 双击检测延迟(毫秒)
+let clickTimer: number | null = null;
+const clickDelay = 300; // 双击检测延迟(毫秒)
 
 // 定时器
-let refreshTimer: number | null = null
+let refreshTimer: number | null = null;
+let versionFetched = ref(false); // 标记版本信息是否已成功获取
 
 // 计算属性
 const formattedVersion = computed(() => {
-  return versionInfo.value ? formatVersion(versionInfo.value.version) : ''
-})
+  return versionInfo.value ? formatVersion(versionInfo.value.version) : "";
+});
 
 const shortVersion = computed(() => {
-  return versionInfo.value ? getShortVersion(versionInfo.value.version) : ''
-})
+  return versionInfo.value ? getShortVersion(versionInfo.value.version) : "";
+});
 
 const minimalVersion = computed(() => {
-  return versionInfo.value ? getMinimalVersion(versionInfo.value.version) : ''
-})
+  return versionInfo.value ? getMinimalVersion(versionInfo.value.version) : "";
+});
 
 const formattedDate = computed(() => {
-  return versionInfo.value ? parseVersionDate(versionInfo.value.version) : ''
-})
+  return versionInfo.value ? parseVersionDate(versionInfo.value.version) : "";
+});
 
 const formattedTimestamp = computed(() => {
-  if (!versionInfo.value?.timestamp) return ''
-  return new Date(versionInfo.value.timestamp).toLocaleString('zh-CN')
-})
+  if (!versionInfo.value?.timestamp) return "";
+  return new Date(versionInfo.value.timestamp).toLocaleString("zh-CN");
+});
 
 const versionTooltip = computed(() => {
-  if (!versionInfo.value) return ''
-  
+  if (!versionInfo.value) return "";
+
   const parts = [
     `版本: ${versionInfo.value.version}`,
     `发布: ${formattedDate.value}`,
-    `序号: #${versionInfo.value.sequence}`
-  ]
-  
-  if (versionInfo.value.description) {
-    parts.push(`描述: ${versionInfo.value.description}`)
-  }
-  
-  return parts.join('\n')
-})
+    `序号: #${versionInfo.value.sequence}`,
+  ];
 
-const isMinimal = computed(() => props.displayFormat === 'minimal')
+  if (versionInfo.value.description) {
+    parts.push(`描述: ${versionInfo.value.description}`);
+  }
+
+  return parts.join("\n");
+});
+
+const isMinimal = computed(() => props.displayFormat === "minimal");
 
 const clickHint = computed(() => {
-  return '单击刷新 | 双击查看历史'
-})
+  return "单击刷新 | 双击查看历史";
+});
 
 // 方法
 const fetchVersionInfo = async (retryCount: number = 0) => {
   try {
-    loading.value = true
-    error.value = null
-    
-    const response = await getVersion()
+    loading.value = true;
+    error.value = null;
+
+    const response = await getVersion();
     versionInfo.value = {
       ...response,
       formatted: formatVersion(response.version),
-      shortDescription: `${parseVersionDate(response.version)} #${response.sequence}`
-    }
+      shortDescription: `${parseVersionDate(response.version)} #${response.sequence}`,
+    };
+
+    // 标记版本信息已成功获取，停止自动刷新
+    versionFetched.value = true;
+    stopAutoRefresh();
   } catch (err: any) {
     // 如果是启动阶段的连接错误,延迟重试
-    if (retryCount < 3 && (err.message?.includes('fetch') || err.message?.includes('Network') || err.message?.includes('ECONNREFUSED'))) {
-      console.debug(`版本信息获取失败,将在 ${(retryCount + 1) * 2} 秒后重试 (${retryCount + 1}/3)`)
-      setTimeout(() => {
-        fetchVersionInfo(retryCount + 1)
-      }, (retryCount + 1) * 2000) // 2秒、4秒、6秒递增延迟
+    if (
+      retryCount < 3 &&
+      (err.message?.includes("fetch") ||
+        err.message?.includes("Network") ||
+        err.message?.includes("ECONNREFUSED"))
+    ) {
+      console.debug(
+        `版本信息获取失败,将在 ${(retryCount + 1) * 2} 秒后重试 (${retryCount + 1}/3)`,
+      );
+      setTimeout(
+        () => {
+          fetchVersionInfo(retryCount + 1);
+        },
+        (retryCount + 1) * 2000,
+      ); // 2秒、4秒、6秒递增延迟
       // 不显示错误,保持加载状态
-      loading.value = false
-      return
+      loading.value = false;
+      return;
     }
-    
-    error.value = err.message || '获取版本信息失败'
-    console.error('获取版本信息失败:', err)
+
+    error.value = err.message || "获取版本信息失败";
+    console.error("获取版本信息失败:", err);
   } finally {
-    loading.value = false
+    loading.value = false;
   }
-}
+};
 
 const startAutoRefresh = () => {
-  if (props.refreshInterval > 0) {
-    refreshTimer = window.setInterval(fetchVersionInfo, props.refreshInterval)
+  // 只有在版本信息未成功获取且配置了刷新间隔时才启动定时器
+  if (!versionFetched.value && props.refreshInterval > 0) {
+    refreshTimer = window.setInterval(() => {
+      // 如果已经成功获取，停止定时器
+      if (versionFetched.value) {
+        stopAutoRefresh();
+        return;
+      }
+      fetchVersionInfo();
+    }, props.refreshInterval);
   }
-}
+};
 
 const stopAutoRefresh = () => {
   if (refreshTimer) {
-    window.clearInterval(refreshTimer)
-    refreshTimer = null
+    window.clearInterval(refreshTimer);
+    refreshTimer = null;
   }
-}
+};
 
 // 点击事件处理
 const handleClick = () => {
   if (clickTimer) {
     // 双击事件会先触发单击,清除单击定时器
-    return
+    return;
   }
-  
+
   clickTimer = window.setTimeout(() => {
     // 单击:刷新版本信息
-    console.log('刷新版本信息')
-    fetchVersionInfo()
-    clickTimer = null
-  }, clickDelay)
-}
+    console.log("刷新版本信息");
+    fetchVersionInfo();
+    clickTimer = null;
+  }, clickDelay);
+};
 
 const handleDoubleClick = () => {
   // 清除单击定时器
   if (clickTimer) {
-    window.clearTimeout(clickTimer)
-    clickTimer = null
+    window.clearTimeout(clickTimer);
+    clickTimer = null;
   }
-  
+
   // 双击:打开版本历史
-  console.log('打开版本历史')
-  openHistoryDialog()
-}
+  console.log("打开版本历史");
+  openHistoryDialog();
+};
 
 // 版本历史相关方法
 const openHistoryDialog = async () => {
-  showHistoryDialog.value = true
-  historyOffset.value = 0
-  versionHistory.value = []
-  hasMoreHistory.value = true
-  await loadVersionHistory()
-}
+  showHistoryDialog.value = true;
+  historyOffset.value = 0;
+  versionHistory.value = [];
+  hasMoreHistory.value = true;
+  await loadVersionHistory();
+};
 
 const closeHistoryDialog = () => {
-  showHistoryDialog.value = false
-  historyError.value = null
-}
+  showHistoryDialog.value = false;
+  historyError.value = null;
+};
 
 const loadVersionHistory = async () => {
   try {
-    loadingHistory.value = true
-    historyError.value = null
-    
-    const response = await getVersionHistory(historyLimit.value, historyOffset.value)
-    
+    loadingHistory.value = true;
+    historyError.value = null;
+
+    const response = await getVersionHistory(
+      historyLimit.value,
+      historyOffset.value,
+    );
+
     if (response.versions && response.versions.length > 0) {
-      versionHistory.value = [...versionHistory.value, ...response.versions]
-      historyOffset.value += response.versions.length
-      
+      versionHistory.value = [...versionHistory.value, ...response.versions];
+      historyOffset.value += response.versions.length;
+
       // 如果返回的数量少于请求的数量,说明没有更多了
       if (response.versions.length < historyLimit.value) {
-        hasMoreHistory.value = false
+        hasMoreHistory.value = false;
       }
     } else {
-      hasMoreHistory.value = false
+      hasMoreHistory.value = false;
     }
   } catch (err: any) {
-    historyError.value = err.message || '加载版本历史失败'
-    console.error('加载版本历史失败:', err)
+    historyError.value = err.message || "加载版本历史失败";
+    console.error("加载版本历史失败:", err);
   } finally {
-    loadingHistory.value = false
+    loadingHistory.value = false;
   }
-}
+};
 
 const loadMoreHistory = async () => {
-  if (!hasMoreHistory.value || loadingHistory.value) return
-  await loadVersionHistory()
-}
+  if (!hasMoreHistory.value || loadingHistory.value) return;
+  await loadVersionHistory();
+};
 
 const formatHistoryDate = (timestamp: string) => {
-  const date = new Date(timestamp)
-  const now = new Date()
-  const diff = now.getTime() - date.getTime()
-  
+  const date = new Date(timestamp);
+  const now = new Date();
+  const diff = now.getTime() - date.getTime();
+
   // 1分钟内
   if (diff < 60000) {
-    return '刚刚'
+    return "刚刚";
   }
   // 1小时内
   if (diff < 3600000) {
-    return `${Math.floor(diff / 60000)} 分钟前`
+    return `${Math.floor(diff / 60000)} 分钟前`;
   }
   // 24小时内
   if (diff < 86400000) {
-    return `${Math.floor(diff / 3600000)} 小时前`
+    return `${Math.floor(diff / 3600000)} 小时前`;
   }
   // 7天内
   if (diff < 604800000) {
-    return `${Math.floor(diff / 86400000)} 天前`
+    return `${Math.floor(diff / 86400000)} 天前`;
   }
-  
+
   // 超过7天显示完整日期
-  return date.toLocaleString('zh-CN', {
-    year: 'numeric',
-    month: '2-digit',
-    day: '2-digit',
-    hour: '2-digit',
-    minute: '2-digit'
-  })
-}
+  return date.toLocaleString("zh-CN", {
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+    hour: "2-digit",
+    minute: "2-digit",
+  });
+};
 
 // 生命周期
 onMounted(() => {
   // 延迟 3 秒后再获取版本信息,给后端服务充足的启动时间
   setTimeout(() => {
-    fetchVersionInfo()
-  }, 3000)
-  startAutoRefresh()
-})
+    fetchVersionInfo();
+  }, 3000);
+  startAutoRefresh();
+});
 
 onUnmounted(() => {
-  stopAutoRefresh()
+  stopAutoRefresh();
   if (clickTimer) {
-    window.clearTimeout(clickTimer)
+    window.clearTimeout(clickTimer);
   }
-})
+});
 
 // 暴露方法给父组件
 defineExpose({
   refresh: fetchVersionInfo,
-  versionInfo: versionInfo
-})
+  versionInfo: versionInfo,
+});
 </script>
 
 <style scoped>
 .version-display {
-  font-family: 'Consolas', 'Monaco', 'Courier New', monospace;
+  font-family: "Consolas", "Monaco", "Courier New", monospace;
   font-size: 0.875rem;
   color: var(--color-text-secondary, #666);
   user-select: none;
@@ -596,7 +665,7 @@ defineExpose({
   .version-display {
     font-size: 0.8125rem;
   }
-  
+
   .version-details-panel {
     position: fixed;
     left: 1rem;
@@ -612,24 +681,24 @@ defineExpose({
   .version-display {
     color: #a0a0a0;
   }
-  
+
   .version-label {
     color: #e0e0e0;
   }
-  
+
   .version-number {
     color: #4dabf7;
   }
-  
+
   .version-details-panel {
     background: #2d3748;
     border-color: #4a5568;
   }
-  
+
   .detail-label {
     color: #e0e0e0;
   }
-  
+
   .detail-value {
     color: #a0a0a0;
   }
@@ -651,8 +720,12 @@ defineExpose({
 }
 
 @keyframes fadeIn {
-  from { opacity: 0; }
-  to { opacity: 1; }
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
 }
 
 .version-history-dialog {
@@ -818,7 +891,9 @@ defineExpose({
   width: 16px;
   height: 16px;
   background: var(--accent-green);
-  box-shadow: 0 0 0 2px var(--accent-green), 0 0 12px rgba(63, 185, 80, 0.5);
+  box-shadow:
+    0 0 0 2px var(--accent-green),
+    0 0 12px rgba(63, 185, 80, 0.5);
 }
 
 .marker-line {

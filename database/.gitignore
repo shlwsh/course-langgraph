@@ -1,16 +1,20 @@
 # 忽略所有备份文件
-*.dump
-*.sql
-*.backup
+#*.dump
+#*.sql
+#*.backup
 *.tar
 *.gz
 
 # 但保留示例文件和脚本
 !README.md
 !backup.sh
+!backup.bat
 !restore.sh
+!restore.bat
+!restore.ps1
+!QUICK_REFERENCE.md
 !.gitignore
 
-# 保留最新的一个备份作为示例（可选）
-# !personnel_db_backup_20260203_100325.dump
-# !personnel_db_backup_20260203_100325.sql
+# 如果需要提交特定备份文件，取消下面的注释
+# !personnel_db_backup_20260205_174341.dump
+# !personnel_db_backup_20260205_174341.sql

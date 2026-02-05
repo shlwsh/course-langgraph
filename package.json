@@ -1,46 +1,47 @@
 {
-    "name": "bun-langgraph-agent",
-    "private": true,
-    "workspaces": [
-        "packages/*"
-    ],
-    "scripts": {
-        "dev:api": "cd packages/agent-service && bun run dev",
-        "dev:web": "cd packages/web && bun run dev",
-        "dev:knowledge": "cd packages/knowledge-service && bun run dev",
-        "dev:file": "cd packages/file-service && bun run dev",
-        "dev:vector": "cd packages/vector-store-service && bun run dev",
-        "dev:mcp": "cd mcp-server-personnel && cargo run --release",
-        "dev:vector-rust": "cd vector-store-service && cargo run --release",
-        "build:mcp": "cd mcp-server-personnel && cargo build --release",
-        "build:vector": "cd vector-store-service && cargo build --release",
-        "dev": "bun x concurrently -n \"向量库,文件服务,知识库,MCP,API,前端\" -c \"red,yellow,blue,magenta,green,cyan\" \"bun run dev:vector\" \"bun run dev:file\" \"bun run dev:knowledge\" \"bun run dev:mcp\" \"bun run dev:api\" \"bun run dev:web\"",
-        "dev:all": "bun x concurrently -n \"向量库,文件服务,知识库,MCP,API,前端\" -c \"red,yellow,blue,magenta,green,cyan\" \"bun run dev:vector\" \"bun run dev:file\" \"bun run dev:knowledge\" \"bun run dev:mcp\" \"bun run dev:api\" \"bun run dev:web\"",
-        "clean": "sh scripts/cleanup-ports.sh",
-        "killallport": "bun run scripts/killallport.ts",
-        "killports": "bun run scripts/killallport.ts",
-        "mygit": "bun run scripts/git-auto-commit.ts",
-        "savesession": "bun run scripts/session-tool.ts save",
-        "loadsession": "bun run scripts/session-tool.ts load",
-        "updateproject": "bun run scripts/update-project.ts",
-        "install:all": "bun install",
-        "typecheck": "cd packages/agent-service && bunx tsc --noEmit && cd ../web && bunx vue-tsc --noEmit",
-        "typecheck:api": "cd packages/agent-service && bunx tsc --noEmit",
-        "typecheck:web": "cd packages/web && bunx vue-tsc --noEmit",
-        "verify:lsp": "bun run scripts/verify-lsp-config.ts",
-        "lsp:summary": "bun run scripts/show-lsp-summary.ts",
-        "lsp:done": "bun run scripts/lsp-done.ts",
-        "lsp:complete": "bun run scripts/lsp-complete.ts"
-    },
-    "devDependencies": {
-        "concurrently": "^8.2.2",
-        "typescript": "^5.3.0"
-    },
-    "dependencies": {
-        "@langchain/core": "^1.1.17",
-        "@langchain/openai": "^1.2.3",
-        "dotenv": "^17.2.3",
-        "pg": "^8.18.0",
-        "zod": "^4.3.6"
-    }
+  "name": "bun-langgraph-agent",
+  "private": true,
+  "workspaces": [
+    "packages/*"
+  ],
+  "scripts": {
+    "dev:api": "cd packages/agent-service && bun run dev",
+    "dev:web": "cd packages/web && bun run dev",
+    "dev:knowledge": "cd packages/knowledge-service && bun run dev",
+    "dev:file": "cd packages/file-service && bun run dev",
+    "dev:vector": "cd packages/vector-store-service && bun run dev",
+    "dev:mcp": "cd mcp-server-personnel && cargo run --release",
+    "dev:vector-rust": "cd vector-store-service && cargo run --release",
+    "build:mcp": "cd mcp-server-personnel && cargo build --release",
+    "build:vector": "cd vector-store-service && cargo build --release",
+    "dev": "bun x concurrently -n \"向量库,文件服务,知识库,MCP,API,前端\" -c \"red,yellow,blue,magenta,green,cyan\" \"bun run dev:vector\" \"bun run dev:file\" \"bun run dev:knowledge\" \"bun run dev:mcp\" \"bun run dev:api\" \"bun run dev:web\"",
+    "dev:all": "bun x concurrently -n \"向量库,文件服务,知识库,MCP,API,前端\" -c \"red,yellow,blue,magenta,green,cyan\" \"bun run dev:vector\" \"bun run dev:file\" \"bun run dev:knowledge\" \"bun run dev:mcp\" \"bun run dev:api\" \"bun run dev:web\"",
+    "clean": "sh scripts/cleanup-ports.sh",
+    "killallport": "bun run scripts/killallport.ts",
+    "killports": "bun run scripts/killallport.ts",
+    "mygit": "bun run scripts/git-auto-commit.ts",
+    "savesession": "bun run scripts/session-tool.ts save",
+    "loadsession": "bun run scripts/session-tool.ts load",
+    "updateproject": "bun run scripts/update-project.ts",
+    "install:all": "bun install",
+    "typecheck": "cd packages/agent-service && bunx tsc --noEmit && cd ../web && bunx vue-tsc --noEmit",
+    "typecheck:api": "cd packages/agent-service && bunx tsc --noEmit",
+    "typecheck:web": "cd packages/web && bunx vue-tsc --noEmit",
+    "verify:lsp": "bun run scripts/verify-lsp-config.ts",
+    "lsp:summary": "bun run scripts/show-lsp-summary.ts",
+    "lsp:done": "bun run scripts/lsp-done.ts",
+    "lsp:complete": "bun run scripts/lsp-complete.ts",
+    "backup": "bun run scripts/backup-database.ts"
+  },
+  "devDependencies": {
+    "concurrently": "^8.2.2",
+    "typescript": "^5.3.0"
+  },
+  "dependencies": {
+    "@langchain/core": "^1.1.17",
+    "@langchain/openai": "^1.2.3",
+    "dotenv": "^17.2.3",
+    "pg": "^8.18.0",
+    "zod": "^4.3.6"
+  }
 }

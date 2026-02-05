@@ -1,5 +1,29 @@
 # 数据库备份说明
 
+## 快速开始
+
+### 创建备份
+
+使用跨平台 Bun 命令（推荐）：
+
+```bash
+bun run backup
+```
+
+**注意**：备份时会自动清理所有旧备份文件，保持目录整洁，只保留最新的备份。
+
+### 恢复备份
+
+使用自动化脚本：
+
+- **Linux/Mac**: `cd database && ./restore.sh`
+- **Windows PowerShell**: `cd database && .\restore.ps1`
+- **Windows CMD**: `cd database && restore.bat`
+
+恢复脚本会自动使用当前目录下的最新备份文件。
+
+---
+
 ## 备份文件
 
 本目录包含 PostgreSQL 数据库 `personnel_db` 的完整备份。
@@ -10,7 +34,6 @@
   - 使用 `pg_restore` 恢复
   - 支持并行恢复
   - 文件更小，恢复更快
-  
 - `personnel_db_backup_20260203_100325.sql` - SQL 文本格式备份（1.6MB）
   - 使用 `psql` 恢复
   - 可读性强，便于查看和编辑
@@ -28,18 +51,21 @@
 ## 包含的表
 
 ### 核心业务表
+
 - `personnel` - 人员信息
 - `product` - 产品信息
 - `product_category` - 产品分类
 - `departments` - 部门信息
 
 ### 知识库相关表
+
 - `knowledge_bases` - 知识库
 - `knowledge_datasets` - 数据集
 - `knowledge_documents` - 文档
 - `page_index_entries` - 页面索引
 
 ### 系统管理表
+
 - `sys_user` - 系统用户
 - `sys_role` - 角色
 - `sys_menu` - 菜单
@@ -48,6 +74,7 @@
 - `sys_migrations` - 系统迁移记录
 
 ### 计算状态分离相关表
+
 - `checkpoints` - LangGraph 检查点（会话状态）
 - `checkpoint_writes` - 检查点写入记录
 - `checkpoint_blobs` - 检查点二进制数据
@@ -56,6 +83,7 @@
 - `trace_events` - 追踪事件日志
 
 ### 其他表
+
 - `sync_jobs` - 同步任务
 - `template_data_source` - 模板数据源
 - `schema_migrations` - 数据库迁移记录
@@ -190,12 +218,14 @@ pg_restore -h localhost -U postgres -d personnel_db_test database/personnel_db_b
 ### 只恢复特定表
 
 #### Linux/Mac
+
 ```bash
 # 只恢复 trace_events 表
 PGPASSWORD=postgres pg_restore -h localhost -U postgres -d personnel_db -t trace_events database/personnel_db_backup_20260203_100325.dump
 ```
 
 #### Windows (PowerShell)
+
 ```powershell
 # 只恢复 trace_events 表
 $env:PGPASSWORD = "postgres"
@@ -205,11 +235,13 @@ pg_restore -h localhost -U postgres -d personnel_db -t trace_events database/per
 ### 只恢复表结构（不含数据）
 
 #### Linux/Mac
+
 ```bash
 PGPASSWORD=postgres pg_restore -h localhost -U postgres -d personnel_db -s database/personnel_db_backup_20260203_100325.dump
 ```
 
 #### Windows (PowerShell)
+
 ```powershell
 $env:PGPASSWORD = "postgres"
 pg_restore -h localhost -U postgres -d personnel_db -s database/personnel_db_backup_20260203_100325.dump
@@ -218,11 +250,13 @@ pg_restore -h localhost -U postgres -d personnel_db -s database/personnel_db_bac
 ### 只恢复数据（不含表结构）
 
 #### Linux/Mac
+
 ```bash
 PGPASSWORD=postgres pg_restore -h localhost -U postgres -d personnel_db -a database/personnel_db_backup_20260203_100325.dump
 ```
 
 #### Windows (PowerShell)
+
 ```powershell
 $env:PGPASSWORD = "postgres"
 pg_restore -h localhost -U postgres -d personnel_db -a database/personnel_db_backup_20260203_100325.dump

@@ -65,7 +65,9 @@
           <div class="metric-card">
             <div class="metric-header">
               <h3>活跃会话数</h3>
-              <span class="metric-value">{{ currentMetrics.activeSessions }}</span>
+              <span class="metric-value">{{
+                currentMetrics.activeSessions
+              }}</span>
             </div>
             <div ref="sessionsChartRef" class="chart-container"></div>
           </div>
@@ -74,7 +76,9 @@
           <div class="metric-card">
             <div class="metric-header">
               <h3>请求 QPS</h3>
-              <span class="metric-value">{{ currentMetrics.qps.toFixed(2) }}</span>
+              <span class="metric-value">{{
+                currentMetrics.qps.toFixed(2)
+              }}</span>
             </div>
             <div ref="qpsChartRef" class="chart-container"></div>
           </div>
@@ -83,7 +87,9 @@
           <div class="metric-card">
             <div class="metric-header">
               <h3>平均延迟</h3>
-              <span class="metric-value">{{ currentMetrics.avgLatency.toFixed(0) }}ms</span>
+              <span class="metric-value"
+                >{{ currentMetrics.avgLatency.toFixed(0) }}ms</span
+              >
             </div>
             <div ref="latencyChartRef" class="chart-container"></div>
           </div>
@@ -92,7 +98,9 @@
           <div class="metric-card">
             <div class="metric-header">
               <h3>锁等待时间</h3>
-              <span class="metric-value">{{ currentMetrics.lockWaitTime.toFixed(0) }}ms</span>
+              <span class="metric-value"
+                >{{ currentMetrics.lockWaitTime.toFixed(0) }}ms</span
+              >
             </div>
             <div ref="lockChartRef" class="chart-container"></div>
           </div>
@@ -105,7 +113,9 @@
         <div class="error-stats">
           <div class="stat-item">
             <span class="stat-label">总错误数：</span>
-            <span class="stat-value error">{{ currentMetrics.totalErrors }}</span>
+            <span class="stat-value error">{{
+              currentMetrics.totalErrors
+            }}</span>
           </div>
           <div class="stat-item">
             <span class="stat-label">最近 5 分钟：</span>
@@ -137,7 +147,9 @@
               <div class="rule-header">
                 <div class="rule-info">
                   <h3>{{ rule.name }}</h3>
-                  <span class="rule-metric">{{ getMetricLabel(rule.metric) }}</span>
+                  <span class="rule-metric">{{
+                    getMetricLabel(rule.metric)
+                  }}</span>
                 </div>
                 <div class="rule-actions">
                   <label class="toggle-switch">
@@ -148,8 +160,12 @@
                     />
                     <span class="slider"></span>
                   </label>
-                  <button @click="editAlertRule(rule)" class="edit-btn">✏️</button>
-                  <button @click="deleteAlertRule(rule.id)" class="delete-btn">🗑️</button>
+                  <button @click="editAlertRule(rule)" class="edit-btn">
+                    ✏️
+                  </button>
+                  <button @click="deleteAlertRule(rule.id)" class="delete-btn">
+                    🗑️
+                  </button>
                 </div>
               </div>
               <div class="rule-details">
@@ -162,12 +178,14 @@
                 <div class="rule-status">
                   <span class="label">状态：</span>
                   <span class="status-badge" :class="rule.status">
-                    {{ rule.status === 'triggered' ? '🔴 已触发' : '🟢 正常' }}
+                    {{ rule.status === "triggered" ? "🔴 已触发" : "🟢 正常" }}
                   </span>
                 </div>
                 <div v-if="rule.lastTriggered" class="rule-last-triggered">
                   <span class="label">最后触发：</span>
-                  <span class="value">{{ formatTime(rule.lastTriggered) }}</span>
+                  <span class="value">{{
+                    formatTime(rule.lastTriggered)
+                  }}</span>
                 </div>
               </div>
             </div>
@@ -190,7 +208,9 @@
               <div class="history-content">
                 <div class="history-title">{{ alert.ruleName }}</div>
                 <div class="history-message">{{ alert.message }}</div>
-                <div class="history-time">{{ formatTime(alert.timestamp) }}</div>
+                <div class="history-time">
+                  {{ formatTime(alert.timestamp) }}
+                </div>
               </div>
             </div>
           </div>
@@ -270,10 +290,14 @@
     </div>
 
     <!-- 告警规则配置对话框 -->
-    <div v-if="showAlertDialog" class="dialog-overlay" @click.self="closeAlertDialog">
+    <div
+      v-if="showAlertDialog"
+      class="dialog-overlay"
+      @click.self="closeAlertDialog"
+    >
       <div class="dialog">
         <div class="dialog-header">
-          <h2>{{ editingRule ? '编辑告警规则' : '添加告警规则' }}</h2>
+          <h2>{{ editingRule ? "编辑告警规则" : "添加告警规则" }}</h2>
           <button @click="closeAlertDialog" class="close-btn">✕</button>
         </div>
         <div class="dialog-body">
@@ -347,13 +371,13 @@
 </template>
 
 <script setup lang="ts">
-import type { ECharts } from 'echarts';
-import * as echarts from 'echarts';
-import { computed, nextTick, onMounted, onUnmounted, ref } from 'vue';
+import type { ECharts } from "echarts";
+import * as echarts from "echarts";
+import { computed, nextTick, onMounted, onUnmounted, ref } from "vue";
 
 // 响应式数据
 const loading = ref(true);
-const autoRefresh = ref(true);
+const autoRefresh = ref(false); // 默认关闭自动刷新
 const refreshInterval = 10000; // 10 秒刷新一次
 let refreshTimer: number | null = null;
 
@@ -371,18 +395,18 @@ let lockChart: ECharts | null = null;
 // 历史数据查询
 const historyChartRef = ref<HTMLElement | null>(null);
 let historyChart: ECharts | null = null;
-const selectedTimeRange = ref('30m');
-const selectedMetricType = ref('sessions');
-const customStartTime = ref('');
-const customEndTime = ref('');
+const selectedTimeRange = ref("30m");
+const selectedMetricType = ref("sessions");
+const customStartTime = ref("");
+const customEndTime = ref("");
 
 // 告警规则
 const showAlertDialog = ref(false);
 const editingRule = ref<any>(null);
 const alertForm = ref({
-  name: '',
-  metric: 'latency',
-  condition: 'gt',
+  name: "",
+  metric: "latency",
+  condition: "gt",
   threshold: 0,
   duration: 60,
   enabled: true,
@@ -396,7 +420,7 @@ interface AlertRule {
   threshold: number;
   duration: number;
   enabled: boolean;
-  status: 'normal' | 'triggered';
+  status: "normal" | "triggered";
   lastTriggered?: string;
   triggeredCount: number;
 }
@@ -440,22 +464,33 @@ const currentMetrics = computed(() => {
 
   // 从 Prometheus 指标中提取数据
   const metrics = metricsData.value;
-  
+
   // 活跃会话数
-  const sessionsMetric = metrics.find((m: any) => m.name === 'agent_active_sessions');
+  const sessionsMetric = metrics.find(
+    (m: any) => m.name === "agent_active_sessions",
+  );
   const activeSessions = sessionsMetric?.metrics?.[0]?.value || 0;
 
   // 请求总数（计算 QPS）
-  const requestsMetric = metrics.find((m: any) => m.name === 'agent_requests_total');
-  const totalRequests = requestsMetric?.metrics?.reduce((sum: number, m: any) => sum + (m.value || 0), 0) || 0;
-  
+  const requestsMetric = metrics.find(
+    (m: any) => m.name === "agent_requests_total",
+  );
+  const totalRequests =
+    requestsMetric?.metrics?.reduce(
+      (sum: number, m: any) => sum + (m.value || 0),
+      0,
+    ) || 0;
+
   // 计算 QPS（简化版，基于历史数据）
-  const qps = historyData.value.qps.length > 0 
-    ? historyData.value.qps[historyData.value.qps.length - 1] 
-    : 0;
+  const qps =
+    historyData.value.qps.length > 0
+      ? historyData.value.qps[historyData.value.qps.length - 1]
+      : 0;
 
   // 平均延迟（从直方图中计算）
-  const latencyMetric = metrics.find((m: any) => m.name === 'agent_request_duration_seconds');
+  const latencyMetric = metrics.find(
+    (m: any) => m.name === "agent_request_duration_seconds",
+  );
   let avgLatency = 0;
   if (latencyMetric?.metrics) {
     const buckets = latencyMetric.metrics.filter((m: any) => m.labels?.le);
@@ -467,7 +502,9 @@ const currentMetrics = computed(() => {
   }
 
   // 锁等待时间
-  const lockMetric = metrics.find((m: any) => m.name === 'agent_lock_wait_duration_seconds');
+  const lockMetric = metrics.find(
+    (m: any) => m.name === "agent_lock_wait_duration_seconds",
+  );
   let lockWaitTime = 0;
   if (lockMetric?.metrics) {
     const buckets = lockMetric.metrics.filter((m: any) => m.labels?.le);
@@ -478,8 +515,14 @@ const currentMetrics = computed(() => {
   }
 
   // 错误总数
-  const errorsMetric = metrics.find((m: any) => m.name === 'agent_errors_total');
-  const totalErrors = errorsMetric?.metrics?.reduce((sum: number, m: any) => sum + (m.value || 0), 0) || 0;
+  const errorsMetric = metrics.find(
+    (m: any) => m.name === "agent_errors_total",
+  );
+  const totalErrors =
+    errorsMetric?.metrics?.reduce(
+      (sum: number, m: any) => sum + (m.value || 0),
+      0,
+    ) || 0;
 
   return {
     activeSessions,
@@ -495,28 +538,28 @@ const currentMetrics = computed(() => {
 const healthStatus = computed(() => {
   if (!healthData.value) {
     return {
-      postgres: { status: 'unknown', text: '未知', error: null },
-      vectorStore: { status: 'unknown', text: '未知', error: null },
-      system: { status: 'unknown', text: '未知', error: null },
+      postgres: { status: "unknown", text: "未知", error: null },
+      vectorStore: { status: "unknown", text: "未知", error: null },
+      system: { status: "unknown", text: "未知", error: null },
     };
   }
 
   const checks = healthData.value.checks || {};
-  
+
   return {
     postgres: {
-      status: checks.postgres?.healthy ? 'healthy' : 'unhealthy',
-      text: checks.postgres?.healthy ? '正常运行' : '连接失败',
+      status: checks.postgres?.healthy ? "healthy" : "unhealthy",
+      text: checks.postgres?.healthy ? "正常运行" : "连接失败",
       error: checks.postgres?.error || null,
     },
     vectorStore: {
-      status: checks.vectorStore?.healthy ? 'healthy' : 'unhealthy',
-      text: checks.vectorStore?.healthy ? '正常运行' : '连接失败',
+      status: checks.vectorStore?.healthy ? "healthy" : "unhealthy",
+      text: checks.vectorStore?.healthy ? "正常运行" : "连接失败",
       error: checks.vectorStore?.error || null,
     },
     system: {
-      status: checks.shutdownStatus?.healthy ? 'healthy' : 'unhealthy',
-      text: checks.shutdownStatus?.healthy ? '正常运行' : '正在关闭',
+      status: checks.shutdownStatus?.healthy ? "healthy" : "unhealthy",
+      text: checks.shutdownStatus?.healthy ? "正常运行" : "正在关闭",
       error: checks.shutdownStatus?.error || null,
     },
   };
@@ -546,13 +589,13 @@ const historyStats = computed(() => {
  */
 function getHistoryDataByType(type: string): number[] {
   switch (type) {
-    case 'sessions':
+    case "sessions":
       return historyData.value.sessions;
-    case 'qps':
+    case "qps":
       return historyData.value.qps;
-    case 'latency':
+    case "latency":
       return historyData.value.latency;
-    case 'lockWait':
+    case "lockWait":
       return historyData.value.lockWait;
     default:
       return [];
@@ -563,9 +606,9 @@ function getHistoryDataByType(type: string): number[] {
  * 格式化指标值
  */
 function formatMetricValue(value: number, type: string): string {
-  if (type === 'latency' || type === 'lockWait') {
+  if (type === "latency" || type === "lockWait") {
     return `${value.toFixed(0)} ms`;
-  } else if (type === 'qps') {
+  } else if (type === "qps") {
     return value.toFixed(2);
   } else {
     return value.toFixed(0);
@@ -576,7 +619,7 @@ function formatMetricValue(value: number, type: string): string {
  * 时间范围变化处理
  */
 function onTimeRangeChange() {
-  if (selectedTimeRange.value !== 'custom') {
+  if (selectedTimeRange.value !== "custom") {
     // 非自定义时间范围，直接使用当前历史数据
     updateHistoryChart();
   }
@@ -587,13 +630,13 @@ function onTimeRangeChange() {
  */
 async function queryHistoryData() {
   if (!customStartTime.value || !customEndTime.value) {
-    alert('请选择开始时间和结束时间');
+    alert("请选择开始时间和结束时间");
     return;
   }
 
   // TODO: 实现后端历史数据查询接口
   // 目前使用当前内存中的历史数据
-  console.log('查询历史数据:', {
+  console.log("查询历史数据:", {
     start: customStartTime.value,
     end: customEndTime.value,
     metric: selectedMetricType.value,
@@ -610,80 +653,82 @@ function updateHistoryChart() {
 
   const data = getHistoryDataByType(selectedMetricType.value);
   const metricNames: Record<string, string> = {
-    sessions: '活跃会话数',
-    qps: '请求 QPS',
-    latency: '平均延迟 (ms)',
-    lockWait: '锁等待时间 (ms)',
+    sessions: "活跃会话数",
+    qps: "请求 QPS",
+    latency: "平均延迟 (ms)",
+    lockWait: "锁等待时间 (ms)",
   };
 
   historyChart.setOption({
     title: {
-      text: metricNames[selectedMetricType.value] || '指标趋势',
-      left: 'center',
+      text: metricNames[selectedMetricType.value] || "指标趋势",
+      left: "center",
       textStyle: {
-        color: '#c9d1d9',
+        color: "#c9d1d9",
         fontSize: 16,
       },
     },
     grid: {
-      left: '10%',
-      right: '5%',
-      top: '15%',
-      bottom: '15%',
+      left: "10%",
+      right: "5%",
+      top: "15%",
+      bottom: "15%",
     },
     xAxis: {
-      type: 'category',
+      type: "category",
       data: historyData.value.timestamps,
       axisLabel: {
         rotate: 45,
         fontSize: 10,
-        color: '#8b949e',
+        color: "#8b949e",
       },
       axisLine: {
         lineStyle: {
-          color: '#30363d',
+          color: "#30363d",
         },
       },
     },
     yAxis: {
-      type: 'value',
+      type: "value",
       axisLabel: {
-        color: '#8b949e',
+        color: "#8b949e",
       },
       axisLine: {
         lineStyle: {
-          color: '#30363d',
+          color: "#30363d",
         },
       },
       splitLine: {
         lineStyle: {
-          color: '#21262d',
+          color: "#21262d",
         },
       },
     },
     tooltip: {
-      trigger: 'axis',
-      backgroundColor: '#161b22',
-      borderColor: '#30363d',
+      trigger: "axis",
+      backgroundColor: "#161b22",
+      borderColor: "#30363d",
       textStyle: {
-        color: '#c9d1d9',
+        color: "#c9d1d9",
       },
     },
-    series: [{
-      data: data,
-      type: 'line',
-      smooth: true,
-      areaStyle: {
-        color: 'rgba(88, 166, 255, 0.2)',
+    series: [
+      {
+        data: data,
+        type: "line",
+        smooth: true,
+        areaStyle: {
+          color: "rgba(88, 166, 255, 0.2)",
+        },
+        lineStyle: {
+          color: "#58a6ff",
+          width: 2,
+        },
+        itemStyle: {
+          color: "#58a6ff",
+        },
       },
-      lineStyle: {
-        color: '#58a6ff',
-        width: 2,
-      },
-      itemStyle: {
-        color: '#58a6ff',
-      },
-    }],
+    ],
   });
 }
 
@@ -692,11 +737,11 @@ function updateHistoryChart() {
  */
 function getMetricLabel(metric: string): string {
   const labels: Record<string, string> = {
-    sessions: '活跃会话数',
-    qps: '请求 QPS',
-    latency: '平均延迟',
-    lockWait: '锁等待时间',
-    errors: '错误数',
+    sessions: "活跃会话数",
+    qps: "请求 QPS",
+    latency: "平均延迟",
+    lockWait: "锁等待时间",
+    errors: "错误数",
   };
   return labels[metric] || metric;
 }
@@ -706,14 +751,15 @@ function getMetricLabel(metric: string): string {
  */
 function getConditionText(rule: AlertRule): string {
   const conditions: Record<string, string> = {
-    gt: '>',
-    gte: '≥',
-    lt: '<',
-    lte: '≤',
-    eq: '=',
+    gt: ">",
+    gte: "≥",
+    lt: "<",
+    lte: "≤",
+    eq: "=",
   };
   const conditionSymbol = conditions[rule.condition] || rule.condition;
-  const unit = rule.metric === 'latency' || rule.metric === 'lockWait' ? ' ms' : '';
+  const unit =
+    rule.metric === "latency" || rule.metric === "lockWait" ? " ms" : "";
   return `${getMetricLabel(rule.metric)} ${conditionSymbol} ${rule.threshold}${unit}（持续 ${rule.duration}秒）`;
 }
 
@@ -724,15 +770,15 @@ function formatTime(timestamp: string): string {
   const date = new Date(timestamp);
   const now = new Date();
   const diff = now.getTime() - date.getTime();
-  
+
   if (diff < 60000) {
-    return '刚刚';
+    return "刚刚";
   } else if (diff < 3600000) {
     return `${Math.floor(diff / 60000)} 分钟前`;
   } else if (diff < 86400000) {
     return `${Math.floor(diff / 3600000)} 小时前`;
   } else {
-    return date.toLocaleString('zh-CN');
+    return date.toLocaleString("zh-CN");
   }
 }
 
@@ -743,9 +789,9 @@ function closeAlertDialog() {
   showAlertDialog.value = false;
   editingRule.value = null;
   alertForm.value = {
-    name: '',
-    metric: 'latency',
-    condition: 'gt',
+    name: "",
+    metric: "latency",
+    condition: "gt",
     threshold: 0,
     duration: 60,
     enabled: true,
@@ -773,7 +819,7 @@ function editAlertRule(rule: AlertRule) {
  */
 function saveAlertRule() {
   if (!alertForm.value.name || !alertForm.value.threshold) {
-    alert('请填写完整的规则信息');
+    alert("请填写完整的规则信息");
     return;
   }
 
@@ -785,7 +831,7 @@ function saveAlertRule() {
     const newRule: AlertRule = {
       id: `rule_${Date.now()}`,
       ...alertForm.value,
-      status: 'normal',
+      status: "normal",
       triggeredCount: 0,
     };
     alertRules.value.push(newRule);
@@ -800,8 +846,8 @@ function saveAlertRule() {
  * 删除告警规则
  */
 function deleteAlertRule(ruleId: string) {
-  if (confirm('确定要删除这条告警规则吗？')) {
-    alertRules.value = alertRules.value.filter(r => r.id !== ruleId);
+  if (confirm("确定要删除这条告警规则吗？")) {
+    alertRules.value = alertRules.value.filter((r) => r.id !== ruleId);
     saveAlertRulesToStorage();
   }
 }
@@ -817,19 +863,19 @@ function toggleAlertRule(rule: AlertRule) {
  * 保存告警规则到 localStorage
  */
 function saveAlertRulesToStorage() {
-  localStorage.setItem('alertRules', JSON.stringify(alertRules.value));
+  localStorage.setItem("alertRules", JSON.stringify(alertRules.value));
 }
 
 /**
  * 从 localStorage 加载告警规则
  */
 function loadAlertRulesFromStorage() {
-  const stored = localStorage.getItem('alertRules');
+  const stored = localStorage.getItem("alertRules");
   if (stored) {
     try {
       alertRules.value = JSON.parse(stored);
     } catch (error) {
-      console.error('加载告警规则失败:', error);
+      console.error("加载告警规则失败:", error);
     }
   }
 }
@@ -846,38 +892,38 @@ function checkAlertRules() {
     errors: currentMetrics.value.totalErrors,
   };
 
-  alertRules.value.forEach(rule => {
+  alertRules.value.forEach((rule) => {
     if (!rule.enabled) return;
 
     const metricValue = metrics[rule.metric as keyof typeof metrics];
     let triggered = false;
 
     switch (rule.condition) {
-      case 'gt':
+      case "gt":
         triggered = metricValue > rule.threshold;
         break;
-      case 'gte':
+      case "gte":
         triggered = metricValue >= rule.threshold;
         break;
-      case 'lt':
+      case "lt":
         triggered = metricValue < rule.threshold;
         break;
-      case 'lte':
+      case "lte":
         triggered = metricValue <= rule.threshold;
         break;
-      case 'eq':
+      case "eq":
         triggered = metricValue === rule.threshold;
         break;
     }
 
     if (triggered) {
       rule.triggeredCount++;
-      
+
       // 简化版：立即触发告警（实际应该检查持续时间）
-      if (rule.status !== 'triggered') {
-        rule.status = 'triggered';
+      if (rule.status !== "triggered") {
+        rule.status = "triggered";
         rule.lastTriggered = new Date().toISOString();
-        
+
         // 添加到告警历史
         const alert: AlertHistoryItem = {
           id: `alert_${Date.now()}`,
@@ -887,18 +933,18 @@ function checkAlertRules() {
           timestamp: new Date().toISOString(),
         };
         alertHistory.value.unshift(alert);
-        
+
         // 只保留最近 50 条历史
         if (alertHistory.value.length > 50) {
           alertHistory.value = alertHistory.value.slice(0, 50);
         }
-        
+
         // 保存到 localStorage
         saveAlertHistoryToStorage();
       }
     } else {
       rule.triggeredCount = 0;
-      rule.status = 'normal';
+      rule.status = "normal";
     }
   });
 }
@@ -907,19 +953,19 @@ function checkAlertRules() {
  * 保存告警历史到 localStorage
  */
 function saveAlertHistoryToStorage() {
-  localStorage.setItem('alertHistory', JSON.stringify(alertHistory.value));
+  localStorage.setItem("alertHistory", JSON.stringify(alertHistory.value));
 }
 
 /**
  * 从 localStorage 加载告警历史
  */
 function loadAlertHistoryFromStorage() {
-  const stored = localStorage.getItem('alertHistory');
+  const stored = localStorage.getItem("alertHistory");
   if (stored) {
     try {
       alertHistory.value = JSON.parse(stored);
     } catch (error) {
-      console.error('加载告警历史失败:', error);
+      console.error("加载告警历史失败:", error);
     }
   }
 }
@@ -929,17 +975,17 @@ function loadAlertHistoryFromStorage() {
  */
 async function fetchMetrics() {
   try {
-    const response = await fetch('/api/metrics/json');
+    const response = await fetch("/api/metrics/json");
     if (!response.ok) {
       throw new Error(`HTTP ${response.status}`);
     }
     const data = await response.json();
-    if (data.status === 'success') {
+    if (data.status === "success") {
       metricsData.value = data.data;
       updateHistoryData();
     }
   } catch (error: any) {
-    console.error('获取指标数据失败:', error);
+    console.error("获取指标数据失败:", error);
   }
 }
 
@@ -948,11 +994,11 @@ async function fetchMetrics() {
  */
 async function fetchHealth() {
   try {
-    const response = await fetch('/api/health/readiness');
+    const response = await fetch("/api/health/readiness");
     const data = await response.json();
     healthData.value = data;
   } catch (error: any) {
-    console.error('获取健康状态失败:', error);
+    console.error("获取健康状态失败:", error);
   }
 }
 
@@ -973,30 +1019,42 @@ async function refreshData() {
  */
 function updateHistoryData() {
   const now = new Date();
-  const timeStr = `${now.getHours().toString().padStart(2, '0')}:${now.getMinutes().toString().padStart(2, '0')}:${now.getSeconds().toString().padStart(2, '0')}`;
-  
+  const timeStr = `${now.getHours().toString().padStart(2, "0")}:${now.getMinutes().toString().padStart(2, "0")}:${now.getSeconds().toString().padStart(2, "0")}`;
+
   historyData.value.timestamps.push(timeStr);
   historyData.value.sessions.push(currentMetrics.value.activeSessions);
-  
+
   // 计算 QPS（基于请求总数的变化）
-  const requestsMetric = metricsData.value?.find((m: any) => m.name === 'agent_requests_total');
-  const totalRequests = requestsMetric?.metrics?.reduce((sum: number, m: any) => sum + (m.value || 0), 0) || 0;
-  
+  const requestsMetric = metricsData.value?.find(
+    (m: any) => m.name === "agent_requests_total",
+  );
+  const totalRequests =
+    requestsMetric?.metrics?.reduce(
+      (sum: number, m: any) => sum + (m.value || 0),
+      0,
+    ) || 0;
+
   if (historyData.value.qps.length > 0) {
-    const lastTotal = historyData.value.qps[historyData.value.qps.length - 1] * (refreshInterval / 1000);
-    const qps = Math.max(0, (totalRequests - lastTotal) / (refreshInterval / 1000));
+    const lastTotal =
+      historyData.value.qps[historyData.value.qps.length - 1] *
+      (refreshInterval / 1000);
+    const qps = Math.max(
+      0,
+      (totalRequests - lastTotal) / (refreshInterval / 1000),
+    );
     historyData.value.qps.push(qps);
   } else {
     historyData.value.qps.push(0);
   }
-  
+
   historyData.value.latency.push(currentMetrics.value.avgLatency);
   historyData.value.lockWait.push(currentMetrics.value.lockWaitTime);
 
   // 只保留最近 30 个数据点
   const maxPoints = 30;
   if (historyData.value.timestamps.length > maxPoints) {
-    historyData.value.timestamps = historyData.value.timestamps.slice(-maxPoints);
+    historyData.value.timestamps =
+      historyData.value.timestamps.slice(-maxPoints);
     historyData.value.sessions = historyData.value.sessions.slice(-maxPoints);
     historyData.value.qps = historyData.value.qps.slice(-maxPoints);
     historyData.value.latency = historyData.value.latency.slice(-maxPoints);
@@ -1005,7 +1063,7 @@ function updateHistoryData() {
 
   // 更新图表
   updateCharts();
-  
+
   // 检查告警规则
   checkAlertRules();
 }
@@ -1040,13 +1098,13 @@ function initCharts() {
 function updateCharts() {
   const commonOption = {
     grid: {
-      left: '10%',
-      right: '5%',
-      top: '10%',
-      bottom: '15%',
+      left: "10%",
+      right: "5%",
+      top: "10%",
+      bottom: "15%",
     },
     xAxis: {
-      type: 'category',
+      type: "category",
       data: historyData.value.timestamps,
       axisLabel: {
         rotate: 45,
@@ -1054,10 +1112,10 @@ function updateCharts() {
       },
     },
     yAxis: {
-      type: 'value',
+      type: "value",
     },
     tooltip: {
-      trigger: 'axis',
+      trigger: "axis",
     },
   };
 
@@ -1065,20 +1123,22 @@ function updateCharts() {
   if (sessionsChart) {
     sessionsChart.setOption({
       ...commonOption,
-      series: [{
-        data: historyData.value.sessions,
-        type: 'line',
-        smooth: true,
-        areaStyle: {
-          color: 'rgba(88, 166, 255, 0.2)',
+      series: [
+        {
+          data: historyData.value.sessions,
+          type: "line",
+          smooth: true,
+          areaStyle: {
+            color: "rgba(88, 166, 255, 0.2)",
+          },
+          lineStyle: {
+            color: "#58a6ff",
+          },
+          itemStyle: {
+            color: "#58a6ff",
+          },
         },
-        lineStyle: {
-          color: '#58a6ff',
-        },
-        itemStyle: {
-          color: '#58a6ff',
-        },
-      }],
+      ],
     });
   }
 
@@ -1086,20 +1146,22 @@ function updateCharts() {
   if (qpsChart) {
     qpsChart.setOption({
       ...commonOption,
-      series: [{
-        data: historyData.value.qps,
-        type: 'line',
-        smooth: true,
-        areaStyle: {
-          color: 'rgba(63, 185, 80, 0.2)',
+      series: [
+        {
+          data: historyData.value.qps,
+          type: "line",
+          smooth: true,
+          areaStyle: {
+            color: "rgba(63, 185, 80, 0.2)",
+          },
+          lineStyle: {
+            color: "#3fb950",
+          },
+          itemStyle: {
+            color: "#3fb950",
+          },
         },
-        lineStyle: {
-          color: '#3fb950',
-        },
-        itemStyle: {
-          color: '#3fb950',
-        },
-      }],
+      ],
     });
   }
 
@@ -1108,23 +1170,25 @@ function updateCharts() {
     latencyChart.setOption({
       ...commonOption,
       yAxis: {
-        type: 'value',
-        name: 'ms',
+        type: "value",
+        name: "ms",
       },
-      series: [{
-        data: historyData.value.latency,
-        type: 'line',
-        smooth: true,
-        areaStyle: {
-          color: 'rgba(210, 153, 34, 0.2)',
+      series: [
+        {
+          data: historyData.value.latency,
+          type: "line",
+          smooth: true,
+          areaStyle: {
+            color: "rgba(210, 153, 34, 0.2)",
+          },
+          lineStyle: {
+            color: "#d29922",
+          },
+          itemStyle: {
+            color: "#d29922",
+          },
         },
-        lineStyle: {
-          color: '#d29922',
-        },
-        itemStyle: {
-          color: '#d29922',
-        },
-      }],
+      ],
     });
   }
 
@@ -1133,23 +1197,25 @@ function updateCharts() {
     lockChart.setOption({
       ...commonOption,
       yAxis: {
-        type: 'value',
-        name: 'ms',
+        type: "value",
+        name: "ms",
       },
-      series: [{
-        data: historyData.value.lockWait,
-        type: 'line',
-        smooth: true,
-        areaStyle: {
-          color: 'rgba(248, 81, 73, 0.2)',
+      series: [
+        {
+          data: historyData.value.lockWait,
+          type: "line",
+          smooth: true,
+          areaStyle: {
+            color: "rgba(248, 81, 73, 0.2)",
+          },
+          lineStyle: {
+            color: "#f85149",
+          },
+          itemStyle: {
+            color: "#f85149",
+          },
         },
-        lineStyle: {
-          color: '#f85149',
-        },
-        itemStyle: {
-          color: '#f85149',
-        },
-      }],
+      ],
     });
   }
 }
@@ -1179,7 +1245,7 @@ function stopAutoRefresh() {
 }
 
 // 监听自动刷新开关
-import { watch } from 'vue';
+import { watch } from "vue";
 watch(autoRefresh, (newValue) => {
   if (newValue) {
     startAutoRefresh();
@@ -1198,14 +1264,15 @@ onMounted(async () => {
   // 加载告警规则和历史
   loadAlertRulesFromStorage();
   loadAlertHistoryFromStorage();
-  
+
   await refreshData();
   await nextTick();
   initCharts();
-  startAutoRefresh();
+  // 不再自动启动定时刷新，改为手动刷新
+  // startAutoRefresh();
 
   // 监听窗口大小变化，调整图表大小
-  window.addEventListener('resize', () => {
+  window.addEventListener("resize", () => {
     sessionsChart?.resize();
     qpsChart?.resize();
     latencyChart?.resize();
@@ -1216,7 +1283,7 @@ onMounted(async () => {
 
 onUnmounted(() => {
   stopAutoRefresh();
-  
+
   // 销毁图表实例
   sessionsChart?.dispose();
   qpsChart?.dispose();

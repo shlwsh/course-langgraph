@@ -1,152 +1,142 @@
-# 数据库备份恢复快速参考
+# 数据库备份快速参考
 
-## 快速命令
+## 备份命令
 
-### 备份数据库
+### 跨平台（推荐）
+
 ```bash
-cd database
-./backup.sh
+# 创建备份（自动清理旧备份）
+bun run backup
 ```
 
-### 恢复数据库
+**注意**：每次备份会自动清理所有旧备份文件，只保留最新的备份。
+
+### 平台特定
+
+**Linux/Mac:**
+
 ```bash
-cd database
-./restore.sh
+cd database && ./backup.sh
 ```
 
-### 手动备份（一行命令）
-```bash
-PGPASSWORD=postgres pg_dump -h localhost -U postgres -d personnel_db -F c -f personnel_db_$(date +%Y%m%d).dump
+**Windows CMD:**
+
+```cmd
+cd database && backup.bat
 ```
 
-### 手动恢复（一行命令）
+## 恢复命令
+
+### 自动恢复脚本
+
+**Linux/Mac:**
+
 ```bash
-PGPASSWORD=postgres pg_restore -h localhost -U postgres -d personnel_db personnel_db_backup_20260203_100325.dump
+cd database && ./restore.sh
 ```
 
-## 常用操作
+**Windows PowerShell:**
 
-### 查看备份内容
-```bash
-pg_restore -l personnel_db_backup_20260203_100325.dump | less
+```powershell
+cd database && .\restore.ps1
 ```
 
-### 只恢复特定表
-```bash
-PGPASSWORD=postgres pg_restore -h localhost -U postgres -d personnel_db -t trace_events personnel_db_backup_20260203_100325.dump
+**Windows CMD:**
+
+```cmd
+cd database && restore.bat
 ```
 
-### 恢复到新数据库
+恢复脚本会自动使用当前目录下的最新备份文件。
+
+### 手动恢复
+
+**二进制格式（推荐）:**
+
 ```bash
-PGPASSWORD=postgres createdb -h localhost -U postgres personnel_db_test
-PGPASSWORD=postgres pg_restore -h localhost -U postgres -d personnel_db_test personnel_db_backup_20260203_100325.dump
+pg_restore -h localhost -U postgres -d personnel_db database/personnel_db_backup_YYYYMMDD_HHMMSS.dump
 ```
 
-### 导出单个表
-```bash
-PGPASSWORD=postgres pg_dump -h localhost -U postgres -d personnel_db -t trace_events -f trace_events.sql
-```
+**SQL 格式:**
 
-### 查看数据库大小
 ```bash
-PGPASSWORD=postgres psql -h localhost -U postgres -d personnel_db -c "SELECT pg_size_pretty(pg_database_size('personnel_db'));"
-```
-
-### 查看表大小
-```bash
-PGPASSWORD=postgres psql -h localhost -U postgres -d personnel_db -c "SELECT schemaname, tablename, pg_size_pretty(pg_total_relation_size(schemaname||'.'||tablename)) AS size FROM pg_tables WHERE schemaname='public' ORDER BY pg_total_relation_size(schemaname||'.'||tablename) DESC LIMIT 10;"
+psql -h localhost -U postgres -d personnel_db -f database/personnel_db_backup_YYYYMMDD_HHMMSS.sql
 ```
 
 ## 环境变量
 
-可以通过环境变量自定义配置：
-
 ```bash
+# Linux/Mac
 export DB_HOST=localhost
 export DB_PORT=5432
 export DB_USER=postgres
 export DB_PASSWORD=postgres
 export DB_NAME=personnel_db
 
-./backup.sh
+# Windows CMD
+set DB_HOST=localhost
+set DB_PASSWORD=mypassword
+
+# Windows PowerShell
+$env:DB_HOST="localhost"
+$env:DB_PASSWORD="mypassword"
 ```
 
-## 定时备份
+## 常用操作
 
-### 使用 cron（Linux/macOS）
+### 查看备份内容
+
 ```bash
-# 编辑 crontab
-crontab -e
-
-# 添加每天凌晨 2 点备份
-0 2 * * * cd /path/to/project/database && ./backup.sh >> backup.log 2>&1
+pg_restore -l database/personnel_db_backup_YYYYMMDD_HHMMSS.dump
 ```
 
-### 使用 launchd（macOS）
-创建 `~/Library/LaunchAgents/com.myapp.backup.plist`：
-```xml
-<?xml version="1.0" encoding="UTF-8"?>
-<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
-<plist version="1.0">
-<dict>
-    <key>Label</key>
-    <string>com.myapp.backup</string>
-    <key>ProgramArguments</key>
-    <array>
-        <string>/path/to/project/database/backup.sh</string>
-    </array>
-    <key>StartCalendarInterval</key>
-    <dict>
-        <key>Hour</key>
-        <integer>2</integer>
-        <key>Minute</key>
-        <integer>0</integer>
-    </dict>
-</dict>
-</plist>
-```
+### 只恢复特定表
 
-加载任务：
 ```bash
-launchctl load ~/Library/LaunchAgents/com.myapp.backup.plist
+pg_restore -h localhost -U postgres -d personnel_db -t table_name backup.dump
+```
+
+### 只恢复表结构
+
+```bash
+pg_restore -h localhost -U postgres -d personnel_db -s backup.dump
+```
+
+### 只恢复数据
+
+```bash
+pg_restore -h localhost -U postgres -d personnel_db -a backup.dump
 ```
 
 ## 故障排查
 
-### 连接被拒绝
-```bash
-# 检查 PostgreSQL 是否运行
-pg_isready -h localhost -p 5432
+### 连接失败
 
-# 检查监听地址
-PGPASSWORD=postgres psql -h localhost -U postgres -c "SHOW listen_addresses;"
-```
+- 检查 PostgreSQL 服务是否运行
+- 验证连接参数是否正确
+- 确认防火墙设置
 
 ### 权限错误
+
 ```bash
-# 使用 --no-owner --no-privileges 选项
-PGPASSWORD=postgres pg_restore -h localhost -U postgres -d personnel_db --no-owner --no-privileges personnel_db_backup_20260203_100325.dump
+# 使用 --no-owner 和 --no-privileges 选项
+pg_restore -h localhost -U postgres -d personnel_db --no-owner --no-privileges backup.dump
 ```
 
-### 磁盘空间不足
-```bash
-# 检查磁盘空间
-df -h
+### 对象已存在
 
-# 清理旧备份
-find database -name "*.dump" -mtime +7 -delete
+```bash
+# 使用 -c 选项清理现有对象
+pg_restore -h localhost -U postgres -d personnel_db -c backup.dump
 ```
 
-## 备份策略建议
+## 备份策略
 
-- **每日备份**: 保留最近 7 天
-- **每周备份**: 保留最近 4 周
-- **每月备份**: 保留最近 12 个月
-- **异地备份**: 定期将备份复制到其他服务器或云存储
+- **自动清理**：每次备份自动清理旧文件，保持目录整洁
+- **单一备份**：只保留最新的备份文件（.dump 和 .sql 两种格式）
+- **异地备份**：建议定期将备份文件复制到其他位置
+- **版本控制**：重要变更前建议手动复制备份文件到其他目录
 
-## 相关文件
+## 更多信息
 
-- `README.md` - 详细文档
-- `backup.sh` - 备份脚本
-- `restore.sh` - 恢复脚本
-- `.gitignore` - Git 忽略规则
+详细文档请参考: [database/README.md](./README.md)
