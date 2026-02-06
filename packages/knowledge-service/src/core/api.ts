@@ -416,7 +416,7 @@ knowledgeApi.get("/datasets/:datasetId/documents", async (c: Context) => {
 /**
  * 上传文档
  * POST /api/datasets/:datasetId/documents
- * 
+ *
  * 支持的表单字段：
  * - files: 文件列表（必需）
  * - checksums: 文件校验和列表（可选，JSON 数组格式）
@@ -464,10 +464,12 @@ knowledgeApi.post("/datasets/:datasetId/documents", async (c: Context) => {
 
     // 解析客户端提供的校验和
     let checksums: Record<string, string> = {};
-    if (checksumsStr && typeof checksumsStr === 'string') {
+    if (checksumsStr && typeof checksumsStr === "string") {
       try {
         checksums = JSON.parse(checksumsStr);
-        logger.info("收到客户端校验和", { count: Object.keys(checksums).length });
+        logger.info("收到客户端校验和", {
+          count: Object.keys(checksums).length,
+        });
       } catch (error) {
         logger.warn("解析校验和失败", { error });
       }
@@ -744,9 +746,9 @@ knowledgeApi.get("/documents/:id/download", async (c: Context) => {
 
     try {
       const fileBuffer = readFileSync(filePath);
-      
+
       // 计算文件哈希并与数据库中的哈希对比
-      const fileHash = createHash('sha256').update(fileBuffer).digest('hex');
+      const fileHash = createHash("sha256").update(fileBuffer).digest("hex");
       if (fileHash !== document.contentHash) {
         logger.error("文件哈希不匹配", {
           id,
@@ -1026,7 +1028,7 @@ knowledgeApi.post("/search/stream", async (c: Context) => {
             data: JSON.stringify(event.data),
             id: String(Date.now()),
           });
-          
+
           // 保存最终结果用于 LLM 处理
           if (event.type === "complete" && event.data.results) {
             finalResults = event.data.results;
@@ -1035,9 +1037,13 @@ knowledgeApi.post("/search/stream", async (c: Context) => {
 
         // 如果启用 LLM 处理且有结果
         if (options?.enableLLMProcessing && finalResults.length > 0) {
-          const { streamProcessSearchResults } = await import("./llm-processor");
-          
-          for await (const llmEvent of streamProcessSearchResults(query, finalResults)) {
+          const { streamProcessSearchResults } =
+            await import("./llm-processor");
+
+          for await (const llmEvent of streamProcessSearchResults(
+            query,
+            finalResults,
+          )) {
             await stream.writeSSE({
               event: llmEvent.type,
               data: JSON.stringify(llmEvent.data),
@@ -1367,6 +1373,8 @@ knowledgeApi.post("/knowledge/answer/stream", async (c: Context) => {
 /**
  * 获取文档验证结果
  * GET /api/knowledge/documents/:id/validation
+ *
+ * 注意：此功能尚未完全实现，验证信息未存储到数据库
  */
 knowledgeApi.get("/knowledge/documents/:id/validation", async (c: Context) => {
   try {
@@ -1387,35 +1395,21 @@ knowledgeApi.get("/knowledge/documents/:id/validation", async (c: Context) => {
       );
     }
 
-    // 检查验证状态
-    if (!document.verification_status) {
-      return c.json({
-        success: true,
-        data: {
-          documentId: id,
-          filename: document.original_filename,
-          verificationStatus: "pending",
-          message: "文档尚未验证",
-        },
-      });
-    }
-
-    // 返回验证结果
+    // 返回基本信息（验证功能待实现）
     return c.json({
       success: true,
       data: {
         documentId: id,
-        filename: document.original_filename,
-        verificationStatus: document.verification_status,
-        verificationResult: document.verification_result,
-        processingStatus: document.processing_status,
+        filename: document.originalFilename,
+        processingStatus: document.processingStatus,
         metadata: {
-          fileSize: document.file_size,
-          fileType: document.file_type,
-          chunkCount: document.chunk_count,
-          createdAt: document.created_at,
-          updatedAt: document.updated_at,
+          fileSize: document.fileSize,
+          fileType: document.fileType,
+          chunkCount: document.chunkCount,
+          createdAt: document.createdAt,
+          processedAt: document.processedAt,
         },
+        message: "文档验证功能待实现",
       },
     });
   } catch (error: any) {
