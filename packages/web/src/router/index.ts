@@ -33,6 +33,18 @@ const routes = [
     component: () => import("../views/DocumentPreviewView.vue"),
   },
   { path: "/skills", component: () => import("../views/SkillManagement.vue") },
+  {
+    path: "/skills/:id",
+    name: "SkillDetail",
+    component: () => import("../views/SkillDetailView.vue"),
+    meta: { title: "技能详情" },
+  },
+  {
+    path: "/skills/editor/:id",
+    name: "SkillEditor",
+    component: () => import("../views/SkillEditor.vue"),
+    meta: { title: "技能编辑器" },
+  },
   { path: "/logs", component: () => import("../views/TraceLogs.vue") },
   {
     path: "/sessions",

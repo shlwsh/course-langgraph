@@ -11,7 +11,12 @@
       </div>
       
       <div class="toolbar-actions">
-        <button @click="showImportDialog = true" class="btn-action btn-primary">
+        <button @click="showCreateDialog = true" class="btn-action btn-primary">
+          <Plus :size="18" />
+          <span>新建技能</span>
+        </button>
+        
+        <button @click="showImportDialog = true" class="btn-action">
           <FolderInput :size="18" />
           <span>导入技能</span>
         </button>
@@ -117,6 +122,7 @@
             v-for="skill in skills"
             :key="skill.id"
             class="skill-card"
+            @click="viewSkillDetail(skill)"
           >
             <div class="skill-header">
               <div class="skill-icon">
@@ -151,7 +157,7 @@
                 </span>
               </div>
               
-              <div class="skill-actions">
+              <div class="skill-actions" @click.stop>
                 <button @click="editSkill(skill)" class="btn-icon" title="编辑">
                   <Edit2 :size="16" />
                 </button>
@@ -388,6 +394,12 @@
         </div>
       </div>
     </transition>
+    
+    <!-- 创建技能对话框 -->
+    <SkillCreateDialog
+      v-model="showCreateDialog"
+      @create="handleCreateSkill"
+    />
   </div>
 </template>
 
@@ -401,6 +413,7 @@ import {
     FileSearch,
     FolderInput,
     Loader,
+    Plus,
     RefreshCw,
     Save,
     Search,
@@ -410,8 +423,10 @@ import {
     Zap
 } from 'lucide-vue-next';
 import { computed, onMounted, ref, watch } from 'vue';
+import { useRouter } from 'vue-router';
 import { useSkillStore } from '../stores/skillStore';
 import { storeToRefs } from 'pinia';
+import SkillCreateDialog from '../components/SkillCreateDialog.vue';
 
 interface ImportStats {
   totalFolders: number;
@@ -437,8 +452,12 @@ interface ImportResult {
 const skillStore = useSkillStore();
 const { skills, loading, currentPage, totalPages, totalSkills: totalSkillsCount } = storeToRefs(skillStore);
 
+// 使用 Router
+const router = useRouter();
+
 // 本地状态
 const searchQuery = ref('');
+const showCreateDialog = ref(false);
 const showImportDialog = ref(false);
 const showEditDialog = ref(false);
 const showImportResultDialog = ref(false);
@@ -518,6 +537,29 @@ onMounted(() => {
   loadSkills();
   loadStats();
 });
+
+/**
+ * 处理创建技能
+ */
+async function handleCreateSkill(data: any) {
+  try {
+    // 这里可以调用后端 API 创建技能
+    // 暂时直接跳转到编辑页面
+    showCreateDialog.value = false;
+    
+    // 根据创建方式跳转到不同的编辑模式
+    router.push({
+      path: `/skills/editor/${data.id}`,
+      query: {
+        mode: data.method,
+        name: data.name,
+        description: data.description
+      }
+    });
+  } catch (error: any) {
+    alert('创建技能失败: ' + error.message);
+  }
+}
 
 /**
  * 加载技能列表
@@ -667,17 +709,30 @@ async function executeImport() {
 }
 
 /**
+ * 查看技能详情
+ */
+function viewSkillDetail(skill: any) {
+  router.push({
+    path: `/skills/${skill.id}`,
+    query: {
+      name: skill.name,
+      description: skill.description
+    }
+  });
+}
+
+/**
  * 编辑技能
  */
 function editSkill(skill: any) {
-  editForm.value = {
-    id: skill.id,
-    name: skill.name,
-    description: skill.description || '',
-    scriptPath: skill.scriptPath || '',
-    metadata: skill.metadata || {}
-  };
-  showEditDialog.value = true;
+  router.push({
+    path: `/skills/editor/${skill.id}`,
+    query: {
+      mode: 'text-editor',
+      name: skill.name,
+      description: skill.description
+    }
+  });
 }
 
 /**

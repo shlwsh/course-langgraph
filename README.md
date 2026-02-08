@@ -349,6 +349,8 @@ bun run clean
 
 ## 🧩 Skills 技能系统
 
+### 技能结构
+
 在 `skills/` 目录下创建新技能：
 
 ```
@@ -356,8 +358,11 @@ skills/my-skill/
 ├── SKILL.md              # 技能定义（必需）
 ├── scripts/
 │   └── process.ts        # 执行脚本
-└── examples/
-    └── usage.md          # 使用示例
+├── examples/
+│   └── usage.md          # 使用示例
+└── .versions/            # 版本快照（自动生成）
+    ├── v1.json
+    └── v2.json
 ```
 
 **SKILL.md 格式**：
@@ -365,6 +370,16 @@ skills/my-skill/
 ---
 name: "技能名称"
 description: "技能描述"
+version: "1.0.0"
+author: "作者名"
+parameters:
+  - name: 参数名
+    type: 类型
+    description: 描述
+    required: true/false
+returns:
+  type: 返回类型
+  description: 返回值描述
 ---
 
 ## 功能说明
@@ -372,6 +387,32 @@ description: "技能描述"
 ```
 
 服务重启后自动加载新技能。
+
+### Skill 可视化管理系统 ⭐ 新增
+
+**核心功能**：
+- ✅ **可视化管理界面**：列表查看、详情展示、搜索过滤
+- ✅ **双模式编辑**：文本编辑器（Monaco Editor）+ Workflow 可视化设计器（Vue Flow）
+- ✅ **AI 智能辅助**：AI 生成 Skill、AI 代码分析和改进建议
+- ✅ **版本管理**：自动版本快照、版本对比、版本回滚
+- ✅ **导入导出**：ZIP 打包导出、拖拽导入、冲突处理
+- ✅ **实时验证**：YAML 格式验证、TypeScript 语法检查
+- ✅ **测试功能**：参数表单自动生成、结果展示、测试历史
+
+**技术特性**：
+- 支持双 AI 提供商（DashScope + Ollama）
+- Workflow 与代码智能转换
+- 完整的错误处理和日志系统
+- 高性能缓存和优化策略
+
+**访问地址**：
+- 管理界面：http://localhost:8911/skills
+- API 端点：http://localhost:8910/api/skills
+
+**相关文档**：
+- [Skill 可视化管理系统 P1 完成报告](./docs/20260208/SKILL_VISUAL_MANAGEMENT_P1_COMPLETE.md)
+- [AI 服务集成文档](./docs/20260208/AI_SERVICE_INTEGRATION.md)
+- [Workflow 设计器使用指南](./docs/20260208/WORKFLOW_DESIGNER_GUIDE.md)
 
 ---
 

@@ -76,14 +76,25 @@
           <div v-if="currentStep === 2" class="step-content">
             <div class="creation-methods">
               <div
-                :class="['method-card', { selected: form.method === 'blank' }]"
-                @click="form.method = 'blank'"
+                :class="['method-card', { selected: form.method === 'text-editor' }]"
+                @click="form.method = 'text-editor'"
               >
                 <div class="method-icon">
                   <FileText :size="32" />
                 </div>
-                <h3>空白创建</h3>
-                <p>从零开始创建一个新技能</p>
+                <h3>文本编辑器</h3>
+                <p>使用代码编辑器创建技能</p>
+              </div>
+
+              <div
+                :class="['method-card', { selected: form.method === 'workflow' }]"
+                @click="form.method = 'workflow'"
+              >
+                <div class="method-icon">
+                  <Workflow :size="32" />
+                </div>
+                <h3>Workflow 设计器</h3>
+                <p>通过可视化方式设计技能流程</p>
               </div>
 
               <div
@@ -95,6 +106,17 @@
                 </div>
                 <h3>从模板创建</h3>
                 <p>使用预定义的模板快速创建</p>
+              </div>
+
+              <div
+                :class="['method-card', { selected: form.method === 'ai' }]"
+                @click="form.method = 'ai'"
+              >
+                <div class="method-icon">
+                  <Sparkles :size="32" />
+                </div>
+                <h3>AI 生成</h3>
+                <p>通过 AI 智能生成技能代码</p>
               </div>
             </div>
 
@@ -138,7 +160,7 @@
                 </div>
                 <div class="info-item">
                   <span class="info-label">创建方式:</span>
-                  <span>{{ form.method === 'blank' ? '空白创建' : '从模板创建' }}</span>
+                  <span>{{ getMethodLabel(form.method) }}</span>
                 </div>
                 <div v-if="form.method === 'template'" class="info-item">
                   <span class="info-label">模板:</span>
@@ -146,18 +168,20 @@
                 </div>
               </div>
 
-              <div class="preview-files">
-                <h4>将创建以下文件:</h4>
-                <div class="file-list">
-                  <div class="file-item">
-                    <FileText :size="16" />
-                    <span>{{ form.id }}/SKILL.md</span>
-                  </div>
-                  <div class="file-item">
-                    <Code :size="16" />
-                    <span>{{ form.id }}/scripts/process.ts</span>
-                  </div>
-                </div>
+              <div class="preview-description">
+                <h4>下一步操作:</h4>
+                <p v-if="form.method === 'text-editor'">
+                  创建后将跳转到文本编辑器，您可以使用 Monaco Editor 编写技能代码。
+                </p>
+                <p v-else-if="form.method === 'workflow'">
+                  创建后将跳转到 Workflow 设计器，您可以通过可视化方式设计技能流程。
+                </p>
+                <p v-else-if="form.method === 'template'">
+                  创建后将基于选择的模板生成技能文件，您可以在编辑器中进一步修改。
+                </p>
+                <p v-else-if="form.method === 'ai'">
+                  创建后将使用 AI 智能生成技能代码，您可以在编辑器中查看和修改生成的代码。
+                </p>
               </div>
             </div>
           </div>
@@ -204,6 +228,8 @@ import {
   FileCode,
   FileText,
   Plus,
+  Sparkles,
+  Workflow,
   X
 } from 'lucide-vue-next';
 import { computed, ref, watch } from 'vue';
@@ -234,7 +260,7 @@ interface CreateSkillData {
   id: string;
   name: string;
   description: string;
-  method: 'blank' | 'template';
+  method: 'text-editor' | 'workflow' | 'template' | 'ai';
   templateId?: string;
 }
 
@@ -257,7 +283,7 @@ const form = ref<CreateSkillData>({
   id: '',
   name: '',
   description: '',
-  method: 'blank',
+  method: 'text-editor',
   templateId: undefined
 });
 
@@ -366,6 +392,19 @@ function handleClose() {
 }
 
 /**
+ * 获取创建方式标签
+ */
+function getMethodLabel(method: string): string {
+  const labels: Record<string, string> = {
+    'text-editor': '文本编辑器',
+    'workflow': 'Workflow 设计器',
+    'template': '从模板创建',
+    'ai': 'AI 生成'
+  };
+  return labels[method] || method;
+}
+
+/**
  * 重置表单
  */
 function resetForm() {
@@ -374,7 +413,7 @@ function resetForm() {
     id: '',
     name: '',
     description: '',
-    method: 'blank',
+    method: 'text-editor',
     templateId: undefined
   };
   idError.value = '';
@@ -737,29 +776,24 @@ watch(() => emit, (show) => {
   color: var(--accent-blue);
 }
 
-.preview-files h4 {
+.preview-description {
+  padding: 1rem;
+  background: rgba(59, 130, 246, 0.05);
+  border: 1px solid rgba(59, 130, 246, 0.2);
+  border-radius: 8px;
+}
+
+.preview-description h4 {
   margin: 0 0 0.75rem 0;
   font-size: 0.875rem;
   color: var(--text-primary);
 }
 
-.file-list {
-  display: flex;
-  flex-direction: column;
-  gap: 0.5rem;
-}
-
-.file-item {
-  display: flex;
-  align-items: center;
-  gap: 0.5rem;
-  padding: 0.75rem;
-  background: var(--bg-primary);
-  border: 1px solid var(--border);
-  border-radius: 6px;
+.preview-description p {
+  margin: 0;
   font-size: 0.875rem;
-  font-family: monospace;
   color: var(--text-secondary);
+  line-height: 1.6;
 }
 
 /* 按钮 */
