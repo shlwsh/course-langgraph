@@ -102,7 +102,8 @@ export interface ImproveSkillResponse {
 export interface AIServiceStatus {
   available: boolean;
   config: {
-    ollamaUrl: string;
+    provider: 'ollama' | 'dashscope';
+    baseUrl: string;
     model: string;
     temperature: number;
   };

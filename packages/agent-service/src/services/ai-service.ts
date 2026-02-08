@@ -11,7 +11,9 @@ const AI_SERVICE_LOGGER_PREFIX = '[AI服务]';
  * AI 服务配置
  */
 interface AIServiceConfig {
-  ollamaUrl: string;
+  provider: 'ollama' | 'dashscope';
+  baseUrl: string;
+  apiKey?: string;
   model: string;
   temperature: number;
   timeout: number;
@@ -130,8 +132,15 @@ export class AIService {
   private config: AIServiceConfig;
 
   constructor(config?: Partial<AIServiceConfig>) {
+    // 根据环境变量决定使用哪个 AI 服务提供商
+    const provider = process.env.DASHSCOPE_API_KEY ? 'dashscope' : 'ollama';
+    
     this.config = {
-      ollamaUrl: process.env.OLLAMA_BASE_URL || 'http://localhost:11434',
+      provider,
+      baseUrl: provider === 'dashscope' 
+        ? (process.env.DASHSCOPE_BASE_URL || 'https://dashscope.aliyuncs.com/compatible-mode/v1')
+        : (process.env.OLLAMA_BASE_URL || 'http://localhost:11434'),
+      apiKey: process.env.DASHSCOPE_API_KEY,
       model: process.env.DASHSCOPE_MODEL || 'qwen2.5-coder:7b',
       temperature: parseFloat(process.env.LLM_TEMPERATURE || '0.7'),
       timeout: 90000, // 90 秒超时
@@ -140,7 +149,8 @@ export class AIService {
     };
 
     logger.info(`${AI_SERVICE_LOGGER_PREFIX} AI 服务初始化完成`, {
-      ollamaUrl: this.config.ollamaUrl,
+      provider: this.config.provider,
+      baseUrl: this.config.baseUrl,
       model: this.config.model
     });
   }
@@ -250,10 +260,21 @@ export class AIService {
   }
 
   /**
+   * 调用 LLM API（支持 Ollama 和 DashScope）
+   */
+  private async callLLM(prompt: string): Promise<string> {
+    if (this.config.provider === 'dashscope') {
+      return await this.callDashScope(prompt);
+    } else {
+      return await this.callOllama(prompt);
+    }
+  }
+
+  /**
    * 调用 Ollama API
    */
   private async callOllama(prompt: string): Promise<string> {
-    const response = await fetch(`${this.config.ollamaUrl}/api/chat`, {
+    const response = await fetch(`${this.config.baseUrl}/api/chat`, {
       method: 'POST',
       headers: {
         'Content-Type': 'application/json'
@@ -282,6 +303,37 @@ export class AIService {
   }
 
   /**
+   * 调用 DashScope API（OpenAI 兼容接口）
+   */
+  private async callDashScope(prompt: string): Promise<string> {
+    const response = await fetch(`${this.config.baseUrl}/chat/completions`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        'Authorization': `Bearer ${this.config.apiKey}`
+      },
+      body: JSON.stringify({
+        model: this.config.model,
+        messages: [
+          {
+            role: 'user',
+            content: prompt
+          }
+        ],
+        temperature: this.config.temperature
+      })
+    });
+
+    if (!response.ok) {
+      const errorText = await response.text();
+      throw new Error(`DashScope API 调用失败: ${response.statusText} - ${errorText}`);
+    }
+
+    const data = await response.json();
+    return data.choices[0].message.content;
+  }
+
+  /**
    * 分析需求
    */
   private async analyzeRequirements(request: GenerateSkillRequest): Promise<any> {
@@ -306,7 +358,7 @@ ${JSON.stringify(request.examples || [])}
 5. 只返回 JSON，不要其他内容`;
 
     const result = await this.executeWithRetry(async () => {
-      return await this.callOllama(prompt);
+      return await this.callLLM(prompt);
     });
 
     // 解析 JSON 结果
@@ -354,7 +406,7 @@ ${JSON.stringify(request.preferences || {})}
 5. 只返回 JSON，不要其他内容`;
 
     const result = await this.executeWithRetry(async () => {
-      return await this.callOllama(prompt);
+      return await this.callLLM(prompt);
     });
 
     // 解析结果
@@ -448,7 +500,7 @@ export async function execute(params: Params): Promise<Result> {
 6. 确保代码可以直接运行`;
 
     const result = await this.executeWithRetry(async () => {
-      return await this.callOllama(prompt);
+      return await this.callLLM(prompt);
     });
 
     // 提取代码块
@@ -521,7 +573,7 @@ ${request.context ? JSON.stringify(request.context, null, 2) : '无'}
 6. 至少提供 3-5 条建议`;
 
     const result = await this.executeWithRetry(async () => {
-      return await this.callOllama(prompt);
+      return await this.callLLM(prompt);
     });
 
     // 解析 JSON 结果
@@ -674,8 +726,19 @@ ${request.context ? JSON.stringify(request.context, null, 2) : '无'}
    */
   async checkAvailability(): Promise<boolean> {
     try {
-      const response = await fetch(`${this.config.ollamaUrl}/api/tags`);
-      return response.ok;
+      if (this.config.provider === 'dashscope') {
+        // 检查 DashScope API
+        const response = await fetch(`${this.config.baseUrl}/models`, {
+          headers: {
+            'Authorization': `Bearer ${this.config.apiKey}`
+          }
+        });
+        return response.ok;
+      } else {
+        // 检查 Ollama API
+        const response = await fetch(`${this.config.baseUrl}/api/tags`);
+        return response.ok;
+      }
     } catch (error) {
       logger.error(`${AI_SERVICE_LOGGER_PREFIX} AI 服务不可用`, { error });
       return false;

@@ -239,12 +239,19 @@ ai.get('/status', async (c) => {
         
         const isAvailable = await aiService.checkAvailability();
         
+        // 根据环境变量决定返回哪个配置
+        const provider = process.env.DASHSCOPE_API_KEY ? 'dashscope' : 'ollama';
+        const baseUrl = provider === 'dashscope'
+            ? (process.env.DASHSCOPE_BASE_URL || 'https://dashscope.aliyuncs.com/compatible-mode/v1')
+            : (process.env.OLLAMA_BASE_URL || 'http://localhost:11434');
+        
         return c.json({
             status: 'success',
             data: {
                 available: isAvailable,
                 config: {
-                    ollamaUrl: process.env.OLLAMA_BASE_URL || 'http://localhost:11434',
+                    provider,
+                    baseUrl,
                     model: process.env.DASHSCOPE_MODEL || 'qwen2.5-coder:7b',
                     temperature: parseFloat(process.env.LLM_TEMPERATURE || '0.7')
                 }
