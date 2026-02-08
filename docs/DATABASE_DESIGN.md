@@ -1,7 +1,7 @@
 # 数据库设计规范文档
 
-> **版本**: 1.0.0  
-> **最后更新**: 2026-02-03  
+> **版本**: 1.1.0  
+> **最后更新**: 2026-02-08  
 > **状态**: 强制执行 - 禁止随意变更表名和结构
 
 ## 目录
@@ -10,6 +10,7 @@
 - [2. 命名规范](#2-命名规范)
 - [3. 知识库模块](#3-知识库模块)
 - [4. Agent 模块](#4-agent-模块)
+  - [4.5 Skill 管理子模块](#45-skills_metadata-技能元数据缓存)
 - [5. 人员管理模块](#5-人员管理模块)
 - [6. 系统管理模块](#6-系统管理模块)
 - [7. 数据类型定义](#7-数据类型定义)
@@ -48,8 +49,9 @@
 | 文档处理 | `document_` | `document_chunks`, `document_embeddings` |
 | Agent | `bun_agent_` | `bun_agent_runs`, `bun_agent_checkpoints` |
 | 会话 | `bun_` | `bun_sessions`, `bun_messages` |
+| Skill 管理 | `skill_` | `skill_versions`, `skill_test_history` |
 | 系统 | `sys_` | `sys_user`, `sys_role` |
-| 业务 | 无前缀 | `employees`, `departments` |
+| 业务 | 无前缀 | `employees`, `departments`, `skills_metadata` |
 
 ### 2.2 字段命名规范
 
@@ -440,6 +442,195 @@
 
 ---
 
+## 4.5 skills_metadata (技能元数据缓存)
+
+**表名**: `skills_metadata` ⚠️ **禁止修改**
+
+**用途**: 缓存技能信息，避免每次请求都扫描文件系统
+
+**字段定义**:
+
+| 字段名 | 类型 | 约束 | 默认值 | 说明 |
+|--------|------|------|--------|------|
+| id | VARCHAR(255) | PK, NOT NULL | - | 技能唯一标识符 |
+| name | VARCHAR(255) | NOT NULL | - | 技能名称 |
+| description | TEXT | - | - | 技能描述 |
+| metadata | JSONB | - | - | 技能元数据（JSONB） |
+| script_path | TEXT | - | - | 技能脚本路径 |
+| workflow | JSONB | - | - | Workflow 可视化数据（节点和边） |
+| tags | TEXT[] | - | - | 技能标签数组 |
+| author | VARCHAR(255) | - | - | 技能作者 |
+| is_deleted | BOOLEAN | - | FALSE | 软删除标记 |
+| deleted_at | TIMESTAMPTZ | - | - | 删除时间 |
+| created_by | VARCHAR(255) | - | - | 创建者 |
+| updated_by | VARCHAR(255) | - | - | 最后更新者 |
+| access_level | VARCHAR(50) | - | 'private' | 访问级别（private/public/shared） |
+| dependencies | TEXT[] | - | - | 依赖的其他 Skill ID 数组 |
+| usage_count | INTEGER | - | 0 | 技能使用次数 |
+| last_used_at | TIMESTAMPTZ | - | - | 最后使用时间 |
+| updated_at | TIMESTAMPTZ | NOT NULL | now() | 更新时间 |
+| created_at | TIMESTAMPTZ | NOT NULL | now() | 创建时间 |
+
+**索引**:
+- `idx_skills_metadata_updated_at` - 更新时间索引(降序)
+- `idx_skills_metadata_name` - 名称索引
+- `idx_skills_metadata_tags` - 标签索引 (GIN)
+- `idx_skills_metadata_author` - 作者索引
+- `idx_skills_metadata_deleted` - 软删除标记索引
+- `idx_skills_metadata_usage` - 使用次数索引(降序)
+
+**触发器**:
+- `update_skills_metadata_updated_at` - 自动更新 updated_at
+
+---
+
+### 4.6 skill_versions (技能版本历史)
+
+**表名**: `skill_versions` ⚠️ **禁止修改**
+
+**用途**: 存储技能的版本历史，支持版本回滚
+
+**字段定义**:
+
+| 字段名 | 类型 | 约束 | 默认值 | 说明 |
+|--------|------|------|--------|------|
+| id | UUID | PK, NOT NULL | gen_random_uuid() | 版本唯一标识符 |
+| skill_id | VARCHAR(255) | FK, NOT NULL | - | 技能 ID |
+| version_number | INTEGER | NOT NULL | - | 版本号（递增） |
+| metadata | JSONB | NOT NULL | - | 版本元数据快照 |
+| content | TEXT | NOT NULL | - | SKILL.md 内容快照 |
+| script | TEXT | NOT NULL | - | process.ts 脚本快照 |
+| workflow | JSONB | - | - | Workflow 数据快照 |
+| ai_description | TEXT | - | - | AI 生成的版本描述 |
+| changes | JSONB | - | - | 变更摘要（JSONB 数组） |
+| created_by | VARCHAR(255) | - | - | 创建此版本的用户 |
+| created_at | TIMESTAMPTZ | NOT NULL | now() | 创建时间 |
+
+**索引**:
+- `idx_skill_versions_skill` - 技能ID索引
+- `idx_skill_versions_created` - 创建时间索引(降序)
+
+**外键**:
+- `fk_skill_versions_skill_id` → `skills_metadata(id)` ON DELETE CASCADE
+
+**约束**:
+- `unique_skill_version` - (skill_id, version_number) 唯一约束
+
+---
+
+### 4.7 skill_test_history (技能测试历史)
+
+**表名**: `skill_test_history` ⚠️ **禁止修改**
+
+**用途**: 记录技能的测试执行历史
+
+**字段定义**:
+
+| 字段名 | 类型 | 约束 | 默认值 | 说明 |
+|--------|------|------|--------|------|
+| id | UUID | PK, NOT NULL | gen_random_uuid() | 测试记录唯一标识符 |
+| skill_id | VARCHAR(255) | FK, NOT NULL | - | 技能 ID |
+| params | JSONB | NOT NULL | - | 测试参数（JSONB） |
+| result | JSONB | - | - | 测试结果（JSONB） |
+| success | BOOLEAN | NOT NULL | - | 测试是否成功 |
+| duration | INTEGER | - | - | 执行耗时（毫秒） |
+| error | TEXT | - | - | 错误信息 |
+| stack_trace | TEXT | - | - | 错误堆栈跟踪 |
+| tested_by | VARCHAR(255) | - | - | 测试执行者 |
+| tested_at | TIMESTAMPTZ | NOT NULL | now() | 测试时间 |
+
+**索引**:
+- `idx_skill_test_history_skill` - 技能ID索引
+- `idx_skill_test_history_tested` - 测试时间索引(降序)
+
+**外键**:
+- `fk_skill_test_history_skill_id` → `skills_metadata(id)` ON DELETE CASCADE
+
+---
+
+### 4.8 skill_ai_suggestions (AI 改进建议)
+
+**表名**: `skill_ai_suggestions` ⚠️ **禁止修改**
+
+**用途**: 存储 AI 对技能的改进建议
+
+**字段定义**:
+
+| 字段名 | 类型 | 约束 | 默认值 | 说明 |
+|--------|------|------|--------|------|
+| id | UUID | PK, NOT NULL | gen_random_uuid() | 建议唯一标识符 |
+| skill_id | VARCHAR(255) | FK, NOT NULL | - | 技能 ID |
+| type | VARCHAR(50) | NOT NULL | - | 建议类型（quality/error-handling/performance/security/documentation） |
+| priority | VARCHAR(20) | NOT NULL | - | 优先级（high/medium/low） |
+| description | TEXT | NOT NULL | - | 建议描述 |
+| changes | JSONB | NOT NULL | - | 建议的代码修改（JSONB） |
+| user_rating | INTEGER | - | - | 用户评分（1-5） |
+| applied | BOOLEAN | - | FALSE | 是否已应用 |
+| applied_at | TIMESTAMPTZ | - | - | 应用时间 |
+| created_at | TIMESTAMPTZ | NOT NULL | now() | 创建时间 |
+
+**索引**:
+- `idx_skill_ai_suggestions_skill` - 技能ID索引
+- `idx_skill_ai_suggestions_applied` - 应用状态索引
+
+**外键**:
+- `fk_skill_ai_suggestions_skill_id` → `skills_metadata(id)` ON DELETE CASCADE
+
+---
+
+### 4.9 user_preferences (用户偏好设置)
+
+**表名**: `user_preferences` ⚠️ **禁止修改**
+
+**用途**: 存储用户的偏好设置和 AI 学习数据
+
+**字段定义**:
+
+| 字段名 | 类型 | 约束 | 默认值 | 说明 |
+|--------|------|------|--------|------|
+| user_id | VARCHAR(255) | PK, NOT NULL | - | 用户唯一标识符 |
+| favorite_skills | TEXT[] | - | - | 收藏的技能 ID 数组 |
+| recent_skills | TEXT[] | - | - | 最近使用的技能 ID 数组 |
+| language | VARCHAR(10) | - | 'zh' | 界面语言（zh/en） |
+| theme | VARCHAR(20) | - | 'light' | 界面主题（light/dark） |
+| editor_settings | JSONB | - | - | 编辑器设置（JSONB） |
+| ai_learning_data | JSONB | - | - | AI 学习数据（JSONB） |
+| updated_at | TIMESTAMPTZ | NOT NULL | now() | 更新时间 |
+| created_at | TIMESTAMPTZ | NOT NULL | now() | 创建时间 |
+
+**触发器**:
+- `update_user_preferences_updated_at` - 自动更新 updated_at
+
+---
+
+### 4.10 skill_collaborations (技能协作记录)
+
+**表名**: `skill_collaborations` ⚠️ **禁止修改**
+
+**用途**: 记录技能的协作编辑历史
+
+**字段定义**:
+
+| 字段名 | 类型 | 约束 | 默认值 | 说明 |
+|--------|------|------|--------|------|
+| id | UUID | PK, NOT NULL | gen_random_uuid() | 协作记录唯一标识符 |
+| skill_id | VARCHAR(255) | FK, NOT NULL | - | 技能 ID |
+| user_id | VARCHAR(255) | NOT NULL | - | 用户 ID |
+| user_name | VARCHAR(255) | NOT NULL | - | 用户名称 |
+| action | VARCHAR(50) | NOT NULL | - | 操作类型（join/edit/save/leave） |
+| details | JSONB | - | - | 操作详情（JSONB） |
+| created_at | TIMESTAMPTZ | NOT NULL | now() | 创建时间 |
+
+**索引**:
+- `idx_skill_collaborations_skill` - 技能ID索引
+- `idx_skill_collaborations_user` - 用户ID索引
+- `idx_skill_collaborations_created` - 创建时间索引(降序)
+
+**外键**:
+- `fk_skill_collaborations_skill_id` → `skills_metadata(id)` ON DELETE CASCADE
+
+---
+
 ## 5. 人员管理模块
 
 ### 5.1 employees (员工)
@@ -613,6 +804,7 @@ packages/knowledge-service/migrations/
 | 版本 | 日期 | 变更内容 | 负责人 |
 |------|------|----------|--------|
 | 1.0.0 | 2026-02-03 | 初始版本，整理现有表结构 | System |
+| 1.1.0 | 2026-02-08 | 新增 Skill 可视化管理系统表结构 | System |
 
 ---
 

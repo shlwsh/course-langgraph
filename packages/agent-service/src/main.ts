@@ -522,6 +522,10 @@ api.route("/health", health);
 import { skills } from "./routes/skills";
 api.route("/skills", skills);
 
+// 挂载 AI 服务路由
+import { ai } from "./routes/ai";
+api.route("/ai", ai);
+
 // 挂载追踪日志路由
 import logs from "./routes/logs";
 api.route("/logs", logs);
@@ -855,6 +859,15 @@ logger.info("优雅停机管理器已初始化并注册信号处理器");
 // 5. 启动分布式锁清理定时任务
 startLockCleanupTask();
 logger.info("分布式锁清理定时任务已启动");
+
+// 5.5 执行技能数据一致性检查
+logger.info("执行技能数据一致性检查...");
+const { runStartupConsistencyCheck } = await import("./skills/consistency-checker");
+const { skillCache } = await import("./skills/loader");
+await runStartupConsistencyCheck(skillCache).catch((err) => {
+  logger.error("技能数据一致性检查失败", { error: err.message });
+  logger.warn("一致性检查失败不影响系统启动");
+});
 
 // 6. 启动会话清理定时任务
 const { SessionCleanupService } = await import("./utils/session-cleanup");

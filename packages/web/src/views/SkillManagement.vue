@@ -81,60 +81,120 @@
         <p>加载中...</p>
       </div>
 
-      <div v-else-if="filteredSkills.length === 0" class="empty-state">
+      <div v-else-if="skills.length === 0" class="empty-state">
         <FileSearch :size="48" />
         <p>{{ searchQuery ? '未找到匹配的技能' : '暂无技能' }}</p>
         <p class="empty-hint">{{ searchQuery ? '尝试其他搜索关键词' : '点击上方按钮导入技能' }}</p>
       </div>
 
-      <div v-else class="skills-grid">
-        <div
-          v-for="skill in filteredSkills"
-          :key="skill.id"
-          class="skill-card"
-        >
-          <div class="skill-header">
-            <div class="skill-icon">
-              <Zap :size="20" />
-            </div>
-            <div class="skill-title-section">
-              <h3 class="skill-name">{{ skill.name }}</h3>
-              <span class="skill-id">{{ skill.id }}</span>
-            </div>
-          </div>
+      <div v-else>
+        <!-- 排序控制 -->
+        <div class="sort-controls">
+          <span class="sort-label">排序:</span>
+          <button 
+            @click="toggleSort('name')" 
+            :class="['sort-btn', { active: sortBy === 'name' }]"
+          >
+            名称
+            <span v-if="sortBy === 'name'" class="sort-icon">
+              {{ sortOrder === 'asc' ? '↑' : '↓' }}
+            </span>
+          </button>
+          <button 
+            @click="toggleSort('id')" 
+            :class="['sort-btn', { active: sortBy === 'id' }]"
+          >
+            ID
+            <span v-if="sortBy === 'id'" class="sort-icon">
+              {{ sortOrder === 'asc' ? '↑' : '↓' }}
+            </span>
+          </button>
+        </div>
 
-          <div class="skill-body">
-            <p class="skill-description">{{ skill.description || '暂无描述' }}</p>
-            
-            <div v-if="skill.metadata" class="skill-metadata">
-              <div v-if="skill.metadata.version" class="meta-item">
-                <span class="meta-label">版本:</span>
-                <span class="meta-value">{{ skill.metadata.version }}</span>
+        <!-- 技能网格 -->
+        <div class="skills-grid">
+          <div
+            v-for="skill in skills"
+            :key="skill.id"
+            class="skill-card"
+          >
+            <div class="skill-header">
+              <div class="skill-icon">
+                <Zap :size="20" />
               </div>
-              <div v-if="skill.metadata.author" class="meta-item">
-                <span class="meta-label">作者:</span>
-                <span class="meta-value">{{ skill.metadata.author }}</span>
+              <div class="skill-title-section">
+                <h3 class="skill-name">{{ skill.name }}</h3>
+                <span class="skill-id">{{ skill.id }}</span>
               </div>
             </div>
-          </div>
 
-          <div class="skill-footer">
-            <div class="skill-dates">
-              <span class="date-item">
-                <Clock :size="14" />
-                {{ formatDate(skill.updatedAt) }}
-              </span>
+            <div class="skill-body">
+              <p class="skill-description">{{ skill.description || '暂无描述' }}</p>
+              
+              <div v-if="skill.metadata" class="skill-metadata">
+                <div v-if="skill.metadata.version" class="meta-item">
+                  <span class="meta-label">版本:</span>
+                  <span class="meta-value">{{ skill.metadata.version }}</span>
+                </div>
+                <div v-if="skill.metadata.author" class="meta-item">
+                  <span class="meta-label">作者:</span>
+                  <span class="meta-value">{{ skill.metadata.author }}</span>
+                </div>
+              </div>
             </div>
-            
-            <div class="skill-actions">
-              <button @click="editSkill(skill)" class="btn-icon" title="编辑">
-                <Edit2 :size="16" />
-              </button>
-              <button @click="deleteSkill(skill.id)" class="btn-icon btn-danger" title="删除">
-                <Trash2 :size="16" />
-              </button>
+
+            <div class="skill-footer">
+              <div class="skill-dates">
+                <span class="date-item">
+                  <Clock :size="14" />
+                  {{ formatDate(skill.updatedAt) }}
+                </span>
+              </div>
+              
+              <div class="skill-actions">
+                <button @click="editSkill(skill)" class="btn-icon" title="编辑">
+                  <Edit2 :size="16" />
+                </button>
+                <button @click="deleteSkill(skill.id)" class="btn-icon btn-danger" title="删除">
+                  <Trash2 :size="16" />
+                </button>
+              </div>
             </div>
           </div>
+        </div>
+
+        <!-- 分页控件 -->
+        <div v-if="totalPages > 1" class="pagination">
+          <button 
+            @click="changePage(currentPage - 1)" 
+            :disabled="currentPage === 1"
+            class="pagination-btn"
+          >
+            上一页
+          </button>
+          
+          <div class="pagination-pages">
+            <button
+              v-for="page in visiblePages"
+              :key="page"
+              @click="changePage(page)"
+              :class="['pagination-page', { active: page === currentPage }]"
+            >
+              {{ page }}
+            </button>
+          </div>
+          
+          <button 
+            @click="changePage(currentPage + 1)" 
+            :disabled="currentPage === totalPages"
+            class="pagination-btn"
+          >
+            下一页
+          </button>
+          
+          <span class="pagination-info">
+            共 {{ totalSkills }} 个技能，第 {{ currentPage }} / {{ totalPages }} 页
+          </span>
         </div>
       </div>
     </div>
@@ -349,28 +409,9 @@ import {
     X,
     Zap
 } from 'lucide-vue-next';
-import { computed, onMounted, ref } from 'vue';
-import { API_BASE } from '../config/api';
-
-interface Skill {
-  id: string;
-  name: string;
-  description?: string;
-  scriptPath?: string;
-  metadata?: {
-    version?: string;
-    author?: string;
-    [key: string]: any;
-  };
-  createdAt: string;
-  updatedAt: string;
-}
-
-interface SkillStats {
-  totalSkills: number;
-  cachedSkills: number;
-  lastUpdated: string;
-}
+import { computed, onMounted, ref, watch } from 'vue';
+import { useSkillStore } from '../stores/skillStore';
+import { storeToRefs } from 'pinia';
 
 interface ImportStats {
   totalFolders: number;
@@ -385,15 +426,18 @@ interface ImportResult {
   validCount: number;
   invalidCount: number;
   duration: number;
-  validSkills: Skill[];
+  validSkills: any[];
   invalidSkills: Array<{
-    skill: Partial<Skill>;
+    skill: any;
     error: string;
   }>;
 }
 
-const skills = ref<Skill[]>([]);
-const loading = ref(false);
+// 使用 Store
+const skillStore = useSkillStore();
+const { skills, loading, currentPage, totalPages, totalSkills: totalSkillsCount } = storeToRefs(skillStore);
+
+// 本地状态
 const searchQuery = ref('');
 const showImportDialog = ref(false);
 const showEditDialog = ref(false);
@@ -405,7 +449,10 @@ const loadingStats = ref(false);
 const importing = ref(false);
 const saving = ref(false);
 
-const stats = ref<SkillStats>({
+// 防抖搜索
+let searchDebounceTimer: number | null = null;
+
+const stats = ref({
   totalSkills: 0,
   cachedSkills: 0,
   lastUpdated: new Date().toISOString()
@@ -419,16 +466,52 @@ const editForm = ref({
   metadata: {}
 });
 
-// 计算过滤后的技能列表
-const filteredSkills = computed(() => {
-  if (!searchQuery.value) return skills.value;
+// 计算可见的页码（最多显示 7 个页码）
+const visiblePages = computed(() => {
+  const pages: number[] = [];
+  const total = totalPages.value;
+  const current = currentPage.value;
   
-  const query = searchQuery.value.toLowerCase();
-  return skills.value.filter(skill => 
-    skill.name.toLowerCase().includes(query) ||
-    skill.id.toLowerCase().includes(query) ||
-    (skill.description && skill.description.toLowerCase().includes(query))
-  );
+  if (total <= 7) {
+    // 总页数 <= 7，显示所有页码
+    for (let i = 1; i <= total; i++) {
+      pages.push(i);
+    }
+  } else {
+    // 总页数 > 7，智能显示
+    if (current <= 4) {
+      // 当前页在前面
+      for (let i = 1; i <= 5; i++) pages.push(i);
+      pages.push(-1); // 省略号
+      pages.push(total);
+    } else if (current >= total - 3) {
+      // 当前页在后面
+      pages.push(1);
+      pages.push(-1); // 省略号
+      for (let i = total - 4; i <= total; i++) pages.push(i);
+    } else {
+      // 当前页在中间
+      pages.push(1);
+      pages.push(-1); // 省略号
+      for (let i = current - 1; i <= current + 1; i++) pages.push(i);
+      pages.push(-1); // 省略号
+      pages.push(total);
+    }
+  }
+  
+  return pages;
+});
+
+// 监听搜索变化（防抖）
+watch(searchQuery, () => {
+  if (searchDebounceTimer) {
+    clearTimeout(searchDebounceTimer);
+  }
+  searchDebounceTimer = window.setTimeout(() => {
+    skillStore.setSearchQuery(searchQuery.value);
+    skillStore.setPage(1); // 搜索时重置到第一页
+    loadSkills();
+  }, 500);
 });
 
 onMounted(() => {
@@ -440,22 +523,25 @@ onMounted(() => {
  * 加载技能列表
  */
 async function loadSkills() {
-  loading.value = true;
-  try {
-    const response = await fetch(`${API_BASE}/skills`);
-    const data = await response.json();
-    
-    if (data.status === 'success') {
-      skills.value = data.data.skills;
-    } else {
-      alert('加载技能列表失败: ' + data.message);
-    }
-  } catch (error) {
-    console.error('加载技能列表失败:', error);
-    alert('加载技能列表失败');
-  } finally {
-    loading.value = false;
-  }
+  await skillStore.loadSkills();
+  stats.value.totalSkills = totalSkillsCount.value;
+}
+
+/**
+ * 切换排序
+ */
+function toggleSort(field: 'name' | 'id') {
+  skillStore.toggleSort(field);
+  loadSkills();
+}
+
+/**
+ * 切换页码
+ */
+function changePage(page: number) {
+  if (page < 1 || page > totalPages.value) return;
+  skillStore.setPage(page);
+  loadSkills();
 }
 
 /**
@@ -463,6 +549,7 @@ async function loadSkills() {
  */
 async function loadStats() {
   try {
+    const { API_BASE } = await import('../config/api');
     const response = await fetch(`${API_BASE}/skills/stats`);
     const data = await response.json();
     
@@ -480,25 +567,12 @@ async function loadStats() {
 async function refreshCache() {
   if (!confirm('确定要刷新技能缓存吗？这将重新从文件系统加载所有技能。')) return;
   
-  loading.value = true;
   try {
-    const response = await fetch(`${API_BASE}/skills/refresh`, {
-      method: 'POST'
-    });
-    const data = await response.json();
-    
-    if (data.status === 'success') {
-      alert(`缓存刷新成功！共加载 ${data.data.count} 个技能`);
-      await loadSkills();
-      await loadStats();
-    } else {
-      alert('刷新缓存失败: ' + data.message);
-    }
-  } catch (error) {
-    console.error('刷新缓存失败:', error);
-    alert('刷新缓存失败');
-  } finally {
-    loading.value = false;
+    await skillStore.refreshCache();
+    alert(`缓存刷新成功！共加载 ${totalSkillsCount.value} 个技能`);
+    await loadStats();
+  } catch (error: any) {
+    alert('刷新缓存失败: ' + error.message);
   }
 }
 
@@ -508,8 +582,8 @@ async function refreshCache() {
 async function clearCache() {
   if (!confirm('确定要清空技能缓存吗？这将删除数据库中的所有技能记录。')) return;
   
-  loading.value = true;
   try {
+    const { API_BASE } = await import('../config/api');
     const response = await fetch(`${API_BASE}/skills/clear`, {
       method: 'POST'
     });
@@ -525,8 +599,6 @@ async function clearCache() {
   } catch (error) {
     console.error('清空缓存失败:', error);
     alert('清空缓存失败');
-  } finally {
-    loading.value = false;
   }
 }
 
@@ -540,6 +612,7 @@ async function previewImport() {
   importStats.value = null;
   
   try {
+    const { API_BASE } = await import('../config/api');
     const response = await fetch(`${API_BASE}/skills/import/stats`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
@@ -568,6 +641,7 @@ async function executeImport() {
   
   importing.value = true;
   try {
+    const { API_BASE } = await import('../config/api');
     const response = await fetch(`${API_BASE}/skills/import`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
@@ -595,7 +669,7 @@ async function executeImport() {
 /**
  * 编辑技能
  */
-function editSkill(skill: Skill) {
+function editSkill(skill: any) {
   editForm.value = {
     id: skill.id,
     name: skill.name,
@@ -614,28 +688,17 @@ async function saveSkill() {
   
   saving.value = true;
   try {
-    const response = await fetch(`${API_BASE}/skills/${editForm.value.id}`, {
-      method: 'PUT',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        name: editForm.value.name,
-        description: editForm.value.description,
-        scriptPath: editForm.value.scriptPath,
-        metadata: editForm.value.metadata
-      })
+    await skillStore.updateSkill(editForm.value.id, {
+      metadata: `name: ${editForm.value.name}\ndescription: ${editForm.value.description}`,
+      content: '',
+      script: ''
     });
-    const data = await response.json();
     
-    if (data.status === 'success') {
-      alert('技能更新成功');
-      closeEditDialog();
-      await loadSkills();
-    } else {
-      alert('更新失败: ' + data.message);
-    }
-  } catch (error) {
-    console.error('更新技能失败:', error);
-    alert('更新失败');
+    alert('技能更新成功');
+    closeEditDialog();
+    await loadSkills();
+  } catch (error: any) {
+    alert('更新失败: ' + error.message);
   } finally {
     saving.value = false;
   }
@@ -648,21 +711,12 @@ async function deleteSkill(id: string) {
   if (!confirm('确定要删除这个技能吗？')) return;
   
   try {
-    const response = await fetch(`${API_BASE}/skills/${id}`, {
-      method: 'DELETE'
-    });
-    const data = await response.json();
-    
-    if (data.status === 'success') {
-      alert('技能删除成功');
-      await loadSkills();
-      await loadStats();
-    } else {
-      alert('删除失败: ' + data.message);
-    }
-  } catch (error) {
-    console.error('删除技能失败:', error);
-    alert('删除失败');
+    await skillStore.deleteSkill(id);
+    alert('技能删除成功');
+    await loadSkills();
+    await loadStats();
+  } catch (error: any) {
+    alert('删除失败: ' + error.message);
   }
 }
 
@@ -926,6 +980,130 @@ function formatDate(dateStr: string): string {
   margin-top: 0.5rem;
   font-size: 0.875rem;
   color: var(--text-tertiary);
+}
+
+/* 排序控制 */
+.sort-controls {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  margin-bottom: 1.5rem;
+  padding: 0.75rem 1rem;
+  background: var(--bg-secondary);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+}
+
+.sort-label {
+  font-size: 0.875rem;
+  color: var(--text-secondary);
+  font-weight: 600;
+}
+
+.sort-btn {
+  display: flex;
+  align-items: center;
+  gap: 0.25rem;
+  padding: 0.5rem 1rem;
+  background: var(--bg-primary);
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  color: var(--text-secondary);
+  font-size: 0.875rem;
+  cursor: pointer;
+  transition: all 0.2s;
+}
+
+.sort-btn:hover {
+  border-color: var(--accent-blue);
+  color: var(--text-primary);
+}
+
+.sort-btn.active {
+  background: var(--accent-blue);
+  border-color: var(--accent-blue);
+  color: white;
+  font-weight: 600;
+}
+
+.sort-icon {
+  font-size: 1rem;
+  line-height: 1;
+}
+
+/* 分页控件 */
+.pagination {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.75rem;
+  margin-top: 2rem;
+  padding: 1.5rem;
+  background: var(--bg-secondary);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+}
+
+.pagination-btn {
+  padding: 0.5rem 1rem;
+  background: var(--bg-primary);
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  color: var(--text-primary);
+  font-size: 0.875rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition: all 0.2s;
+}
+
+.pagination-btn:hover:not(:disabled) {
+  background: var(--accent-blue);
+  border-color: var(--accent-blue);
+  color: white;
+}
+
+.pagination-btn:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.pagination-pages {
+  display: flex;
+  gap: 0.5rem;
+}
+
+.pagination-page {
+  min-width: 36px;
+  height: 36px;
+  padding: 0.5rem;
+  background: var(--bg-primary);
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  color: var(--text-primary);
+  font-size: 0.875rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition: all 0.2s;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.pagination-page:hover {
+  background: var(--bg-tertiary);
+  border-color: var(--accent-blue);
+}
+
+.pagination-page.active {
+  background: var(--accent-blue);
+  border-color: var(--accent-blue);
+  color: white;
+}
+
+.pagination-info {
+  margin-left: 1rem;
+  font-size: 0.875rem;
+  color: var(--text-secondary);
 }
 
 /* 技能网格 */

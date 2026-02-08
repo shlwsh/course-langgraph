@@ -6,11 +6,50 @@
 import * as fs from "fs";
 import { logger } from "../config/index";
 
+/**
+ * 参数 Schema 定义（基于 JSON Schema）
+ */
+export interface PropertySchema {
+    type: 'string' | 'number' | 'integer' | 'boolean' | 'array' | 'object' | 'enum';
+    title?: string;
+    description?: string;
+    default?: any;
+    // 字符串类型约束
+    minLength?: number;
+    maxLength?: number;
+    pattern?: string;
+    format?: 'email' | 'uri' | 'date' | 'date-time' | 'uuid';
+    // 数字类型约束
+    minimum?: number;
+    maximum?: number;
+    multipleOf?: number;
+    // 数组类型约束
+    items?: PropertySchema;
+    minItems?: number;
+    maxItems?: number;
+    uniqueItems?: boolean;
+    // 枚举值
+    enum?: any[];
+    // 对象类型嵌套属性
+    properties?: Record<string, PropertySchema>;
+    // 条件 Schema
+    oneOf?: PropertySchema[];
+    anyOf?: PropertySchema[];
+    allOf?: PropertySchema[];
+}
+
+export interface ParameterSchema {
+    type: 'object';
+    properties: Record<string, PropertySchema>;
+    required?: string[];
+}
+
 export interface SkillMetadata {
     name: string;
     description: string;
     version?: string;
     author?: string;
+    params?: ParameterSchema;
 }
 
 export interface ParsedSkill {
@@ -20,7 +59,118 @@ export interface ParsedSkill {
 }
 
 /**
- * 解析 YAML frontmatter
+ * 解析 YAML 值（支持嵌套对象和数组）
+ */
+function parseYamlValue(value: string, indentLevel: number, lines: string[], currentIndex: number): { parsed: any; nextIndex: number } {
+    const trimmedValue = value.trim();
+    
+    // 布尔值
+    if (trimmedValue === 'true') return { parsed: true, nextIndex: currentIndex };
+    if (trimmedValue === 'false') return { parsed: false, nextIndex: currentIndex };
+    
+    // null
+    if (trimmedValue === 'null' || trimmedValue === '~') return { parsed: null, nextIndex: currentIndex };
+    
+    // 数字
+    if (/^-?\d+(\.\d+)?$/.test(trimmedValue)) {
+        return { parsed: parseFloat(trimmedValue), nextIndex: currentIndex };
+    }
+    
+    // 字符串（去除引号）
+    if (trimmedValue.startsWith('"') || trimmedValue.startsWith("'")) {
+        return { parsed: trimmedValue.slice(1, -1), nextIndex: currentIndex };
+    }
+    
+    // 数组（行内格式）
+    if (trimmedValue.startsWith('[') && trimmedValue.endsWith(']')) {
+        const arrayContent = trimmedValue.slice(1, -1);
+        if (!arrayContent.trim()) return { parsed: [], nextIndex: currentIndex };
+        const items = arrayContent.split(',').map(item => item.trim().replace(/^["']|["']$/g, ''));
+        return { parsed: items, nextIndex: currentIndex };
+    }
+    
+    // 对象（行内格式）
+    if (trimmedValue.startsWith('{') && trimmedValue.endsWith('}')) {
+        const objContent = trimmedValue.slice(1, -1);
+        const obj: any = {};
+        if (objContent.trim()) {
+            objContent.split(',').forEach(pair => {
+                const [k, v] = pair.split(':').map(s => s.trim());
+                if (k && v) {
+                    obj[k.replace(/^["']|["']$/g, '')] = v.replace(/^["']|["']$/g, '');
+                }
+            });
+        }
+        return { parsed: obj, nextIndex: currentIndex };
+    }
+    
+    // 空值表示嵌套对象或数组
+    if (!trimmedValue) {
+        // 检查下一行的缩进
+        if (currentIndex + 1 < lines.length) {
+            const nextLine = lines[currentIndex + 1];
+            const nextIndent = nextLine.search(/\S/);
+            
+            if (nextIndent > indentLevel) {
+                // 嵌套对象
+                const { parsed: nestedObj, nextIndex } = parseYamlObject(lines, currentIndex + 1, nextIndent);
+                return { parsed: nestedObj, nextIndex };
+            }
+        }
+    }
+    
+    // 默认返回字符串
+    return { parsed: trimmedValue, nextIndex: currentIndex };
+}
+
+/**
+ * 解析 YAML 对象（支持嵌套）
+ */
+function parseYamlObject(lines: string[], startIndex: number, baseIndent: number): { parsed: any; nextIndex: number } {
+    const obj: any = {};
+    let i = startIndex;
+    
+    while (i < lines.length) {
+        const line = lines[i];
+        const trimmedLine = line.trim();
+        
+        // 跳过空行和注释
+        if (!trimmedLine || trimmedLine.startsWith('#')) {
+            i++;
+            continue;
+        }
+        
+        const currentIndent = line.search(/\S/);
+        
+        // 如果缩进减少，说明当前对象结束
+        if (currentIndent < baseIndent) {
+            break;
+        }
+        
+        // 只处理当前层级的键值对
+        if (currentIndent === baseIndent) {
+            const colonIndex = trimmedLine.indexOf(':');
+            if (colonIndex > 0) {
+                const key = trimmedLine.substring(0, colonIndex).trim();
+                const valueStr = trimmedLine.substring(colonIndex + 1).trim();
+                
+                if (key) {
+                    const { parsed: value, nextIndex } = parseYamlValue(valueStr, currentIndent, lines, i);
+                    obj[key] = value;
+                    i = nextIndex + 1;
+                    continue;
+                }
+            }
+        }
+        
+        i++;
+    }
+    
+    return { parsed: obj, nextIndex: i - 1 };
+}
+
+/**
+ * 解析 YAML frontmatter（增强版，支持嵌套结构）
  */
 function parseFrontmatter(content: string): { metadata: any; body: string } {
     // 处理不同的换行符格式
@@ -33,22 +183,8 @@ function parseFrontmatter(content: string): { metadata: any; body: string } {
     }
 
     const [, yamlContent, body] = match;
-    const metadata: any = {};
-
-    // 简单的 YAML 解析（仅支持键值对）
-    yamlContent.split("\n").forEach((line) => {
-        const trimmedLine = line.trim();
-        if (trimmedLine && !trimmedLine.startsWith('#')) {
-            const colonIndex = trimmedLine.indexOf(':');
-            if (colonIndex > 0) {
-                const key = trimmedLine.substring(0, colonIndex).trim();
-                const value = trimmedLine.substring(colonIndex + 1).trim().replace(/^["']|["']$/g, "");
-                if (key && value) {
-                    metadata[key] = value;
-                }
-            }
-        }
-    });
+    const lines = yamlContent.split('\n');
+    const { parsed: metadata } = parseYamlObject(lines, 0, 0);
 
     return { metadata, body };
 }
@@ -62,40 +198,9 @@ export function parseSkillMetadata(skillPath: string): SkillMetadata {
         throw new Error(`技能定义文件不存在: ${skillFilePath}`);
     }
 
-    // 仅读取文件开头的一部分，通常前 1000 字符足够包含 frontmatter
-    const stream = fs.openSync(skillFilePath, 'r');
-    const buffer = Buffer.alloc(1000);
-    const bytesRead = fs.readSync(stream, buffer, 0, 1000, 0);
-    fs.closeSync(stream);
-
-    const content = buffer.toString('utf8', 0, bytesRead);
-    // 处理不同的换行符格式
-    const normalizedContent = content.replace(/\r\n/g, '\n').replace(/\r/g, '\n');
-    const frontmatterRegex = /^---\n([\s\S]*?)\n---\n/;
-    const match = normalizedContent.match(frontmatterRegex);
-
-    if (!match) {
-        // 如果截取部分没匹配到，尝试读取全文解析（容错）
-        const fullContent = fs.readFileSync(skillFilePath, "utf-8");
-        const { metadata } = parseFrontmatter(fullContent);
-        return metadata;
-    }
-
-    const yamlContent = match[1];
-    const metadata: any = {};
-    yamlContent.split("\n").forEach((line) => {
-        const trimmedLine = line.trim();
-        if (trimmedLine && !trimmedLine.startsWith('#')) {
-            const colonIndex = trimmedLine.indexOf(':');
-            if (colonIndex > 0) {
-                const key = trimmedLine.substring(0, colonIndex).trim();
-                const value = trimmedLine.substring(colonIndex + 1).trim().replace(/^["']|["']$/g, "");
-                if (key && value) {
-                    metadata[key] = value;
-                }
-            }
-        }
-    });
+    // 读取完整文件以支持嵌套 params 解析
+    const fullContent = fs.readFileSync(skillFilePath, "utf-8");
+    const { metadata } = parseFrontmatter(fullContent);
 
     if (!metadata.name || !metadata.description) {
         throw new Error("技能元数据缺少必需字段: name, description");
