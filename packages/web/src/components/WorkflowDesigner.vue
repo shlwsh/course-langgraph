@@ -8,10 +8,10 @@
         <el-button :icon="Delete" @click="deleteSelected">
           删除
         </el-button>
-        <el-button :icon="RefreshLeft" @click="undo" :disabled="!canUndo">
+        <el-button :icon="Undo" @click="undo" :disabled="!canUndo">
           撤销
         </el-button>
-        <el-button :icon="RefreshRight" @click="redo" :disabled="!canRedo">
+        <el-button :icon="Redo" @click="redo" :disabled="!canRedo">
           重做
         </el-button>
         <el-button :icon="ZoomIn" @click="zoomIn">
@@ -20,7 +20,7 @@
         <el-button :icon="ZoomOut" @click="zoomOut">
           缩小
         </el-button>
-        <el-button :icon="FullScreen" @click="fitView">
+        <el-button :icon="Maximize" @click="fitView">
           适应画布
         </el-button>
       </el-button-group>
@@ -103,7 +103,10 @@
 
 <script setup lang="ts">
 import { ref, computed, watch } from 'vue';
-import { VueFlow, useVueFlow, Background, Controls, MiniMap } from '@vue-flow/core';
+import { VueFlow, useVueFlow } from '@vue-flow/core';
+import { Background } from '@vue-flow/background';
+import { Controls } from '@vue-flow/controls';
+import { MiniMap } from '@vue-flow/minimap';
 import '@vue-flow/core/dist/style.css';
 import '@vue-flow/core/dist/theme-default.css';
 import '@vue-flow/controls/dist/style.css';
@@ -111,11 +114,11 @@ import '@vue-flow/minimap/dist/style.css';
 import {
   Plus,
   Delete,
-  RefreshLeft,
-  RefreshRight,
+  Undo,
+  Redo,
   ZoomIn,
   ZoomOut,
-  FullScreen,
+  Maximize,
   Download,
   Upload,
   GitBranch,
@@ -125,7 +128,7 @@ import {
   Split
 } from 'lucide-vue-next';
 import { ElMessage, ElMessageBox } from 'element-plus';
-import type { WorkflowData, WorkflowNode, WorkflowEdge } from '../types/workflow';
+import type { WorkflowData, WorkflowNode, WorkflowEdge, PortDefinition } from '../types/workflow';
 import InputNodeConfig from './workflow-nodes/InputNodeConfig.vue';
 import OutputNodeConfig from './workflow-nodes/OutputNodeConfig.vue';
 import ConditionNodeConfig from './workflow-nodes/ConditionNodeConfig.vue';
@@ -171,8 +174,7 @@ const {
   fitView,
   zoomIn,
   zoomOut,
-  project,
-  vueFlowRef
+  project
 } = useVueFlow();
 
 /**
@@ -255,8 +257,8 @@ watch(
   () => props.workflow,
   (newWorkflow) => {
     if (newWorkflow) {
-      nodes.value = newWorkflow.nodes;
-      edges.value = newWorkflow.edges;
+      nodes.value = newWorkflow.nodes as any;
+      edges.value = newWorkflow.edges as any;
       saveHistory();
     }
   },
@@ -272,8 +274,8 @@ function saveHistory() {
   
   // 添加新的历史记录
   history.value.push({
-    nodes: JSON.parse(JSON.stringify(nodes.value)),
-    edges: JSON.parse(JSON.stringify(edges.value))
+    nodes: JSON.parse(JSON.stringify(nodes.value)) as WorkflowNode[],
+    edges: JSON.parse(JSON.stringify(edges.value)) as WorkflowEdge[]
   });
   
   historyIndex.value = history.value.length - 1;
@@ -292,8 +294,8 @@ function undo() {
   if (canUndo.value) {
     historyIndex.value--;
     const state = history.value[historyIndex.value];
-    nodes.value = JSON.parse(JSON.stringify(state.nodes));
-    edges.value = JSON.parse(JSON.stringify(state.edges));
+    nodes.value = JSON.parse(JSON.stringify(state.nodes)) as any;
+    edges.value = JSON.parse(JSON.stringify(state.edges)) as any;
   }
 }
 
@@ -304,8 +306,8 @@ function redo() {
   if (canRedo.value) {
     historyIndex.value++;
     const state = history.value[historyIndex.value];
-    nodes.value = JSON.parse(JSON.stringify(state.nodes));
-    edges.value = JSON.parse(JSON.stringify(state.edges));
+    nodes.value = JSON.parse(JSON.stringify(state.nodes)) as any;
+    edges.value = JSON.parse(JSON.stringify(state.edges)) as any;
   }
 }
 
@@ -358,7 +360,7 @@ function onDrop(event: DragEvent) {
     }
   };
 
-  addNodes([newNode]);
+  addNodes([newNode as any]);
   saveHistory();
 
   ElMessage.success(`已添加${nodeTypeData.label}`);
@@ -367,22 +369,22 @@ function onDrop(event: DragEvent) {
 /**
  * 获取默认输入端口
  */
-function getDefaultInputs(nodeType: string) {
+function getDefaultInputs(nodeType: string): PortDefinition[] {
   switch (nodeType) {
     case 'input':
       return [];
     case 'output':
-      return [{ id: 'in', name: '输入', type: 'any', required: true }];
+      return [{ id: 'in', name: '输入', type: 'any' as const, required: true }];
     case 'condition':
-      return [{ id: 'in', name: '输入', type: 'any', required: true }];
+      return [{ id: 'in', name: '输入', type: 'any' as const, required: true }];
     case 'transform':
-      return [{ id: 'in', name: '输入', type: 'any', required: true }];
+      return [{ id: 'in', name: '输入', type: 'any' as const, required: true }];
     case 'api':
-      return [{ id: 'in', name: '输入', type: 'object', required: false }];
+      return [{ id: 'in', name: '输入', type: 'object' as const, required: false }];
     case 'loop':
-      return [{ id: 'in', name: '数组', type: 'array', required: true }];
+      return [{ id: 'in', name: '数组', type: 'array' as const, required: true }];
     case 'parallel':
-      return [{ id: 'in', name: '输入', type: 'any', required: true }];
+      return [{ id: 'in', name: '输入', type: 'any' as const, required: true }];
     default:
       return [];
   }
@@ -391,25 +393,25 @@ function getDefaultInputs(nodeType: string) {
 /**
  * 获取默认输出端口
  */
-function getDefaultOutputs(nodeType: string) {
+function getDefaultOutputs(nodeType: string): PortDefinition[] {
   switch (nodeType) {
     case 'input':
-      return [{ id: 'out', name: '输出', type: 'object', required: true }];
+      return [{ id: 'out', name: '输出', type: 'object' as const, required: true }];
     case 'output':
       return [];
     case 'condition':
       return [
-        { id: 'true', name: '真', type: 'any', required: true },
-        { id: 'false', name: '假', type: 'any', required: true }
+        { id: 'true', name: '真', type: 'any' as const, required: true },
+        { id: 'false', name: '假', type: 'any' as const, required: true }
       ];
     case 'transform':
-      return [{ id: 'out', name: '输出', type: 'any', required: true }];
+      return [{ id: 'out', name: '输出', type: 'any' as const, required: true }];
     case 'api':
-      return [{ id: 'out', name: '响应', type: 'object', required: true }];
+      return [{ id: 'out', name: '响应', type: 'object' as const, required: true }];
     case 'loop':
-      return [{ id: 'out', name: '结果', type: 'array', required: true }];
+      return [{ id: 'out', name: '结果', type: 'array' as const, required: true }];
     case 'parallel':
-      return [{ id: 'out', name: '结果', type: 'array', required: true }];
+      return [{ id: 'out', name: '结果', type: 'array' as const, required: true }];
     default:
       return [];
   }
@@ -437,8 +439,8 @@ function onEdgeClick(event: any) {
  */
 function onConnect(params: any) {
   // 获取源节点和目标节点
-  const sourceNode = findNode(params.source);
-  const targetNode = findNode(params.target);
+  const sourceNode = findNode(params.source) as any as WorkflowNode;
+  const targetNode = findNode(params.target) as any as WorkflowNode;
 
   if (!sourceNode || !targetNode) {
     ElMessage.error('无效的连接');
@@ -472,7 +474,7 @@ function onConnect(params: any) {
       sourceHandle: params.sourceHandle,
       targetHandle: params.targetHandle,
       type: 'default'
-    }
+    } as any
   ]);
 
   saveHistory();
@@ -521,7 +523,7 @@ function getNodeConfigComponent(nodeType: string) {
  */
 async function saveWorkflow() {
   // 验证 Workflow
-  const validation = validateWorkflow(nodes.value, edges.value);
+  const validation = validateWorkflow(nodes.value as any as WorkflowNode[], edges.value as any as WorkflowEdge[]);
   
   if (!validation.valid) {
     // 显示验证错误
@@ -545,8 +547,8 @@ async function saveWorkflow() {
   }
 
   const workflow: WorkflowData = {
-    nodes: nodes.value,
-    edges: edges.value,
+    nodes: nodes.value as any as WorkflowNode[],
+    edges: edges.value as any as WorkflowEdge[],
     metadata: {
       version: '1.0',
       description: ''
@@ -562,8 +564,8 @@ async function saveWorkflow() {
  */
 watch([nodes, edges], () => {
   const workflow: WorkflowData = {
-    nodes: nodes.value,
-    edges: edges.value,
+    nodes: nodes.value as any as WorkflowNode[],
+    edges: edges.value as any as WorkflowEdge[],
     metadata: {
       version: '1.0',
       description: ''
@@ -642,7 +644,7 @@ function pasteNode() {
     }
   };
 
-  addNodes([newNode]);
+  addNodes([newNode as any]);
   saveHistory();
   
   // 选中新节点
