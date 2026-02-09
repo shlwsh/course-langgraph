@@ -3,71 +3,138 @@
  * 负责动态导入并执行技能脚本
  */
 
-import { dispatchCustomEvent } from "@langchain/core/callbacks/dispatch";
 import type { RunnableConfig } from "@langchain/core/runnables";
 import { logger } from "../config/index";
 import type { Skill } from "./loader";
 
+/**
+ * 执行日志项
+ */
+export interface ExecutionLog {
+  timestamp: number;
+  level: "info" | "warn" | "error" | "debug";
+  message: string;
+  data?: any;
+}
+
 export interface ExecutionResult {
-    success: boolean;
-    output: any;
-    error?: string;
+  success: boolean;
+  output: any;
+  error?: string;
+  stack?: string;
+  logs: ExecutionLog[];
+}
+
+/**
+ * 日志收集器
+ */
+class LogCollector {
+  private logs: ExecutionLog[] = [];
+
+  addLog(level: ExecutionLog["level"], message: string, data?: any) {
+    this.logs.push({
+      timestamp: Date.now(),
+      level,
+      message,
+      data,
+    });
+
+    // 同时输出到控制台，使用箭头函数保持 this 上下文
+    if (level === "error") {
+      logger.error(message, data || {});
+    } else if (level === "warn") {
+      logger.warn(message, data || {});
+    } else if (level === "debug") {
+      logger.debug(message, data || {});
+    } else {
+      logger.info(message, data || {});
+    }
+  }
+
+  getLogs(): ExecutionLog[] {
+    return this.logs;
+  }
+
+  clear() {
+    this.logs = [];
+  }
 }
 
 /**
  * 执行技能
  */
 export async function executeSkill(
-    skill: Skill,
-    params: any,
-    config?: RunnableConfig
+  skill: Skill,
+  params: any,
+  config?: RunnableConfig,
 ): Promise<ExecutionResult> {
-    try {
-        if (!skill.scriptPath) {
-            throw new Error(`技能 ${skill.metadata.name} 没有可执行脚本`);
-        }
+  const logCollector = new LogCollector();
 
-        logger.info("开始执行技能", {
-            name: skill.metadata.name,
-            params
-        });
+  try {
+    logCollector.addLog("info", "开始执行技能", {
+      skillId: skill.id,
+      skillName: skill.metadata.name,
+      params,
+    });
 
-        // 动态导入技能脚本
-        const module = await import(skill.scriptPath);
-
-        if (typeof module.execute !== "function") {
-            throw new Error("技能脚本缺少 execute 导出函数");
-        }
-
-        // 尝试分发自定义事件（如果支持）
-        if (config) {
-            // 可以在这里分发通用的技能开始事件，或者在 module.execute 内部传递 config 让技能自己分发
-            // 目前仅仅传递 config 给 execute 函数（如果它接受的话）
-        }
-
-        // 执行技能 - 尝试传递 config
-        const result = await module.execute(params, config);
-
-        logger.info("技能执行完成", {
-            name: skill.metadata.name,
-            success: true
-        });
-
-        return {
-            success: true,
-            output: result,
-        };
-    } catch (error: any) {
-        logger.error("技能执行失败", {
-            name: skill.metadata.name,
-            error: error.message,
-            stack: error.stack,
-        });
-
-        return {
-            success: false,
-            output: null,
-            error: error.message,
-        };
+    if (!skill.scriptPath) {
+      logCollector.addLog("error", "技能没有可执行脚本", {
+        skillId: skill.id,
+      });
+      throw new Error(`技能 ${skill.metadata.name} 没有可执行脚本`);
     }
+
+    logCollector.addLog("debug", "技能脚本路径", {
+      scriptPath: skill.scriptPath,
+    });
+
+    logCollector.addLog("info", "动态导入技能脚本");
+
+    // 动态导入技能脚本
+    const module = await import(skill.scriptPath);
+
+    logCollector.addLog("debug", "技能脚本导入成功", {
+      exports: Object.keys(module),
+    });
+
+    if (typeof module.execute !== "function") {
+      logCollector.addLog("error", "技能脚本缺少 execute 导出函数");
+      throw new Error("技能脚本缺少 execute 导出函数");
+    }
+
+    logCollector.addLog("info", "调用技能 execute 函数");
+
+    // 执行技能 - 尝试传递 config
+    const startTime = Date.now();
+    const result = await module.execute(params, config);
+    const duration = Date.now() - startTime;
+
+    logCollector.addLog("info", "技能执行完成", {
+      duration: `${duration}ms`,
+      resultType: typeof result,
+    });
+
+    logCollector.addLog("debug", "执行结果", {
+      result,
+    });
+
+    return {
+      success: true,
+      output: result,
+      logs: logCollector.getLogs(),
+    };
+  } catch (error: any) {
+    logCollector.addLog("error", "技能执行失败", {
+      error: error.message,
+      stack: error.stack,
+    });
+
+    return {
+      success: false,
+      output: null,
+      error: error.message,
+      stack: error.stack,
+      logs: logCollector.getLogs(),
+    };
+  }
 }

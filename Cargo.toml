@@ -1,0 +1,24 @@
+[workspace]
+resolver = "2"
+members = [
+    "mcp-server-personnel",
+    "tools/db-tool",
+]
+
+# pg-db-tool/src-tauri 是 Tauri 项目，通常单独管理
+# 如需包含，取消下面的注释
+# "pg-db-tool/src-tauri",
+
+[workspace.package]
+edition = "2021"
+rust-version = "1.75"
+
+[profile.dev]
+opt-level = 0
+debug = true
+
+[profile.release]
+opt-level = 3
+lto = true
+codegen-units = 1
+strip = true

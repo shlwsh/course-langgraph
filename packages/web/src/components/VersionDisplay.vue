@@ -472,10 +472,8 @@ const formatHistoryDate = (timestamp: string) => {
 
 // 生命周期
 onMounted(() => {
-  // 延迟 3 秒后再获取版本信息,给后端服务充足的启动时间
-  setTimeout(() => {
-    fetchVersionInfo();
-  }, 3000);
+  // 立即获取版本信息
+  fetchVersionInfo();
   startAutoRefresh();
 });
 
@@ -496,8 +494,8 @@ defineExpose({
 <style scoped>
 .version-display {
   font-family: "Consolas", "Monaco", "Courier New", monospace;
-  font-size: 0.875rem;
-  color: var(--color-text-secondary, #666);
+  font-size: 0.75rem;
+  color: #8b949e;
   user-select: none;
 }
 
@@ -514,15 +512,15 @@ defineExpose({
   justify-content: center;
   gap: 0.5rem;
   padding: 0.5rem;
-  border-top: 1px solid var(--color-border, #e0e0e0);
-  background-color: var(--color-background-soft, #f8f9fa);
+  border-top: 1px solid #3d3d3d;
+  background-color: #2d2d2d;
 }
 
 .version-display--sidebar {
   display: block;
   padding: 0.75rem;
   border-radius: 0.375rem;
-  background-color: var(--color-background-mute, #f5f5f5);
+  background-color: #2d2d2d;
 }
 
 /* 加载状态 */
@@ -554,7 +552,7 @@ defineExpose({
   display: flex;
   align-items: center;
   gap: 0.25rem;
-  color: var(--color-error, #dc3545);
+  color: #f85149;
   cursor: help;
 }
 
@@ -577,12 +575,12 @@ defineExpose({
 
 .version-label {
   font-weight: 500;
-  color: var(--color-text, #333);
+  color: #c9d1d9;
 }
 
 .version-number {
   font-weight: 600;
-  color: var(--color-primary, #007bff);
+  color: #3b82f6;
   cursor: help;
 }
 
@@ -600,7 +598,7 @@ defineExpose({
 .version-details-toggle {
   background: none;
   border: none;
-  color: var(--color-text-secondary, #666);
+  color: #8b949e;
   cursor: pointer;
   padding: 0.125rem 0.25rem;
   border-radius: 0.25rem;
@@ -609,8 +607,8 @@ defineExpose({
 }
 
 .version-details-toggle:hover {
-  background-color: var(--color-background-soft, #f0f0f0);
-  color: var(--color-primary, #007bff);
+  background-color: #3d3d3d;
+  color: #3b82f6;
 }
 
 /* 详情面板 */
@@ -622,10 +620,10 @@ defineExpose({
   z-index: 1000;
   margin-top: 0.5rem;
   padding: 0.75rem;
-  background: white;
-  border: 1px solid var(--color-border, #e0e0e0);
+  background: #2d2d2d;
+  border: 1px solid #3d3d3d;
   border-radius: 0.5rem;
-  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.1);
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.5);
   font-size: 0.8125rem;
 }
 
@@ -641,7 +639,7 @@ defineExpose({
   justify-content: space-between;
   align-items: center;
   padding: 0.25rem 0;
-  border-bottom: 1px solid var(--color-border-light, #f0f0f0);
+  border-bottom: 1px solid #3d3d3d;
 }
 
 .version-detail-item:last-child {
@@ -650,12 +648,12 @@ defineExpose({
 
 .detail-label {
   font-weight: 500;
-  color: var(--color-text, #333);
+  color: #c9d1d9;
   min-width: 4rem;
 }
 
 .detail-value {
-  color: var(--color-text-secondary, #666);
+  color: #8b949e;
   text-align: right;
   word-break: break-all;
 }
@@ -663,7 +661,7 @@ defineExpose({
 /* 响应式设计 */
 @media (max-width: 768px) {
   .version-display {
-    font-size: 0.8125rem;
+    font-size: 0.75rem;
   }
 
   .version-details-panel {
@@ -676,34 +674,6 @@ defineExpose({
   }
 }
 
-/* 暗色主题支持 */
-@media (prefers-color-scheme: dark) {
-  .version-display {
-    color: #a0a0a0;
-  }
-
-  .version-label {
-    color: #e0e0e0;
-  }
-
-  .version-number {
-    color: #4dabf7;
-  }
-
-  .version-details-panel {
-    background: #2d3748;
-    border-color: #4a5568;
-  }
-
-  .detail-label {
-    color: #e0e0e0;
-  }
-
-  .detail-value {
-    color: #a0a0a0;
-  }
-}
-
 /* 版本历史弹窗样式 */
 .version-history-dialog-overlay {
   position: fixed;
@@ -711,7 +681,7 @@ defineExpose({
   left: 0;
   right: 0;
   bottom: 0;
-  background: rgba(0, 0, 0, 0.7);
+  background: rgba(0, 0, 0, 0.8);
   display: flex;
   align-items: center;
   justify-content: center;
@@ -729,8 +699,8 @@ defineExpose({
 }
 
 .version-history-dialog {
-  background: var(--bg-secondary);
-  border: 1px solid var(--border);
+  background: #2d2d2d;
+  border: 1px solid #3d3d3d;
   border-radius: 12px;
   width: 90%;
   max-width: 800px;
@@ -756,14 +726,14 @@ defineExpose({
   align-items: center;
   justify-content: space-between;
   padding: 20px 24px;
-  border-bottom: 1px solid var(--border);
+  border-bottom: 1px solid #3d3d3d;
 }
 
 .dialog-header h2 {
   margin: 0;
   font-size: 20px;
   font-weight: 600;
-  color: var(--text-primary);
+  color: #f8f9fa;
 }
 
 .close-button {
@@ -771,7 +741,7 @@ defineExpose({
   height: 32px;
   border: none;
   background: transparent;
-  color: var(--text-secondary);
+  color: #8b949e;
   font-size: 20px;
   cursor: pointer;
   border-radius: 6px;
@@ -782,8 +752,8 @@ defineExpose({
 }
 
 .close-button:hover {
-  background: var(--bg-tertiary);
-  color: var(--text-primary);
+  background: #3d3d3d;
+  color: #f8f9fa;
 }
 
 .dialog-content {
@@ -797,17 +767,17 @@ defineExpose({
 }
 
 .dialog-content::-webkit-scrollbar-track {
-  background: var(--bg-tertiary);
+  background: #3d3d3d;
   border-radius: 4px;
 }
 
 .dialog-content::-webkit-scrollbar-thumb {
-  background: var(--border);
+  background: #4d4d4d;
   border-radius: 4px;
 }
 
 .dialog-content::-webkit-scrollbar-thumb:hover {
-  background: var(--text-secondary);
+  background: #5d5d5d;
 }
 
 .loading-state,
@@ -818,15 +788,15 @@ defineExpose({
   align-items: center;
   justify-content: center;
   padding: 40px 20px;
-  color: var(--text-secondary);
+  color: #8b949e;
   gap: 12px;
 }
 
 .loading-spinner {
   width: 24px;
   height: 24px;
-  border: 3px solid var(--border);
-  border-top-color: var(--accent-blue);
+  border: 3px solid #3d3d3d;
+  border-top-color: #3b82f6;
   border-radius: 50%;
   animation: spin 0.8s linear infinite;
 }
@@ -838,7 +808,7 @@ defineExpose({
 .retry-button {
   margin-top: 8px;
   padding: 8px 16px;
-  background: var(--accent-blue);
+  background: #3b82f6;
   color: white;
   border: none;
   border-radius: 6px;
@@ -865,8 +835,8 @@ defineExpose({
 }
 
 .timeline-item.is-current .timeline-content {
-  background: rgba(88, 166, 255, 0.1);
-  border-left: 3px solid var(--accent-blue);
+  background: rgba(59, 130, 246, 0.1);
+  border-left: 3px solid #3b82f6;
 }
 
 .timeline-marker {
@@ -880,9 +850,9 @@ defineExpose({
   width: 12px;
   height: 12px;
   border-radius: 50%;
-  background: var(--accent-blue);
-  border: 2px solid var(--bg-secondary);
-  box-shadow: 0 0 0 2px var(--accent-blue);
+  background: #3b82f6;
+  border: 2px solid #2d2d2d;
+  box-shadow: 0 0 0 2px #3b82f6;
   flex-shrink: 0;
   z-index: 1;
 }
@@ -890,30 +860,30 @@ defineExpose({
 .timeline-item.is-current .marker-dot {
   width: 16px;
   height: 16px;
-  background: var(--accent-green);
+  background: #3fb950;
   box-shadow:
-    0 0 0 2px var(--accent-green),
+    0 0 0 2px #3fb950,
     0 0 12px rgba(63, 185, 80, 0.5);
 }
 
 .marker-line {
   width: 2px;
   flex: 1;
-  background: var(--border);
+  background: #3d3d3d;
   margin-top: 4px;
 }
 
 .timeline-content {
   flex: 1;
   padding: 12px 16px;
-  background: var(--bg-tertiary);
+  background: #3d3d3d;
   border-radius: 8px;
   margin-bottom: 16px;
   transition: all 0.2s;
 }
 
 .timeline-content:hover {
-  background: rgba(33, 38, 45, 0.8);
+  background: #4d4d4d;
   transform: translateX(4px);
 }
 
@@ -928,12 +898,12 @@ defineExpose({
 .timeline-version {
   font-size: 16px;
   font-weight: 600;
-  color: var(--text-primary);
+  color: #f8f9fa;
 }
 
 .current-badge {
   padding: 2px 8px;
-  background: var(--accent-green);
+  background: #3fb950;
   color: white;
   font-size: 11px;
   font-weight: 600;
@@ -942,13 +912,13 @@ defineExpose({
 
 .timeline-date {
   font-size: 13px;
-  color: var(--text-secondary);
+  color: #8b949e;
   margin-left: auto;
 }
 
 .timeline-description {
   font-size: 14px;
-  color: var(--text-primary);
+  color: #c9d1d9;
   margin-bottom: 8px;
   line-height: 1.5;
 }
@@ -957,7 +927,7 @@ defineExpose({
   display: flex;
   gap: 16px;
   font-size: 12px;
-  color: var(--text-secondary);
+  color: #8b949e;
 }
 
 .meta-item {
@@ -971,7 +941,7 @@ defineExpose({
   align-items: center;
   justify-content: space-between;
   padding: 16px 24px;
-  border-top: 1px solid var(--border);
+  border-top: 1px solid #3d3d3d;
   gap: 12px;
 }
 
@@ -987,7 +957,7 @@ defineExpose({
 }
 
 .load-more-button {
-  background: var(--accent-blue);
+  background: #3b82f6;
   color: white;
   flex: 1;
 }
@@ -1002,12 +972,12 @@ defineExpose({
 }
 
 .close-footer-button {
-  background: var(--bg-tertiary);
-  color: var(--text-primary);
+  background: #3d3d3d;
+  color: #f8f9fa;
 }
 
 .close-footer-button:hover {
-  background: var(--border);
+  background: #4d4d4d;
 }
 
 /* 版本内容可点击样式 */

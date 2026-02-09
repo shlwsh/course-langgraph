@@ -1,0 +1,12 @@
+{
+  "id": "test-execution-logs",
+  "metadata": {
+    "name": "执行日志测试",
+    "description": "测试技能执行日志功能",
+    "version": "1.0.0",
+    "author": "System"
+  },
+  "method": "script",
+  "createdAt": "2026-02-09T08:08:01.345Z",
+  "updatedAt": "2026-02-09T08:08:01.345Z"
+}

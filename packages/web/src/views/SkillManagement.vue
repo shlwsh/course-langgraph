@@ -7,75 +7,40 @@
           <Zap :size="24" />
           技能管理
         </h1>
-        <span class="skill-count">{{ skills.length }} 个技能</span>
+        <span class="skill-count">{{ totalSkills }} 个技能</span>
       </div>
-      
+
+      <!-- 搜索框 -->
+      <div class="search-input-wrapper">
+        <Search :size="18" />
+        <input
+          v-model="searchQuery"
+          type="text"
+          placeholder="搜索技能名称或描述..."
+          class="search-input"
+        />
+      </div>
+
       <div class="toolbar-actions">
         <button @click="showCreateDialog = true" class="btn-action btn-primary">
           <Plus :size="18" />
           <span>新建技能</span>
         </button>
-        
+
         <button @click="showImportDialog = true" class="btn-action">
           <FolderInput :size="18" />
           <span>导入技能</span>
         </button>
-        
+
         <button @click="refreshCache" class="btn-action">
           <RefreshCw :size="18" />
           <span>刷新缓存</span>
         </button>
-        
+
         <button @click="clearCache" class="btn-action btn-danger">
           <Trash2 :size="18" />
           <span>清空缓存</span>
         </button>
-      </div>
-    </div>
-
-    <!-- 统计信息卡片 -->
-    <div class="stats-cards">
-      <div class="stat-card">
-        <div class="stat-icon">
-          <Zap :size="24" />
-        </div>
-        <div class="stat-content">
-          <div class="stat-value">{{ stats.totalSkills }}</div>
-          <div class="stat-label">总技能数</div>
-        </div>
-      </div>
-      
-      <div class="stat-card">
-        <div class="stat-icon">
-          <Database :size="24" />
-        </div>
-        <div class="stat-content">
-          <div class="stat-value">{{ stats.cachedSkills }}</div>
-          <div class="stat-label">缓存技能</div>
-        </div>
-      </div>
-      
-      <div class="stat-card">
-        <div class="stat-icon">
-          <Clock :size="24" />
-        </div>
-        <div class="stat-content">
-          <div class="stat-value">{{ formatDate(stats.lastUpdated) }}</div>
-          <div class="stat-label">最后更新</div>
-        </div>
-      </div>
-    </div>
-
-    <!-- 搜索和过滤 -->
-    <div class="search-bar">
-      <div class="search-input-wrapper">
-        <Search :size="18" />
-        <input 
-          v-model="searchQuery" 
-          type="text" 
-          placeholder="搜索技能名称或描述..." 
-          class="search-input"
-        />
       </div>
     </div>
 
@@ -88,30 +53,32 @@
 
       <div v-else-if="skills.length === 0" class="empty-state">
         <FileSearch :size="48" />
-        <p>{{ searchQuery ? '未找到匹配的技能' : '暂无技能' }}</p>
-        <p class="empty-hint">{{ searchQuery ? '尝试其他搜索关键词' : '点击上方按钮导入技能' }}</p>
+        <p>{{ searchQuery ? "未找到匹配的技能" : "暂无技能" }}</p>
+        <p class="empty-hint">
+          {{ searchQuery ? "尝试其他搜索关键词" : "点击上方按钮导入技能" }}
+        </p>
       </div>
 
       <div v-else>
         <!-- 排序控制 -->
         <div class="sort-controls">
           <span class="sort-label">排序:</span>
-          <button 
-            @click="toggleSort('name')" 
+          <button
+            @click="toggleSort('name')"
             :class="['sort-btn', { active: sortBy === 'name' }]"
           >
             名称
             <span v-if="sortBy === 'name'" class="sort-icon">
-              {{ sortOrder === 'asc' ? '↑' : '↓' }}
+              {{ sortOrder === "asc" ? "↑" : "↓" }}
             </span>
           </button>
-          <button 
-            @click="toggleSort('id')" 
+          <button
+            @click="toggleSort('id')"
             :class="['sort-btn', { active: sortBy === 'id' }]"
           >
             ID
             <span v-if="sortBy === 'id'" class="sort-icon">
-              {{ sortOrder === 'asc' ? '↑' : '↓' }}
+              {{ sortOrder === "asc" ? "↑" : "↓" }}
             </span>
           </button>
         </div>
@@ -135,8 +102,10 @@
             </div>
 
             <div class="skill-body">
-              <p class="skill-description">{{ skill.description || '暂无描述' }}</p>
-              
+              <p class="skill-description">
+                {{ skill.description || "暂无描述" }}
+              </p>
+
               <div v-if="skill.metadata" class="skill-metadata">
                 <div v-if="skill.metadata.version" class="meta-item">
                   <span class="meta-label">版本:</span>
@@ -156,12 +125,16 @@
                   {{ formatDate(skill.updatedAt) }}
                 </span>
               </div>
-              
+
               <div class="skill-actions" @click.stop>
                 <button @click="editSkill(skill)" class="btn-icon" title="编辑">
                   <Edit2 :size="16" />
                 </button>
-                <button @click="deleteSkill(skill.id)" class="btn-icon btn-danger" title="删除">
+                <button
+                  @click="deleteSkill(skill.id)"
+                  class="btn-icon btn-danger"
+                  title="删除"
+                >
                   <Trash2 :size="16" />
                 </button>
               </div>
@@ -171,14 +144,14 @@
 
         <!-- 分页控件 -->
         <div v-if="totalPages > 1" class="pagination">
-          <button 
-            @click="changePage(currentPage - 1)" 
+          <button
+            @click="changePage(currentPage - 1)"
             :disabled="currentPage === 1"
             class="pagination-btn"
           >
             上一页
           </button>
-          
+
           <div class="pagination-pages">
             <button
               v-for="page in visiblePages"
@@ -189,17 +162,18 @@
               {{ page }}
             </button>
           </div>
-          
-          <button 
-            @click="changePage(currentPage + 1)" 
+
+          <button
+            @click="changePage(currentPage + 1)"
             :disabled="currentPage === totalPages"
             class="pagination-btn"
           >
             下一页
           </button>
-          
+
           <span class="pagination-info">
-            共 {{ totalSkills }} 个技能，第 {{ currentPage }} / {{ totalPages }} 页
+            共 {{ totalSkills }} 个技能，第 {{ currentPage }} /
+            {{ totalPages }} 页
           </span>
         </div>
       </div>
@@ -207,7 +181,11 @@
 
     <!-- 导入技能对话框 -->
     <transition name="dialog-fade">
-      <div v-if="showImportDialog" class="dialog-overlay" @click="closeImportDialog">
+      <div
+        v-if="showImportDialog"
+        class="dialog-overlay"
+        @click="closeImportDialog"
+      >
         <div class="dialog" @click.stop>
           <div class="dialog-header">
             <h2>
@@ -222,22 +200,24 @@
           <div class="dialog-body">
             <div class="form-group">
               <label>技能文件夹路径</label>
-              <input 
-                v-model="importPath" 
-                type="text" 
+              <input
+                v-model="importPath"
+                type="text"
                 placeholder="例如: ./skills 或 /path/to/skills"
                 class="form-input"
               />
-              <p class="form-hint">请输入包含技能文件夹的路径，每个技能应包含 SKILL.md 文件</p>
+              <p class="form-hint">
+                请输入包含技能文件夹的路径，每个技能应包含 SKILL.md 文件
+              </p>
             </div>
 
-            <button 
-              @click="previewImport" 
+            <button
+              @click="previewImport"
               :disabled="!importPath || loadingStats"
               class="btn-secondary btn-full"
             >
               <FileSearch :size="18" />
-              <span>{{ loadingStats ? '扫描中...' : '预览导入' }}</span>
+              <span>{{ loadingStats ? "扫描中..." : "预览导入" }}</span>
             </button>
 
             <div v-if="importStats" class="import-stats">
@@ -245,11 +225,15 @@
               <div class="stats-list">
                 <div class="stats-item">
                   <span class="stats-label">总文件夹数:</span>
-                  <span class="stats-value">{{ importStats.totalFolders }}</span>
+                  <span class="stats-value">{{
+                    importStats.totalFolders
+                  }}</span>
                 </div>
                 <div class="stats-item">
                   <span class="stats-label">技能文件夹数:</span>
-                  <span class="stats-value">{{ importStats.skillFolders }}</span>
+                  <span class="stats-value">{{
+                    importStats.skillFolders
+                  }}</span>
                 </div>
                 <div class="stats-item">
                   <span class="stats-label">总文件数:</span>
@@ -260,14 +244,16 @@
           </div>
 
           <div class="dialog-footer">
-            <button @click="closeImportDialog" class="btn-secondary">取消</button>
-            <button 
-              @click="executeImport" 
+            <button @click="closeImportDialog" class="btn-secondary">
+              取消
+            </button>
+            <button
+              @click="executeImport"
               :disabled="!importPath || importing"
               class="btn-primary"
             >
               <Upload :size="18" />
-              <span>{{ importing ? '导入中...' : '开始导入' }}</span>
+              <span>{{ importing ? "导入中..." : "开始导入" }}</span>
             </button>
           </div>
         </div>
@@ -276,7 +262,11 @@
 
     <!-- 编辑技能对话框 -->
     <transition name="dialog-fade">
-      <div v-if="showEditDialog" class="dialog-overlay" @click="closeEditDialog">
+      <div
+        v-if="showEditDialog"
+        class="dialog-overlay"
+        @click="closeEditDialog"
+      >
         <div class="dialog" @click.stop>
           <div class="dialog-header">
             <h2>
@@ -291,9 +281,9 @@
           <div class="dialog-body">
             <div class="form-group">
               <label>技能 ID</label>
-              <input 
-                v-model="editForm.id" 
-                type="text" 
+              <input
+                v-model="editForm.id"
+                type="text"
                 disabled
                 class="form-input"
               />
@@ -301,9 +291,9 @@
 
             <div class="form-group">
               <label>技能名称 *</label>
-              <input 
-                v-model="editForm.name" 
-                type="text" 
+              <input
+                v-model="editForm.name"
+                type="text"
                 placeholder="输入技能名称"
                 class="form-input"
               />
@@ -311,8 +301,8 @@
 
             <div class="form-group">
               <label>描述</label>
-              <textarea 
-                v-model="editForm.description" 
+              <textarea
+                v-model="editForm.description"
                 rows="4"
                 placeholder="输入技能描述"
                 class="form-textarea"
@@ -322,13 +312,13 @@
 
           <div class="dialog-footer">
             <button @click="closeEditDialog" class="btn-secondary">取消</button>
-            <button 
-              @click="saveSkill" 
+            <button
+              @click="saveSkill"
               :disabled="!editForm.name || saving"
               class="btn-primary"
             >
               <Save :size="18" />
-              <span>{{ saving ? '保存中...' : '保存' }}</span>
+              <span>{{ saving ? "保存中..." : "保存" }}</span>
             </button>
           </div>
         </div>
@@ -337,11 +327,19 @@
 
     <!-- 导入结果对话框 -->
     <transition name="dialog-fade">
-      <div v-if="showImportResultDialog" class="dialog-overlay" @click="closeImportResultDialog">
+      <div
+        v-if="showImportResultDialog"
+        class="dialog-overlay"
+        @click="closeImportResultDialog"
+      >
         <div class="dialog dialog-large" @click.stop>
           <div class="dialog-header">
             <h2>
-              <CheckCircle v-if="importResult?.success" :size="24" class="text-success" />
+              <CheckCircle
+                v-if="importResult?.success"
+                :size="24"
+                class="text-success"
+              />
               <AlertCircle v-else :size="24" class="text-danger" />
               导入结果
             </h2>
@@ -354,27 +352,41 @@
             <div class="result-summary">
               <div class="summary-item">
                 <span class="summary-label">总共发现:</span>
-                <span class="summary-value">{{ importResult?.totalFound }} 个技能</span>
+                <span class="summary-value"
+                  >{{ importResult?.totalFound }} 个技能</span
+                >
               </div>
               <div class="summary-item">
                 <span class="summary-label">成功导入:</span>
-                <span class="summary-value text-success">{{ importResult?.validCount }} 个</span>
+                <span class="summary-value text-success"
+                  >{{ importResult?.validCount }} 个</span
+                >
               </div>
               <div class="summary-item">
                 <span class="summary-label">导入失败:</span>
-                <span class="summary-value text-danger">{{ importResult?.invalidCount }} 个</span>
+                <span class="summary-value text-danger"
+                  >{{ importResult?.invalidCount }} 个</span
+                >
               </div>
               <div class="summary-item">
                 <span class="summary-label">耗时:</span>
-                <span class="summary-value">{{ importResult?.duration }} ms</span>
+                <span class="summary-value"
+                  >{{ importResult?.duration }} ms</span
+                >
               </div>
             </div>
 
-            <div v-if="importResult?.invalidSkills && importResult.invalidSkills.length > 0" class="invalid-skills">
+            <div
+              v-if="
+                importResult?.invalidSkills &&
+                importResult.invalidSkills.length > 0
+              "
+              class="invalid-skills"
+            >
               <h3>失败的技能</h3>
               <div class="invalid-list">
-                <div 
-                  v-for="(item, index) in importResult.invalidSkills" 
+                <div
+                  v-for="(item, index) in importResult.invalidSkills"
                   :key="index"
                   class="invalid-item"
                 >
@@ -389,17 +401,16 @@
           </div>
 
           <div class="dialog-footer">
-            <button @click="closeImportResultDialog" class="btn-primary">关闭</button>
+            <button @click="closeImportResultDialog" class="btn-primary">
+              关闭
+            </button>
           </div>
         </div>
       </div>
     </transition>
-    
+
     <!-- 创建技能对话框 -->
-    <SkillCreateDialog
-      v-model="showCreateDialog"
-      @create="handleCreateSkill"
-    />
+    <SkillCreateDialog v-model="showCreateDialog" @create="handleCreateSkill" />
   </div>
 </template>
 
@@ -408,7 +419,6 @@ import {
     AlertCircle,
     CheckCircle,
     Clock,
-    Database,
     Edit2,
     FileSearch,
     FolderInput,
@@ -420,13 +430,13 @@ import {
     Trash2,
     Upload,
     X,
-    Zap
-} from 'lucide-vue-next';
-import { computed, onMounted, ref, watch } from 'vue';
-import { useRouter } from 'vue-router';
-import { useSkillStore } from '../stores/skillStore';
-import { storeToRefs } from 'pinia';
-import SkillCreateDialog from '../components/SkillCreateDialog.vue';
+    Zap,
+} from "lucide-vue-next";
+import { storeToRefs } from "pinia";
+import { computed, onMounted, ref, watch } from "vue";
+import { useRouter } from "vue-router";
+import SkillCreateDialog from "../components/SkillCreateDialog.vue";
+import { useSkillStore } from "../stores/skillStore";
 
 interface ImportStats {
   totalFolders: number;
@@ -450,18 +460,26 @@ interface ImportResult {
 
 // 使用 Store
 const skillStore = useSkillStore();
-const { skills, loading, currentPage, totalPages, totalSkills: totalSkillsCount } = storeToRefs(skillStore);
+const {
+  skills,
+  loading,
+  currentPage,
+  totalPages,
+  totalSkills,
+  sortBy,
+  sortOrder,
+} = storeToRefs(skillStore);
 
 // 使用 Router
 const router = useRouter();
 
 // 本地状态
-const searchQuery = ref('');
+const searchQuery = ref("");
 const showCreateDialog = ref(false);
 const showImportDialog = ref(false);
 const showEditDialog = ref(false);
 const showImportResultDialog = ref(false);
-const importPath = ref('./skills');
+const importPath = ref("./skills");
 const importStats = ref<ImportStats | null>(null);
 const importResult = ref<ImportResult | null>(null);
 const loadingStats = ref(false);
@@ -474,15 +492,15 @@ let searchDebounceTimer: number | null = null;
 const stats = ref({
   totalSkills: 0,
   cachedSkills: 0,
-  lastUpdated: new Date().toISOString()
+  lastUpdated: new Date().toISOString(),
 });
 
 const editForm = ref({
-  id: '',
-  name: '',
-  description: '',
-  scriptPath: '',
-  metadata: {}
+  id: "",
+  name: "",
+  description: "",
+  scriptPath: "",
+  metadata: {},
 });
 
 // 计算可见的页码（最多显示 7 个页码）
@@ -490,7 +508,7 @@ const visiblePages = computed(() => {
   const pages: number[] = [];
   const total = totalPages.value;
   const current = currentPage.value;
-  
+
   if (total <= 7) {
     // 总页数 <= 7，显示所有页码
     for (let i = 1; i <= total; i++) {
@@ -517,7 +535,7 @@ const visiblePages = computed(() => {
       pages.push(total);
     }
   }
-  
+
   return pages;
 });
 
@@ -543,21 +561,49 @@ onMounted(() => {
  */
 async function handleCreateSkill(data: any) {
   try {
-    // 这里可以调用后端 API 创建技能
-    // 暂时直接跳转到编辑页面
+    console.log("[SkillManagement] 开始创建技能", data);
+
+    // 1. 调用后端 API 创建技能
+    const { API_BASE } = await import("../config/api");
+    const response = await fetch(`${API_BASE}/skills`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        id: data.id,
+        name: data.name,
+        description: data.description,
+        template: data.method === "template" ? data.templateId : undefined,
+      }),
+    });
+
+    const result = await response.json();
+    console.log("[SkillManagement] 创建技能响应", result);
+
+    if (result.status !== "success") {
+      throw new Error(result.message || result.error || "创建技能失败");
+    }
+
+    // 2. 关闭对话框
     showCreateDialog.value = false;
-    
-    // 根据创建方式跳转到不同的编辑模式
+
+    // 3. 刷新技能列表
+    await loadSkills();
+
+    // 4. 根据创建方式跳转到不同的编辑模式
+    console.log("[SkillManagement] 跳转到编辑页面", {
+      path: `/skills/editor/${data.id}`,
+      mode: data.method,
+    });
+
     router.push({
       path: `/skills/editor/${data.id}`,
       query: {
         mode: data.method,
-        name: data.name,
-        description: data.description
-      }
+      },
     });
   } catch (error: any) {
-    alert('创建技能失败: ' + error.message);
+    console.error("[SkillManagement] 创建技能失败", error);
+    alert("创建技能失败: " + error.message);
   }
 }
 
@@ -566,13 +612,13 @@ async function handleCreateSkill(data: any) {
  */
 async function loadSkills() {
   await skillStore.loadSkills();
-  stats.value.totalSkills = totalSkillsCount.value;
+  stats.value.totalSkills = totalSkills.value;
 }
 
 /**
  * 切换排序
  */
-function toggleSort(field: 'name' | 'id') {
+function toggleSort(field: "name" | "id") {
   skillStore.toggleSort(field);
   loadSkills();
 }
@@ -591,15 +637,15 @@ function changePage(page: number) {
  */
 async function loadStats() {
   try {
-    const { API_BASE } = await import('../config/api');
+    const { API_BASE } = await import("../config/api");
     const response = await fetch(`${API_BASE}/skills/stats`);
     const data = await response.json();
-    
-    if (data.status === 'success') {
+
+    if (data.status === "success") {
       stats.value = data.data;
     }
   } catch (error) {
-    console.error('加载统计信息失败:', error);
+    console.error("加载统计信息失败:", error);
   }
 }
 
@@ -607,14 +653,15 @@ async function loadStats() {
  * 刷新缓存
  */
 async function refreshCache() {
-  if (!confirm('确定要刷新技能缓存吗？这将重新从文件系统加载所有技能。')) return;
-  
+  if (!confirm("确定要刷新技能缓存吗？这将重新从文件系统加载所有技能。"))
+    return;
+
   try {
     await skillStore.refreshCache();
-    alert(`缓存刷新成功！共加载 ${totalSkillsCount.value} 个技能`);
+    alert(`缓存刷新成功！共加载 ${totalSkills.value} 个技能`);
     await loadStats();
   } catch (error: any) {
-    alert('刷新缓存失败: ' + error.message);
+    alert("刷新缓存失败: " + error.message);
   }
 }
 
@@ -622,25 +669,26 @@ async function refreshCache() {
  * 清空缓存
  */
 async function clearCache() {
-  if (!confirm('确定要清空技能缓存吗？这将删除数据库中的所有技能记录。')) return;
-  
+  if (!confirm("确定要清空技能缓存吗？这将删除数据库中的所有技能记录。"))
+    return;
+
   try {
-    const { API_BASE } = await import('../config/api');
+    const { API_BASE } = await import("../config/api");
     const response = await fetch(`${API_BASE}/skills/clear`, {
-      method: 'POST'
+      method: "POST",
     });
     const data = await response.json();
-    
-    if (data.status === 'success') {
-      alert('缓存已清空');
+
+    if (data.status === "success") {
+      alert("缓存已清空");
       await loadSkills();
       await loadStats();
     } else {
-      alert('清空缓存失败: ' + data.message);
+      alert("清空缓存失败: " + data.message);
     }
   } catch (error) {
-    console.error('清空缓存失败:', error);
-    alert('清空缓存失败');
+    console.error("清空缓存失败:", error);
+    alert("清空缓存失败");
   }
 }
 
@@ -649,27 +697,27 @@ async function clearCache() {
  */
 async function previewImport() {
   if (!importPath.value) return;
-  
+
   loadingStats.value = true;
   importStats.value = null;
-  
+
   try {
-    const { API_BASE } = await import('../config/api');
+    const { API_BASE } = await import("../config/api");
     const response = await fetch(`${API_BASE}/skills/import/stats`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ path: importPath.value })
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ path: importPath.value }),
     });
     const data = await response.json();
-    
-    if (data.status === 'success') {
+
+    if (data.status === "success") {
       importStats.value = data.data;
     } else {
-      alert('获取文件夹统计失败: ' + data.message);
+      alert("获取文件夹统计失败: " + data.message);
     }
   } catch (error) {
-    console.error('获取文件夹统计失败:', error);
-    alert('获取文件夹统计失败');
+    console.error("获取文件夹统计失败:", error);
+    alert("获取文件夹统计失败");
   } finally {
     loadingStats.value = false;
   }
@@ -680,44 +728,45 @@ async function previewImport() {
  */
 async function executeImport() {
   if (!importPath.value) return;
-  
+
   importing.value = true;
   try {
-    const { API_BASE } = await import('../config/api');
+    const { API_BASE } = await import("../config/api");
     const response = await fetch(`${API_BASE}/skills/import`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ path: importPath.value })
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ path: importPath.value }),
     });
     const data = await response.json();
-    
-    if (data.status === 'success') {
+
+    if (data.status === "success") {
       importResult.value = data.data;
       showImportResultDialog.value = true;
       closeImportDialog();
       await loadSkills();
       await loadStats();
     } else {
-      alert('导入失败: ' + data.message);
+      alert("导入失败: " + data.message);
     }
   } catch (error) {
-    console.error('导入失败:', error);
-    alert('导入失败');
+    console.error("导入失败:", error);
+    alert("导入失败");
   } finally {
     importing.value = false;
   }
 }
 
 /**
- * 查看技能详情
+ * 查看技能详情（点击卡片时直接进入编辑器）
  */
 function viewSkillDetail(skill: any) {
   router.push({
-    path: `/skills/${skill.id}`,
+    path: `/skills/editor/${skill.id}`,
     query: {
+      mode: "text-editor",
       name: skill.name,
-      description: skill.description
-    }
+      description: skill.description,
+    },
   });
 }
 
@@ -725,14 +774,21 @@ function viewSkillDetail(skill: any) {
  * 编辑技能
  */
 function editSkill(skill: any) {
-  router.push({
-    path: `/skills/editor/${skill.id}`,
-    query: {
-      mode: 'text-editor',
-      name: skill.name,
-      description: skill.description
-    }
-  });
+  router
+    .push({
+      path: `/skills/editor/${skill.id}`,
+      query: {
+        mode: "text-editor",
+        name: skill.name,
+        description: skill.description,
+      },
+    })
+    .catch((err) => {
+      // 忽略导航重复错误
+      if (err.name !== "NavigationDuplicated") {
+        console.error("路由跳转失败:", err);
+      }
+    });
 }
 
 /**
@@ -740,20 +796,20 @@ function editSkill(skill: any) {
  */
 async function saveSkill() {
   if (!editForm.value.name) return;
-  
+
   saving.value = true;
   try {
     await skillStore.updateSkill(editForm.value.id, {
       metadata: `name: ${editForm.value.name}\ndescription: ${editForm.value.description}`,
-      content: '',
-      script: ''
+      content: "",
+      script: "",
     });
-    
-    alert('技能更新成功');
+
+    alert("技能更新成功");
     closeEditDialog();
     await loadSkills();
   } catch (error: any) {
-    alert('更新失败: ' + error.message);
+    alert("更新失败: " + error.message);
   } finally {
     saving.value = false;
   }
@@ -763,15 +819,15 @@ async function saveSkill() {
  * 删除技能
  */
 async function deleteSkill(id: string) {
-  if (!confirm('确定要删除这个技能吗？')) return;
-  
+  if (!confirm("确定要删除这个技能吗？")) return;
+
   try {
     await skillStore.deleteSkill(id);
-    alert('技能删除成功');
+    alert("技能删除成功");
     await loadSkills();
     await loadStats();
   } catch (error: any) {
-    alert('删除失败: ' + error.message);
+    alert("删除失败: " + error.message);
   }
 }
 
@@ -780,7 +836,7 @@ async function deleteSkill(id: string) {
  */
 function closeImportDialog() {
   showImportDialog.value = false;
-  importPath.value = './skills';
+  importPath.value = "./skills";
   importStats.value = null;
 }
 
@@ -790,11 +846,11 @@ function closeImportDialog() {
 function closeEditDialog() {
   showEditDialog.value = false;
   editForm.value = {
-    id: '',
-    name: '',
-    description: '',
-    scriptPath: '',
-    metadata: {}
+    id: "",
+    name: "",
+    description: "",
+    scriptPath: "",
+    metadata: {},
   };
 }
 
@@ -810,25 +866,52 @@ function closeImportResultDialog() {
  * 格式化日期
  */
 function formatDate(dateStr: string): string {
-  if (!dateStr) return '-';
+  if (!dateStr) return "-";
   const date = new Date(dateStr);
-  return date.toLocaleString('zh-CN', {
-    year: 'numeric',
-    month: '2-digit',
-    day: '2-digit',
-    hour: '2-digit',
-    minute: '2-digit'
+  return date.toLocaleString("zh-CN", {
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+    hour: "2-digit",
+    minute: "2-digit",
   });
 }
 </script>
 
 <style scoped>
 .skill-management-view {
-  height: 100vh;
   display: flex;
   flex-direction: column;
   background: var(--bg-primary);
+  height: 100%;
   overflow: hidden;
+}
+
+/* 自定义滚动条样式 */
+.skills-container::-webkit-scrollbar {
+  width: 8px;
+  height: 8px;
+}
+
+.skills-container::-webkit-scrollbar-track {
+  background: var(--bg-secondary);
+  border-radius: 4px;
+}
+
+.skills-container::-webkit-scrollbar-thumb {
+  background: var(--border);
+  border-radius: 4px;
+  transition: background 0.2s;
+}
+
+.skills-container::-webkit-scrollbar-thumb:hover {
+  background: var(--accent-blue);
+}
+
+/* Firefox 滚动条样式 */
+.skills-container {
+  scrollbar-width: thin;
+  scrollbar-color: var(--border) var(--bg-secondary);
 }
 
 /* 顶部功能栏 */
@@ -839,13 +922,14 @@ function formatDate(dateStr: string): string {
   padding: 1.5rem 2rem;
   border-bottom: 1px solid var(--border);
   background: var(--bg-secondary);
-  gap: 1rem;
+  gap: 1.5rem;
 }
 
 .toolbar-left {
   display: flex;
   align-items: center;
   gap: 1rem;
+  flex-shrink: 0;
 }
 
 .page-title {
@@ -866,10 +950,44 @@ function formatDate(dateStr: string): string {
   font-weight: 600;
 }
 
+/* 搜索框（在工具栏中） */
+.search-input-wrapper {
+  position: relative;
+  flex: 1;
+  max-width: 400px;
+}
+
+.search-input-wrapper svg {
+  position: absolute;
+  left: 1rem;
+  top: 50%;
+  transform: translateY(-50%);
+  color: var(--text-secondary);
+  pointer-events: none;
+}
+
+.search-input {
+  width: 100%;
+  padding: 0.625rem 1rem 0.625rem 2.75rem;
+  background: var(--bg-primary);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  font-size: 0.875rem;
+  color: var(--text-primary);
+  transition: all 0.2s;
+}
+
+.search-input:focus {
+  outline: none;
+  border-color: var(--accent-blue);
+  box-shadow: 0 0 0 3px rgba(59, 130, 246, 0.1);
+}
+
 .toolbar-actions {
   display: flex;
   align-items: center;
   gap: 0.75rem;
+  flex-shrink: 0;
 }
 
 .btn-action {
@@ -916,100 +1034,14 @@ function formatDate(dateStr: string): string {
   border-color: #ef4444;
 }
 
-/* 统计卡片 */
-.stats-cards {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
-  gap: 1.5rem;
-  padding: 1.5rem 2rem;
-  background: var(--bg-secondary);
-}
-
-.stat-card {
-  display: flex;
-  align-items: center;
-  gap: 1rem;
-  padding: 1.25rem;
-  background: var(--bg-primary);
-  border: 1px solid var(--border);
-  border-radius: 12px;
-  transition: all 0.2s;
-}
-
-.stat-card:hover {
-  transform: translateY(-2px);
-  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.1);
-}
-
-.stat-icon {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  width: 48px;
-  height: 48px;
-  background: var(--accent-blue);
-  color: white;
-  border-radius: 12px;
-}
-
-.stat-content {
-  flex: 1;
-}
-
-.stat-value {
-  font-size: 1.5rem;
-  font-weight: 700;
-  color: var(--text-primary);
-  margin-bottom: 0.25rem;
-}
-
-.stat-label {
-  font-size: 0.875rem;
-  color: var(--text-secondary);
-}
-
-/* 搜索栏 */
-.search-bar {
-  padding: 1rem 2rem;
-  background: var(--bg-secondary);
-  border-bottom: 1px solid var(--border);
-}
-
-.search-input-wrapper {
-  position: relative;
-  max-width: 500px;
-}
-
-.search-input-wrapper svg {
-  position: absolute;
-  left: 1rem;
-  top: 50%;
-  transform: translateY(-50%);
-  color: var(--text-secondary);
-}
-
-.search-input {
-  width: 100%;
-  padding: 0.75rem 1rem 0.75rem 3rem;
-  background: var(--bg-primary);
-  border: 1px solid var(--border);
-  border-radius: 8px;
-  font-size: 0.875rem;
-  color: var(--text-primary);
-  transition: all 0.2s;
-}
-
-.search-input:focus {
-  outline: none;
-  border-color: var(--accent-blue);
-  box-shadow: 0 0 0 3px rgba(59, 130, 246, 0.1);
-}
-
 /* 技能容器 */
 .skills-container {
   flex: 1;
-  padding: 1.5rem 2rem;
+  padding: 1.5rem 2rem 2rem;
   overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
 }
 
 .loading-state,
@@ -1027,8 +1059,12 @@ function formatDate(dateStr: string): string {
 }
 
 @keyframes spin {
-  from { transform: rotate(0deg); }
-  to { transform: rotate(360deg); }
+  from {
+    transform: rotate(0deg);
+  }
+  to {
+    transform: rotate(360deg);
+  }
 }
 
 .empty-hint {

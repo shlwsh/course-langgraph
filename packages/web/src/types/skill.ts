@@ -6,14 +6,21 @@
  * 参数 Schema 定义
  */
 export interface PropertySchema {
-  type: 'string' | 'number' | 'integer' | 'boolean' | 'array' | 'object' | 'enum';
+  type:
+    | "string"
+    | "number"
+    | "integer"
+    | "boolean"
+    | "array"
+    | "object"
+    | "enum";
   title?: string;
   description?: string;
   default?: any;
   minLength?: number;
   maxLength?: number;
   pattern?: string;
-  format?: 'email' | 'uri' | 'date' | 'date-time' | 'uuid';
+  format?: "email" | "uri" | "date" | "date-time" | "uuid";
   minimum?: number;
   maximum?: number;
   multipleOf?: number;
@@ -29,7 +36,7 @@ export interface PropertySchema {
 }
 
 export interface ParameterSchema {
-  type: 'object';
+  type: "object";
   properties: Record<string, PropertySchema>;
   required?: string[];
 }
@@ -71,8 +78,20 @@ export interface SkillDetail {
   content: string;
   script?: string;
   scriptPath?: string;
+  scriptFiles?: Array<{
+    name: string;
+    path: string;
+    content: string;
+  }>;
+  exampleFiles?: Array<{
+    name: string;
+    path: string;
+    content: string;
+  }>;
   examples: string[];
   hasExamples: boolean;
+  createdAt?: string;
+  updatedAt?: string;
 }
 
 /**
@@ -116,12 +135,24 @@ export interface ValidationResult {
 }
 
 /**
+ * 执行日志项
+ */
+export interface ExecutionLog {
+  timestamp: number;
+  level: "info" | "warn" | "error" | "debug";
+  message: string;
+  data?: any;
+}
+
+/**
  * 测试结果
  */
 export interface TestResult {
   success: boolean;
   output: any;
   error?: string;
+  stack?: string;
+  logs?: ExecutionLog[];
   duration: number;
   timestamp: string;
 }
@@ -145,4 +176,9 @@ export interface UpdateSkillParams {
   metadata?: string;
   content?: string;
   script?: string;
+  files?: {
+    path: string;
+    content: string;
+    action: "create" | "update" | "delete";
+  }[];
 }

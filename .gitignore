@@ -65,3 +65,6 @@ start-and-test.bat
 .kreuzberg/ocr/*.*
 packages/knowledge-service/.kreuzberg/ocr/*.*
 
+
+target/*
+target/*/*.*

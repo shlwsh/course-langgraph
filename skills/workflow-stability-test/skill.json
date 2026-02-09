@@ -1,0 +1,12 @@
+{
+  "id": "workflow-stability-test",
+  "metadata": {
+    "name": "工作流稳定性测试",
+    "description": "用于测试工作流编辑器稳定性的技能",
+    "version": "1.0.0",
+    "author": "System"
+  },
+  "method": "workflow",
+  "createdAt": "2026-02-09T07:51:18.943Z",
+  "updatedAt": "2026-02-09T07:51:18.943Z"
+}

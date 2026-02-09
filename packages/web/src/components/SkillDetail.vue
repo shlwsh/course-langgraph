@@ -122,18 +122,28 @@
         <div v-show="!contentCollapsed" class="markdown-content" v-html="renderedContent"></div>
       </div>
 
-      <!-- Process_Script 源代码区域 -->
+      <!-- 脚本文件区域 -->
       <div class="detail-section">
         <div class="section-header">
           <Code :size="20" />
-          <h2>执行脚本 (process.ts)</h2>
+          <h2>执行脚本</h2>
           <button @click="toggleScriptCollapse" class="btn-icon">
             <ChevronDown v-if="!scriptCollapsed" :size="18" />
             <ChevronRight v-else :size="18" />
           </button>
         </div>
-        <div v-show="!scriptCollapsed" class="code-content">
-          <pre><code class="language-typescript">{{ skill.script || '// 暂无脚本内容' }}</code></pre>
+        <div v-show="!scriptCollapsed">
+          <!-- 多文件显示 -->
+          <template v-if="skill.scriptFiles && skill.scriptFiles.length > 0">
+            <div v-for="file in skill.scriptFiles" :key="file.path" class="code-content" style="margin-bottom: 1rem;">
+              <div class="code-file-header">{{ file.name }}</div>
+              <pre><code class="language-typescript">{{ file.content }}</code></pre>
+            </div>
+          </template>
+          <!-- 兼容旧版单文件 -->
+          <div v-else class="code-content">
+            <pre><code class="language-typescript">{{ skill.script || '// 暂无脚本内容' }}</code></pre>
+          </div>
         </div>
       </div>
 
@@ -178,6 +188,7 @@ import {
 } from 'lucide-vue-next';
 import { computed, ref } from 'vue';
 import type { SkillDetail as SkillDetailType } from '../types/skill';
+import DOMPurify from 'dompurify';
 import { marked } from 'marked';
 
 /**
@@ -215,9 +226,9 @@ const scriptCollapsed = ref(false);
 const renderedContent = computed(() => {
   if (!props.skill?.content) return '<p>暂无文档内容</p>';
   try {
-    return marked(props.skill.content);
-  } catch (error) {
-    console.error('Markdown 渲染失败:', error);
+    const html = marked(props.skill.content) as string;
+    return DOMPurify.sanitize(html);
+  } catch {
     return '<p>文档内容渲染失败</p>';
   }
 });
@@ -588,6 +599,21 @@ function formatDate(dateStr: string): string {
   overflow-x: auto;
 }
 
+.code-file-header {
+  padding: 0.5rem 1rem;
+  background: var(--bg-tertiary);
+  border-bottom: 1px solid var(--border);
+  border-radius: 8px 8px 0 0;
+  font-size: 0.75rem;
+  font-weight: 600;
+  color: var(--text-secondary);
+  font-family: monospace;
+}
+
+.code-file-header + pre {
+  border-radius: 0 0 8px 8px;
+}
+
 .code-content pre {
   margin: 0;
   font-family: 'Consolas', 'Monaco', 'Courier New', monospace;
@@ -630,28 +656,4 @@ function formatDate(dateStr: string): string {
   font-family: monospace;
 }
 
-/* CSS 变量 */
-:root {
-  --bg-primary: #ffffff;
-  --bg-secondary: #f8f9fa;
-  --bg-tertiary: #e9ecef;
-  --text-primary: #212529;
-  --text-secondary: #6c757d;
-  --text-tertiary: #adb5bd;
-  --border: #dee2e6;
-  --accent-blue: #3b82f6;
-}
-
-@media (prefers-color-scheme: dark) {
-  :root {
-    --bg-primary: #1a1a1a;
-    --bg-secondary: #2d2d2d;
-    --bg-tertiary: #3d3d3d;
-    --text-primary: #f8f9fa;
-    --text-secondary: #adb5bd;
-    --text-tertiary: #6c757d;
-    --border: #495057;
-    --accent-blue: #3b82f6;
-  }
-}
 </style>

@@ -41,7 +41,6 @@ function getSkillsDirectory(): string {
     const possiblePaths = [
         path.join(cwd, "../../skills"),           // 从 packages/agent-service 运行时
         path.join(cwd, "skills"),                  // 从项目根目录运行时
-        "/Users/smz/trae_work/my-langgraph-app/skills"  // 绝对路径回退
     ];
 
     for (const p of possiblePaths) {

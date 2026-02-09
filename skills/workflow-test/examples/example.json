@@ -1,0 +1,49 @@
+{
+  "description": "工作流测试技能使用示例",
+  "examples": [
+    {
+      "name": "测试操作",
+      "params": {
+        "action": "test",
+        "input": "测试数据"
+      },
+      "expectedResult": {
+        "success": true,
+        "data": {
+          "message": "测试操作成功",
+          "status": "passed"
+        }
+      }
+    },
+    {
+      "name": "回显操作",
+      "params": {
+        "action": "echo",
+        "message": "Hello, World!"
+      },
+      "expectedResult": {
+        "success": true,
+        "data": {
+          "echo": "Hello, World!"
+        }
+      }
+    },
+    {
+      "name": "验证操作",
+      "params": {
+        "action": "validate",
+        "input": {
+          "data": "需要验证的数据",
+          "rules": ["required", "string"]
+        }
+      },
+      "expectedResult": {
+        "success": true,
+        "data": {
+          "isValid": true,
+          "rules": ["required", "string"]
+        }
+      }
+    }
+  ]
+}

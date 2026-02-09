@@ -1,28 +1,32 @@
 # CLAUDE.md
 
-本文件为 Claude Code (claude.ai/code) 在此代码库中工作时提供指导。
+This file provides guidance to Claude Code (claude.ai/code) when working with code in this repository.
 
 ## 项目概述
 
 这是一个基于 **LangGraph** 的多智能体系统，使用 **Bun**、**Vue 3** 和 **Rust** 构建。采用 Supervisor-Worker 智能体架构，具有可扩展的技能系统、流式输出和带查询预处理的高级知识库检索系统。
 
-**核心架构**：Monorepo 结构，包含 packages（agent-service/knowledge-service/file-service/web）、外部 Rust 工具（db-tool、mcp-server-personnel）和基于插件的技能系统。
+**核心架构**：Monorepo 结构，包含 packages（agent-service/knowledge-service/file-service/vector-store-service/web）、外部 Rust 工具（db-tool、mcp-server-personnel、vector-store-service[Rust]）和基于插件的技能系统。
 
 ## 常用命令
 
 ### 开发命令
 ```bash
-# 启动所有服务（知识库 8912，MCP 8913，API 8910，前端 8911）
+# 启动所有服务（向量库、文件服务、知识库、MCP、API、前端）
 bun run dev
 
 # 单独启动各服务
-bun run dev:knowledge    # 知识库服务 (8912)
-bun run dev:mcp          # MCP 服务 (8913)
 bun run dev:api          # API 服务 (8910)
 bun run dev:web          # 前端服务 (8911)
+bun run dev:knowledge    # 知识库服务 (8912)
+bun run dev:mcp          # MCP 服务 (8913)
+bun run dev:file         # 文件服务 (8914)
+bun run dev:vector       # 向量库服务 (TS版)
+bun run dev:vector-rust  # 向量库服务 (Rust版)
 
 # 清理端口（如果服务启动失败）
 bun run clean
+bun run killports        # 替代方案：通过 TS 脚本清理
 ```
 
 ### 数据库操作
@@ -39,16 +43,25 @@ bun run migrate:up
 
 ### 测试
 ```bash
-# 测试知识库搜索
-cd packages/knowledge-service
-bun run src/core/test.ts
+# 运行某个包的测试（使用 bun:test）
+cd packages/knowledge-service && bun test
+cd packages/file-service && bun test
 
-# 测试查询预处理
-bun run src/core/preprocessing/test-preprocessing.ts
+# 文件服务特殊测试
+cd packages/file-service
+bun run test:integration     # 集成测试
+bun run test:properties      # 属性测试
+
+# 向量库服务使用 vitest（唯一例外）
+cd packages/vector-store-service && bunx vitest
+
+# 手动测试脚本
+cd packages/knowledge-service
+bun run src/core/test.ts                              # 知识库搜索
+bun run src/core/preprocessing/test-preprocessing.ts  # 查询预处理
 
 # 健康检查
-cd packages/agent-service
-bun run health
+cd packages/agent-service && bun run health
 ```
 
 ### TypeScript 类型检查
@@ -65,6 +78,30 @@ bun run typecheck:web
 # 或使用 VSCode 任务：Ctrl+Shift+B
 ```
 
+### Rust 检查和构建
+```bash
+# 检查所有 Rust 项目
+bun run rust:check
+
+# Clippy 检查
+bun run rust:clippy
+
+# 格式化检查
+bun run rust:fmt
+
+# 构建 Release 版本
+bun run rust:build
+
+# 运行测试
+bun run rust:test
+```
+
+### LSP 验证
+```bash
+# 验证 TypeScript 和 Rust LSP 配置
+bun run verify-lsp
+```
+
 ### 版本管理
 ```bash
 # 升级版本（格式：10.YYYYMMDD.NNN）
@@ -74,13 +111,16 @@ bun run updateproject
 bun run scripts/adjust-version.ts
 ```
 
+### 数据库备份/恢复
+```bash
+bun run backup           # 备份数据库
+bun run restore          # 恢复数据库
+```
+
 ### 会话管理
 ```bash
-# 保存当前会话（带 AI 总结）
-bun run savesession
-
-# 加载最近的会话
-bun run loadsession
+bun run savesession      # 保存当前会话（带 AI 总结）
+bun run loadsession      # 加载最近的会话
 ```
 
 ## 关键开发规则
@@ -91,8 +131,22 @@ bun run loadsession
 - 使用 `bun run` 而不是 `npm run`
 - 使用 `bunx` 而不是 `npx`
 - Bun 自动加载 `.env` - 不要使用 dotenv 包
+- Bun 内置 API：`Bun.serve()`（替代 express）、`Bun.file`（替代 fs）、`bun:sqlite`、`Bun.redis`、`Bun.sql`
 
-### 2. 外部工具必须实现 `check` 接口
+### 2. 语言规范
+- **所有交互和输出使用中文**（注释、日志、提交信息、文档）
+- 变量名/函数名/类名使用英文
+- 提交信息格式：`类型: 简短描述`（如 `修复: 文档上传超时问题`、`新增: 批量处理进度显示`）
+- 日志内容使用中文，使用统一的日志服务（不要用 console.log）
+- 新生成的设计及说明文档放到 `docs/` 目录下，以当前日期作为子文件夹
+
+### 3. 数据库规范
+- 新增数据库表名前缀默认为 `bun`
+- 数据结构变更时同步更新数据库设计文档，并生成升级脚本
+- 升级脚本在服务启动时自动同步，注意幂等性
+- 调用 psql 时必须传递用户及密码
+
+### 4. 外部工具必须实现 `check` 接口
 所有外部工具（CLI 或 MCP 服务）必须提供返回 JSON 的 `check` 命令：
 ```json
 {
@@ -108,19 +162,19 @@ bun run loadsession
 
 API 服务在启动时会验证所有工具，对网络服务使用重试逻辑（默认 5 次，间隔 2 秒）。
 
-### 3. 技能系统
+### 5. 技能系统
 - 技能位于 `skills/` 目录
 - 每个技能需要一个带 YAML frontmatter 的 `SKILL.md` 文件
 - 技能在服务重启时自动加载
 - 永远不要修改核心 agent 代码来添加技能 - 使用技能系统
 
-### 4. 配置管理
+### 6. 配置管理
 - **唯一配置源**：根目录的 `.env` 文件（永远不要提交此文件）
 - 所有模块从根目录的 `.env` 加载配置
 - 使用 `.env.example` 作为模板
 - 数据库 URL 格式：`postgres://user:pass@host:port/dbname`
 
-### 5. 流式输出与安全过滤
+### 7. 流式输出与安全过滤
 - 使用 `/api/chat/stream` 进行基于 SSE 的流式传输
 - 系统自动过滤用户界面中的内部路由标签（如 `ROUTE:`）
 - 非流式工具结果通过 `on_chain_end` 捕获并推送到 SSE 流
@@ -248,10 +302,15 @@ API 服务在启动时会验证所有工具，对网络服务使用重试逻辑�
 - `packages/agent-service/src/skills/parser.ts` - SKILL.md 解析
 - `packages/agent-service/src/skills/executor.ts` - 技能执行引擎
 
+### 向量库服务
+- `packages/vector-store-service/` - TS 版向量库服务
+- `vector-store-service/` - Rust 版向量库服务
+
 ### 前端
 - `packages/web/src/App.vue` - 主 UI 入口
 - `packages/web/src/layout/TabLayout.vue` - 标签页布局
 - `packages/web/src/components/` - UI 组件
+- 前端使用 Vue 3 + TypeScript + Element Plus + Vite
 
 ## 常见开发模式
 
@@ -410,6 +469,15 @@ netstat -ano | findstr "8910 8911 8912 8913 8914"
 - `docs/version-management-rules.md` - 版本管理规则
 - `mcp-server-personnel/README.md` - MCP 服务架构
 - `docs/DATA_SYNC_GUIDE.md` - 数据自动同步指南
+
+## 代码风格
+
+- **无 ESLint/Prettier**：项目未配置代码格式化或 lint 工具
+- TypeScript 使用严格模式
+- 优先使用 `interface` 而非 `type`
+- 使用 `async/await` 而非 `Promise.then()`
+- 所有异步操作设置超时（默认 60s，Ollama 调用 90s）
+- 失败操作默认重试 3 次，使用指数退避
 
 ## 项目交互规范
 

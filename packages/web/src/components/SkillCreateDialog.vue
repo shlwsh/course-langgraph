@@ -1,6 +1,10 @@
 <template>
   <transition name="dialog-fade">
-    <div v-if="modelValue" class="dialog-overlay" @click="handleClose">
+    <div
+      v-if="modelValue"
+      class="dialog-overlay"
+      @click.self="handleOverlayClick"
+    >
       <div class="dialog" @click.stop>
         <!-- 对话框头部 -->
         <div class="dialog-header">
@@ -13,28 +17,12 @@
           </button>
         </div>
 
-        <!-- 对话框内容 -->
+        <!-- 对话框内容 - 单页表单 -->
         <div class="dialog-body">
-          <!-- 步骤指示器 -->
-          <div class="steps">
-            <div :class="['step', { active: currentStep === 1 }]">
-              <div class="step-number">1</div>
-              <div class="step-label">基本信息</div>
-            </div>
-            <div class="step-divider"></div>
-            <div :class="['step', { active: currentStep === 2 }]">
-              <div class="step-number">2</div>
-              <div class="step-label">创建方式</div>
-            </div>
-            <div class="step-divider"></div>
-            <div :class="['step', { active: currentStep === 3 }]">
-              <div class="step-number">3</div>
-              <div class="step-label">预览确认</div>
-            </div>
-          </div>
+          <!-- 基本信息 -->
+          <div class="form-section">
+            <h3 class="section-title">基本信息</h3>
 
-          <!-- 步骤 1: 基本信息 -->
-          <div v-if="currentStep === 1" class="step-content">
             <div class="form-group">
               <label>技能 ID *</label>
               <input
@@ -47,141 +35,74 @@
               />
               <p v-if="idError" class="form-error">{{ idError }}</p>
               <p v-else class="form-hint">
-                使用 kebab-case 格式（小写字母、数字和连字符），例如: my-new-skill
+                使用 kebab-case 格式（小写字母、数字和连字符）
               </p>
             </div>
 
-            <div class="form-group">
-              <label>技能名称 *</label>
-              <input
-                v-model="form.name"
-                type="text"
-                placeholder="例如: 我的技能"
-                class="form-input"
-              />
+            <div class="form-row">
+              <div class="form-group">
+                <label>技能名称 *</label>
+                <input
+                  v-model="form.name"
+                  type="text"
+                  placeholder="例如: 我的技能"
+                  class="form-input"
+                />
+              </div>
+
+              <div class="form-group">
+                <label>创建方式 *</label>
+                <select v-model="form.method" class="form-select">
+                  <option value="text-editor">文本编辑器</option>
+                  <option value="workflow">工作流设计器</option>
+                  <option value="template">从模板创建</option>
+                  <option value="ai">AI 生成</option>
+                </select>
+              </div>
             </div>
 
             <div class="form-group">
               <label>描述</label>
               <textarea
                 v-model="form.description"
-                rows="4"
+                rows="3"
                 placeholder="简要描述这个技能的功能..."
                 class="form-textarea"
               ></textarea>
             </div>
           </div>
 
-          <!-- 步骤 2: 创建方式 -->
-          <div v-if="currentStep === 2" class="step-content">
-            <div class="creation-methods">
+          <!-- 模板选择（仅在选择模板方式时显示） -->
+          <div v-if="form.method === 'template'" class="form-section">
+            <h3 class="section-title">选择模板</h3>
+            <div class="template-grid">
               <div
-                :class="['method-card', { selected: form.method === 'text-editor' }]"
-                @click="form.method = 'text-editor'"
+                v-for="template in templates"
+                :key="template.id"
+                :class="[
+                  'template-card',
+                  { selected: form.templateId === template.id },
+                ]"
+                @click="form.templateId = template.id"
               >
-                <div class="method-icon">
-                  <FileText :size="32" />
+                <div class="template-header">
+                  <FileCode :size="20" />
+                  <span>{{ template.name }}</span>
                 </div>
-                <h3>文本编辑器</h3>
-                <p>使用代码编辑器创建技能</p>
-              </div>
-
-              <div
-                :class="['method-card', { selected: form.method === 'workflow' }]"
-                @click="form.method = 'workflow'"
-              >
-                <div class="method-icon">
-                  <Workflow :size="32" />
-                </div>
-                <h3>Workflow 设计器</h3>
-                <p>通过可视化方式设计技能流程</p>
-              </div>
-
-              <div
-                :class="['method-card', { selected: form.method === 'template' }]"
-                @click="form.method = 'template'"
-              >
-                <div class="method-icon">
-                  <Copy :size="32" />
-                </div>
-                <h3>从模板创建</h3>
-                <p>使用预定义的模板快速创建</p>
-              </div>
-
-              <div
-                :class="['method-card', { selected: form.method === 'ai' }]"
-                @click="form.method = 'ai'"
-              >
-                <div class="method-icon">
-                  <Sparkles :size="32" />
-                </div>
-                <h3>AI 生成</h3>
-                <p>通过 AI 智能生成技能代码</p>
-              </div>
-            </div>
-
-            <!-- 模板选择 -->
-            <div v-if="form.method === 'template'" class="template-section">
-              <h3>选择模板</h3>
-              <div class="template-list">
-                <div
-                  v-for="template in templates"
-                  :key="template.id"
-                  :class="['template-item', { selected: form.templateId === template.id }]"
-                  @click="form.templateId = template.id"
-                >
-                  <div class="template-header">
-                    <FileCode :size="20" />
-                    <span>{{ template.name }}</span>
-                  </div>
-                  <p>{{ template.description }}</p>
-                </div>
+                <p>{{ template.description }}</p>
               </div>
             </div>
           </div>
 
-          <!-- 步骤 3: 预览 -->
-          <div v-if="currentStep === 3" class="step-content">
-            <div class="preview-section">
-              <h3>创建预览</h3>
-              
-              <div class="preview-info">
-                <div class="info-item">
-                  <span class="info-label">技能 ID:</span>
-                  <code>{{ form.id }}</code>
-                </div>
-                <div class="info-item">
-                  <span class="info-label">技能名称:</span>
-                  <span>{{ form.name }}</span>
-                </div>
-                <div class="info-item">
-                  <span class="info-label">描述:</span>
-                  <span>{{ form.description || '-' }}</span>
-                </div>
-                <div class="info-item">
-                  <span class="info-label">创建方式:</span>
-                  <span>{{ getMethodLabel(form.method) }}</span>
-                </div>
-                <div v-if="form.method === 'template'" class="info-item">
-                  <span class="info-label">模板:</span>
-                  <span>{{ selectedTemplate?.name }}</span>
-                </div>
+          <!-- 创建方式说明 -->
+          <div class="form-section">
+            <div class="method-hint">
+              <div class="hint-icon">
+                <component :is="getMethodIcon(form.method)" :size="20" />
               </div>
-
-              <div class="preview-description">
-                <h4>下一步操作:</h4>
-                <p v-if="form.method === 'text-editor'">
-                  创建后将跳转到文本编辑器，您可以使用 Monaco Editor 编写技能代码。
-                </p>
-                <p v-else-if="form.method === 'workflow'">
-                  创建后将跳转到 Workflow 设计器，您可以通过可视化方式设计技能流程。
-                </p>
-                <p v-else-if="form.method === 'template'">
-                  创建后将基于选择的模板生成技能文件，您可以在编辑器中进一步修改。
-                </p>
-                <p v-else-if="form.method === 'ai'">
-                  创建后将使用 AI 智能生成技能代码，您可以在编辑器中查看和修改生成的代码。
-                </p>
+              <div class="hint-content">
+                <strong>{{ getMethodLabel(form.method) }}</strong>
+                <p>{{ getMethodDescription(form.method) }}</p>
               </div>
             </div>
           </div>
@@ -189,31 +110,14 @@
 
         <!-- 对话框底部 -->
         <div class="dialog-footer">
+          <button @click="handleClose" class="btn-secondary">取消</button>
           <button
-            v-if="currentStep > 1"
-            @click="currentStep--"
-            class="btn-secondary"
-          >
-            上一步
-          </button>
-          
-          <button
-            v-if="currentStep < 3"
-            @click="handleNext"
-            :disabled="!canProceed"
-            class="btn-primary"
-          >
-            下一步
-          </button>
-          
-          <button
-            v-if="currentStep === 3"
             @click="handleCreate"
-            :disabled="creating"
+            :disabled="!canCreate || creating"
             class="btn-primary"
           >
             <Plus :size="18" />
-            {{ creating ? '创建中...' : '创建技能' }}
+            {{ creating ? "创建中..." : "创建技能" }}
           </button>
         </div>
       </div>
@@ -223,16 +127,15 @@
 
 <script setup lang="ts">
 import {
-  Code,
-  Copy,
-  FileCode,
-  FileText,
-  Plus,
-  Sparkles,
-  Workflow,
-  X
-} from 'lucide-vue-next';
-import { computed, ref, watch } from 'vue';
+    Copy,
+    FileCode,
+    FileText,
+    Plus,
+    Sparkles,
+    Workflow,
+    X,
+} from "lucide-vue-next";
+import { computed, ref, watch } from "vue";
 
 /**
  * 组件属性
@@ -247,8 +150,8 @@ defineProps<Props>();
  * 组件事件
  */
 interface Emits {
-  (e: 'update:modelValue', value: boolean): void;
-  (e: 'create', data: CreateSkillData): void;
+  (e: "update:modelValue", value: boolean): void;
+  (e: "create", data: CreateSkillData): void;
 }
 
 const emit = defineEmits<Emits>();
@@ -260,7 +163,7 @@ interface CreateSkillData {
   id: string;
   name: string;
   description: string;
-  method: 'text-editor' | 'workflow' | 'template' | 'ai';
+  method: "text-editor" | "workflow" | "template" | "ai";
   templateId?: string;
 }
 
@@ -274,58 +177,51 @@ interface Template {
 }
 
 // 状态
-const currentStep = ref(1);
 const creating = ref(false);
-const idError = ref('');
+const idError = ref("");
 
 // 表单数据
 const form = ref<CreateSkillData>({
-  id: '',
-  name: '',
-  description: '',
-  method: 'text-editor',
-  templateId: undefined
+  id: "",
+  name: "",
+  description: "",
+  method: "text-editor",
+  templateId: undefined,
 });
 
 // 模板列表
 const templates = ref<Template[]>([
   {
-    id: 'basic',
-    name: '基础模板',
-    description: '包含基本的技能结构和示例代码'
+    id: "basic",
+    name: "基础模板",
+    description: "包含基本的技能结构和示例代码",
   },
   {
-    id: 'api-call',
-    name: 'API 调用模板',
-    description: '用于调用外部 API 的技能模板'
+    id: "api-call",
+    name: "API 调用模板",
+    description: "用于调用外部 API 的技能模板",
   },
   {
-    id: 'data-transform',
-    name: '数据转换模板',
-    description: '用于数据处理和转换的技能模板'
-  }
+    id: "data-transform",
+    name: "数据转换模板",
+    description: "用于数据处理和转换的技能模板",
+  },
 ]);
 
 /**
- * 选中的模板
+ * 是否可以创建
  */
-const selectedTemplate = computed(() => {
-  return templates.value.find(t => t.id === form.value.templateId);
-});
+const canCreate = computed(() => {
+  // 必填字段检查
+  if (!form.value.id || !form.value.name || idError.value) {
+    return false;
+  }
 
-/**
- * 是否可以继续
- */
-const canProceed = computed(() => {
-  if (currentStep.value === 1) {
-    return form.value.id && form.value.name && !idError.value;
+  // 如果选择模板方式，必须选择模板
+  if (form.value.method === "template" && !form.value.templateId) {
+    return false;
   }
-  if (currentStep.value === 2) {
-    if (form.value.method === 'template') {
-      return !!form.value.templateId;
-    }
-    return true;
-  }
+
   return true;
 });
 
@@ -334,52 +230,49 @@ const canProceed = computed(() => {
  */
 function validateId() {
   const id = form.value.id;
-  
+
   if (!id) {
-    idError.value = '';
+    idError.value = "";
     return;
   }
-  
+
   // 检查 kebab-case 格式
   const kebabCaseRegex = /^[a-z][a-z0-9]*(-[a-z0-9]+)*$/;
-  
+
   if (!kebabCaseRegex.test(id)) {
-    idError.value = 'ID 必须使用 kebab-case 格式（小写字母、数字和连字符）';
+    idError.value = "ID 必须使用 kebab-case 格式（小写字母、数字和连字符）";
     return;
   }
-  
+
   // 检查长度
   if (id.length < 3) {
-    idError.value = 'ID 长度至少为 3 个字符';
+    idError.value = "ID 长度至少为 3 个字符";
     return;
   }
-  
-  if (id.length > 50) {
-    idError.value = 'ID 长度不能超过 50 个字符';
-    return;
-  }
-  
-  idError.value = '';
-}
 
-/**
- * 处理下一步
- */
-function handleNext() {
-  if (!canProceed.value) return;
-  currentStep.value++;
+  if (id.length > 50) {
+    idError.value = "ID 长度不能超过 50 个字符";
+    return;
+  }
+
+  idError.value = "";
 }
 
 /**
  * 处理创建
  */
 async function handleCreate() {
-  if (creating.value) return;
-  
+  if (creating.value || !canCreate.value) return;
+
+  console.log("[SkillCreateDialog] 开始创建技能", form.value);
+
   creating.value = true;
   try {
-    emit('create', { ...form.value });
-  } finally {
+    emit("create", { ...form.value });
+    // 注意：不在这里重置 creating，由父组件关闭对话框时重置
+  } catch (error) {
+    console.error("[SkillCreateDialog] 创建失败", error);
+    // 如果出错，重置状态
     creating.value = false;
   }
 }
@@ -388,7 +281,30 @@ async function handleCreate() {
  * 处理关闭
  */
 function handleClose() {
-  emit('update:modelValue', false);
+  console.log("[SkillCreateDialog] 关闭对话框");
+  emit("update:modelValue", false);
+}
+
+/**
+ * 处理点击遮罩层
+ * 不关闭对话框，保持模态状态
+ */
+function handleOverlayClick() {
+  // 点击遮罩层时不关闭对话框
+  console.log("[SkillCreateDialog] 点击遮罩层，对话框保持打开状态");
+}
+
+/**
+ * 获取创建方式图标
+ */
+function getMethodIcon(method: string) {
+  const icons: Record<string, any> = {
+    "text-editor": FileText,
+    workflow: Workflow,
+    template: Copy,
+    ai: Sparkles,
+  };
+  return icons[method] || FileText;
 }
 
 /**
@@ -396,37 +312,56 @@ function handleClose() {
  */
 function getMethodLabel(method: string): string {
   const labels: Record<string, string> = {
-    'text-editor': '文本编辑器',
-    'workflow': 'Workflow 设计器',
-    'template': '从模板创建',
-    'ai': 'AI 生成'
+    "text-editor": "文本编辑器",
+    workflow: "工作流设计器",
+    template: "从模板创建",
+    ai: "AI 生成",
   };
   return labels[method] || method;
+}
+
+/**
+ * 获取创建方式描述
+ */
+function getMethodDescription(method: string): string {
+  const descriptions: Record<string, string> = {
+    "text-editor":
+      "创建后将跳转到文本编辑器，您可以使用 Monaco Editor 编写技能代码。",
+    workflow: "创建后将跳转到工作流设计器，您可以通过可视化方式设计技能流程。",
+    template:
+      "创建后将基于选择的模板生成技能文件，您可以在编辑器中进一步修改。",
+    ai: "创建后将使用 AI 智能生成技能代码，您可以在编辑器中查看和修改生成的代码。",
+  };
+  return descriptions[method] || "";
 }
 
 /**
  * 重置表单
  */
 function resetForm() {
-  currentStep.value = 1;
+  creating.value = false;
   form.value = {
-    id: '',
-    name: '',
-    description: '',
-    method: 'text-editor',
-    templateId: undefined
+    id: "",
+    name: "",
+    description: "",
+    method: "text-editor",
+    templateId: undefined,
   };
-  idError.value = '';
+  idError.value = "";
+  console.log("[SkillCreateDialog] 表单已重置");
 }
 
 /**
  * 监听对话框显示状态
  */
-watch(() => emit, (show) => {
-  if (!show) {
-    resetForm();
-  }
-});
+watch(
+  () => emit,
+  (show) => {
+    if (!show) {
+      resetForm();
+    }
+  },
+);
 </script>
 
 <style scoped>
@@ -441,19 +376,22 @@ watch(() => emit, (show) => {
   display: flex;
   align-items: center;
   justify-content: center;
-  z-index: 1000;
+  z-index: 9999;
   padding: 2rem;
+  backdrop-filter: blur(4px);
 }
 
 .dialog {
   background: var(--bg-secondary);
   border-radius: 12px;
   width: 100%;
-  max-width: 700px;
+  max-width: 600px;
   max-height: 90vh;
   display: flex;
   flex-direction: column;
   box-shadow: 0 20px 60px rgba(0, 0, 0, 0.3);
+  position: relative;
+  z-index: 10000;
 }
 
 .dialog-header {
@@ -506,77 +444,26 @@ watch(() => emit, (show) => {
   border-top: 1px solid var(--border);
 }
 
-/* 步骤指示器 */
-.steps {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  margin-bottom: 2rem;
-}
-
-.step {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 0.5rem;
-}
-
-.step-number {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  width: 36px;
-  height: 36px;
-  background: var(--bg-tertiary);
-  border: 2px solid var(--border);
-  border-radius: 50%;
-  color: var(--text-secondary);
-  font-weight: 600;
-  transition: all 0.2s;
-}
-
-.step.active .step-number {
-  background: var(--accent-blue);
-  border-color: var(--accent-blue);
-  color: white;
-}
-
-.step-label {
-  font-size: 0.75rem;
-  color: var(--text-secondary);
-  font-weight: 600;
-}
-
-.step.active .step-label {
-  color: var(--text-primary);
-}
-
-.step-divider {
-  width: 60px;
-  height: 2px;
-  background: var(--border);
-  margin: 0 1rem;
-}
-
-/* 步骤内容 */
-.step-content {
-  animation: fadeIn 0.3s ease;
-}
-
-@keyframes fadeIn {
-  from {
-    opacity: 0;
-    transform: translateY(10px);
-  }
-  to {
-    opacity: 1;
-    transform: translateY(0);
-  }
-}
-
-/* 表单 */
-.form-group {
+/* 表单区域 */
+.form-section {
   margin-bottom: 1.5rem;
+}
+
+.form-section:last-child {
+  margin-bottom: 0;
+}
+
+.section-title {
+  margin: 0 0 1rem 0;
+  font-size: 0.875rem;
+  font-weight: 600;
+  color: var(--text-secondary);
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+}
+
+.form-group {
+  margin-bottom: 1rem;
 }
 
 .form-group:last-child {
@@ -591,7 +478,14 @@ watch(() => emit, (show) => {
   color: var(--text-primary);
 }
 
+.form-row {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 1rem;
+}
+
 .form-input,
+.form-select,
 .form-textarea {
   width: 100%;
   padding: 0.75rem;
@@ -604,6 +498,7 @@ watch(() => emit, (show) => {
 }
 
 .form-input:focus,
+.form-select:focus,
 .form-textarea:focus {
   outline: none;
   border-color: var(--accent-blue);
@@ -616,7 +511,12 @@ watch(() => emit, (show) => {
 
 .form-textarea {
   resize: vertical;
-  min-height: 100px;
+  min-height: 80px;
+  font-family: inherit;
+}
+
+.form-select {
+  cursor: pointer;
 }
 
 .form-hint {
@@ -631,77 +531,14 @@ watch(() => emit, (show) => {
   color: #ef4444;
 }
 
-/* 创建方式 */
-.creation-methods {
+/* 模板网格 */
+.template-grid {
   display: grid;
-  grid-template-columns: repeat(2, 1fr);
-  gap: 1rem;
-  margin-bottom: 2rem;
-}
-
-.method-card {
-  padding: 1.5rem;
-  background: var(--bg-primary);
-  border: 2px solid var(--border);
-  border-radius: 12px;
-  cursor: pointer;
-  transition: all 0.2s;
-  text-align: center;
-}
-
-.method-card:hover {
-  border-color: var(--accent-blue);
-  transform: translateY(-2px);
-}
-
-.method-card.selected {
-  border-color: var(--accent-blue);
-  background: rgba(59, 130, 246, 0.05);
-}
-
-.method-icon {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  width: 64px;
-  height: 64px;
-  margin: 0 auto 1rem;
-  background: var(--bg-tertiary);
-  border-radius: 12px;
-  color: var(--accent-blue);
-}
-
-.method-card.selected .method-icon {
-  background: var(--accent-blue);
-  color: white;
-}
-
-.method-card h3 {
-  margin: 0 0 0.5rem 0;
-  font-size: 1rem;
-  color: var(--text-primary);
-}
-
-.method-card p {
-  margin: 0;
-  font-size: 0.875rem;
-  color: var(--text-secondary);
-}
-
-/* 模板区域 */
-.template-section h3 {
-  margin: 0 0 1rem 0;
-  font-size: 1rem;
-  color: var(--text-primary);
-}
-
-.template-list {
-  display: flex;
-  flex-direction: column;
+  grid-template-columns: repeat(auto-fill, minmax(180px, 1fr));
   gap: 0.75rem;
 }
 
-.template-item {
+.template-card {
   padding: 1rem;
   background: var(--bg-primary);
   border: 2px solid var(--border);
@@ -710,11 +547,12 @@ watch(() => emit, (show) => {
   transition: all 0.2s;
 }
 
-.template-item:hover {
+.template-card:hover {
   border-color: var(--accent-blue);
+  transform: translateY(-2px);
 }
 
-.template-item.selected {
+.template-card.selected {
   border-color: var(--accent-blue);
   background: rgba(59, 130, 246, 0.05);
 }
@@ -726,74 +564,54 @@ watch(() => emit, (show) => {
   margin-bottom: 0.5rem;
   color: var(--text-primary);
   font-weight: 600;
+  font-size: 0.875rem;
 }
 
-.template-item p {
+.template-card p {
   margin: 0;
-  font-size: 0.875rem;
+  font-size: 0.75rem;
   color: var(--text-secondary);
+  line-height: 1.4;
 }
 
-/* 预览区域 */
-.preview-section h3 {
-  margin: 0 0 1rem 0;
-  font-size: 1rem;
-  color: var(--text-primary);
-}
-
-.preview-info {
-  padding: 1rem;
-  background: var(--bg-primary);
-  border: 1px solid var(--border);
-  border-radius: 8px;
-  margin-bottom: 1.5rem;
-}
-
-.info-item {
+/* 创建方式提示 */
+.method-hint {
   display: flex;
-  gap: 0.75rem;
-  padding: 0.75rem 0;
-  border-bottom: 1px solid var(--border);
-}
-
-.info-item:last-child {
-  border-bottom: none;
-}
-
-.info-label {
-  min-width: 100px;
-  font-size: 0.875rem;
-  font-weight: 600;
-  color: var(--text-tertiary);
-}
-
-.info-item code {
-  padding: 0.25rem 0.5rem;
-  background: var(--bg-tertiary);
-  border-radius: 4px;
-  font-family: monospace;
-  font-size: 0.875rem;
-  color: var(--accent-blue);
-}
-
-.preview-description {
+  gap: 1rem;
   padding: 1rem;
   background: rgba(59, 130, 246, 0.05);
   border: 1px solid rgba(59, 130, 246, 0.2);
   border-radius: 8px;
 }
 
-.preview-description h4 {
-  margin: 0 0 0.75rem 0;
+.hint-icon {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 40px;
+  height: 40px;
+  background: var(--accent-blue);
+  border-radius: 8px;
+  color: white;
+  flex-shrink: 0;
+}
+
+.hint-content {
+  flex: 1;
+}
+
+.hint-content strong {
+  display: block;
+  margin-bottom: 0.25rem;
   font-size: 0.875rem;
   color: var(--text-primary);
 }
 
-.preview-description p {
+.hint-content p {
   margin: 0;
-  font-size: 0.875rem;
+  font-size: 0.75rem;
   color: var(--text-secondary);
-  line-height: 1.6;
+  line-height: 1.5;
 }
 
 /* 按钮 */

@@ -6,107 +6,261 @@
         <button @click="goBack" class="btn-icon">
           <ArrowLeft :size="20" />
         </button>
-        
+
         <div class="skill-info">
-          <h1 class="skill-title">{{ skillName }}</h1>
+          <h1 class="skill-title">
+            {{ skillDetail?.metadata.name || "加载中..." }}
+          </h1>
           <span class="skill-id">{{ skillId }}</span>
         </div>
-      </div>
-      
-      <div class="toolbar-center">
+
+        <!-- 编辑模式切换 -->
         <div class="mode-switcher">
           <button
-            :class="['mode-btn', { active: currentMode === 'text-editor' }]"
             @click="switchMode('text-editor')"
+            :class="['mode-btn', { active: editMode === 'text-editor' }]"
+            title="文本编辑器"
           >
-            <FileText :size="18" />
-            <span>文本编辑器</span>
+            <Code :size="16" />
+            <span>文本编辑</span>
           </button>
           <button
-            :class="['mode-btn', { active: currentMode === 'workflow' }]"
             @click="switchMode('workflow')"
+            :class="['mode-btn', { active: editMode === 'workflow' }]"
+            title="工作流设计器"
           >
-            <Workflow :size="18" />
-            <span>Workflow 设计器</span>
+            <Workflow :size="16" />
+            <span>工作流</span>
           </button>
         </div>
       </div>
-      
+
       <div class="toolbar-right">
         <button @click="showTestPanel = true" class="btn-action">
           <Play :size="18" />
           <span>测试</span>
         </button>
-        
-        <button @click="showAIPanel = true" class="btn-action">
-          <Sparkles :size="18" />
-          <span>AI 辅助</span>
-        </button>
-        
-        <button @click="saveSkill" :disabled="saving" class="btn-action btn-primary">
+
+        <button
+          @click="saveSkill"
+          :disabled="saving"
+          class="btn-action btn-primary"
+        >
           <Save :size="18" />
-          <span>{{ saving ? '保存中...' : '保存' }}</span>
+          <span>{{ saving ? "保存中..." : "保存" }}</span>
         </button>
       </div>
     </div>
 
     <!-- 编辑器内容区 -->
     <div class="editor-content">
-      <!-- 文本编辑器模式 -->
-      <div v-if="currentMode === 'text-editor'" class="text-editor-container">
-        <div ref="monacoEditorRef" class="monaco-editor"></div>
-      </div>
-
-      <!-- Workflow 设计器模式 -->
-      <div v-if="currentMode === 'workflow'" class="workflow-container">
+      <!-- 工作流设计器模式 -->
+      <div v-if="editMode === 'workflow'" class="workflow-container">
         <WorkflowDesigner
+          v-if="workflowData && workflowReady"
+          :key="workflowKey"
           :workflow="workflowData"
           @save="handleWorkflowSave"
-          @change="handleWorkflowChange"
         />
+        <div v-else class="workflow-loading">
+          <p>正在加载工作流...</p>
+        </div>
+      </div>
+
+      <!-- 文本编辑器模式 -->
+      <div v-else class="text-editor-container">
+        <!-- 左侧文件列表 -->
+        <div class="file-sidebar">
+          <div class="sidebar-header">
+            <h3>文件</h3>
+            <button @click="showAddFileDialog = true" class="btn-icon-small">
+              <Plus :size="16" />
+            </button>
+          </div>
+
+          <div class="file-list">
+            <!-- SKILL.md 文件 -->
+            <div
+              :class="['file-item', { active: currentFile === 'SKILL.md' }]"
+              @click="openFile('SKILL.md')"
+            >
+              <FileText :size="16" class="file-icon" />
+              <span class="file-name">SKILL.md</span>
+              <span
+                v-if="isFileModified('SKILL.md')"
+                class="file-modified-indicator"
+                title="未保存"
+              >
+                ●
+              </span>
+              <span class="file-badge">文档</span>
+            </div>
+
+            <!-- 脚本文件 -->
+            <div
+              v-for="script in scriptFiles"
+              :key="script.path"
+              :class="['file-item', { active: currentFile === script.path }]"
+              @click="openFile(script.path)"
+            >
+              <Code :size="16" class="file-icon" />
+              <span class="file-name">{{ script.name }}</span>
+              <span
+                v-if="isFileModified(script.path)"
+                class="file-modified-indicator"
+                title="未保存"
+              >
+                ●
+              </span>
+              <button
+                v-if="script.path !== 'scripts/process.ts'"
+                @click.stop="deleteFile(script.path)"
+                class="btn-delete"
+              >
+                <X :size="14" />
+              </button>
+            </div>
+
+            <!-- 示例文件 -->
+            <div v-if="exampleFiles.length > 0" class="file-section">
+              <div class="section-title">示例</div>
+              <div
+                v-for="example in exampleFiles"
+                :key="example.path"
+                :class="['file-item', { active: currentFile === example.path }]"
+                @click="openFile(example.path)"
+              >
+                <FileCode :size="16" class="file-icon" />
+                <span class="file-name">{{ example.name }}</span>
+                <span
+                  v-if="isFileModified(example.path)"
+                  class="file-modified-indicator"
+                  title="未保存"
+                >
+                  ●
+                </span>
+                <button
+                  @click.stop="deleteFile(example.path)"
+                  class="btn-delete"
+                >
+                  <X :size="14" />
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- 右侧编辑器 -->
+        <div class="editor-main">
+          <div v-if="!currentFile" class="editor-empty">
+            <FileText :size="48" />
+            <p>选择一个文件开始编辑</p>
+          </div>
+
+          <div v-else class="editor-container">
+            <!-- 文件标签栏 -->
+            <div class="file-tabs">
+              <div class="tab-item active">
+                <component :is="getFileIcon(currentFile)" :size="16" />
+                <span>{{ getFileName(currentFile) }}</span>
+              </div>
+            </div>
+
+            <!-- Monaco 编辑器 -->
+            <div ref="monacoEditorRef" class="monaco-editor"></div>
+          </div>
+        </div>
+        <!-- end text-editor-container -->
       </div>
     </div>
+
+    <!-- 添加文件对话框 -->
+    <el-dialog v-model="showAddFileDialog" title="添加文件" width="500px">
+      <el-form :model="newFileForm" label-width="100px">
+        <el-form-item label="文件类型">
+          <el-radio-group v-model="newFileForm.type">
+            <el-radio value="script">脚本文件</el-radio>
+            <el-radio value="example">示例文件</el-radio>
+          </el-radio-group>
+        </el-form-item>
+
+        <el-form-item label="文件名">
+          <el-input
+            v-model="newFileForm.name"
+            placeholder="例如: helper.ts 或 example1.json"
+          />
+        </el-form-item>
+      </el-form>
+
+      <template #footer>
+        <el-button @click="showAddFileDialog = false">取消</el-button>
+        <el-button type="primary" @click="addNewFile">确定</el-button>
+      </template>
+    </el-dialog>
 
     <!-- 测试面板 -->
     <el-drawer
       v-model="showTestPanel"
       title="测试技能"
       direction="rtl"
-      size="500px"
+      :size="testPanelWidth"
+      :with-header="true"
     >
+      <template #header>
+        <div class="test-panel-header">
+          <h3>测试技能</h3>
+          <div class="resize-handle" @mousedown="startResize"></div>
+        </div>
+      </template>
       <SkillTestPanel
+        v-if="skillDetail"
         :skill-id="skillId"
-        :skill-code="skillCode"
-      />
-    </el-drawer>
-
-    <!-- AI 辅助面板 -->
-    <el-drawer
-      v-model="showAIPanel"
-      title="AI 辅助"
-      direction="rtl"
-      size="500px"
-    >
-      <AIImprovePanel
-        :skill-id="skillId"
-        :metadata="skillMetadata"
-        :script="skillCode"
-        @apply="handleAIImprove"
+        :skill-detail="skillDetail"
       />
     </el-drawer>
   </div>
 </template>
 
 <script setup lang="ts">
-import { ref, onMounted, onUnmounted, watch } from 'vue';
-import { useRoute, useRouter } from 'vue-router';
-import { ArrowLeft, FileText, Workflow, Play, Sparkles, Save } from 'lucide-vue-next';
-import { ElMessage } from 'element-plus';
-import * as monaco from 'monaco-editor';
-import WorkflowDesigner from '../components/WorkflowDesigner.vue';
-import SkillTestPanel from '../components/SkillTestPanel.vue';
-import AIImprovePanel from '../components/AIImprovePanel.vue';
-import type { WorkflowData } from '../types/workflow';
+import { ElMessage, ElMessageBox } from "element-plus";
+import {
+    ArrowLeft,
+    Code,
+    FileCode,
+    FileText,
+    Play,
+    Plus,
+    Save,
+    Workflow,
+    X,
+} from "lucide-vue-next";
+import * as monaco from "monaco-editor";
+import { computed, nextTick, onMounted, onUnmounted, ref, watch } from "vue";
+import { useRoute, useRouter } from "vue-router";
+import { getSkillDetail, updateSkill } from "../api/skills";
+import SkillTestPanel from "../components/SkillTestPanel.vue";
+import WorkflowDesigner from "../components/WorkflowDesigner.vue";
+import type { SkillDetail } from "../types/skill";
+import type { WorkflowData } from "../types/workflow";
+import { codeToWorkflow, workflowToCode } from "../utils/workflow-converter";
+
+/**
+ * 配置 Monaco Editor 环境
+ * 禁用 Web Worker 以避免在 Vite 开发环境中的加载问题
+ */
+(self as any).MonacoEnvironment = {
+  getWorker(_: any, label: string) {
+    // 对于所有语言，都返回一个假的 Worker 对象
+    // 这样可以避免 Monaco 尝试创建真实的 Web Worker
+    return {
+      postMessage: () => {},
+      addEventListener: () => {},
+      removeEventListener: () => {},
+      terminate: () => {},
+      dispatchEvent: () => true,
+    } as any;
+  },
+};
 
 /**
  * 路由和状态
@@ -115,189 +269,408 @@ const route = useRoute();
 const router = useRouter();
 
 const skillId = ref(route.params.id as string);
-const skillName = ref(route.query.name as string || '未命名技能');
-const skillDescription = ref(route.query.description as string || '');
-const initialMode = ref((route.query.mode as string) || 'text-editor');
-
-const currentMode = ref<'text-editor' | 'workflow'>(initialMode.value as any);
-const skillCode = ref('');
-const skillMetadata = ref('');
-const workflowData = ref<WorkflowData | undefined>(undefined);
+const skillDetail = ref<SkillDetail | null>(null);
+const loading = ref(false);
 const saving = ref(false);
 const showTestPanel = ref(false);
-const showAIPanel = ref(false);
+const showAddFileDialog = ref(false);
+const testPanelWidth = ref("500px");
+const isResizing = ref(false);
+
+/**
+ * 编辑模式：text-editor 或 workflow
+ */
+const editMode = ref<"text-editor" | "workflow">(
+  (route.query.mode as string) === "workflow" ? "workflow" : "text-editor",
+);
+
+/**
+ * 工作流数据
+ */
+const workflowData = ref<WorkflowData | null>(null);
+const workflowModified = ref(false);
+const workflowReady = ref(false);
+const workflowKey = ref(0);
+
+/**
+ * 文件相关状态
+ */
+interface FileContent {
+  path: string;
+  content: string;
+  modified: boolean;
+}
+
+const currentFile = ref<string>("");
+const fileContents = ref<Map<string, FileContent>>(new Map());
+
+/**
+ * 新文件表单
+ */
+const newFileForm = ref({
+  type: "script" as "script" | "example",
+  name: "",
+});
 
 /**
  * Monaco Editor 实例
  */
 const monacoEditorRef = ref<HTMLElement | null>(null);
 let editorInstance: monaco.editor.IStandaloneCodeEditor | null = null;
+let isSettingContent = false; // 标志：是否正在程序设置内容
 
 /**
- * 初始化 Monaco Editor
+ * 计算属性：脚本文件列表
  */
-function initMonacoEditor() {
-  if (!monacoEditorRef.value) return;
+const scriptFiles = computed(() => {
+  if (!skillDetail.value) return [];
 
-  // 创建编辑器实例
-  editorInstance = monaco.editor.create(monacoEditorRef.value, {
-    value: skillCode.value || getDefaultSkillCode(),
-    language: 'typescript',
-    theme: 'vs-dark',
-    automaticLayout: true,
-    minimap: { enabled: true },
-    fontSize: 14,
-    lineNumbers: 'on',
-    scrollBeyondLastLine: false,
-    wordWrap: 'on',
-    tabSize: 2
-  });
+  const files: Array<{ name: string; path: string }> = [];
 
-  // 监听内容变化
-  editorInstance.onDidChangeModelContent(() => {
-    if (editorInstance) {
-      skillCode.value = editorInstance.getValue();
+  // 从 scriptFiles 获取所有脚本文件
+  if (
+    skillDetail.value.scriptFiles &&
+    skillDetail.value.scriptFiles.length > 0
+  ) {
+    for (const scriptFile of skillDetail.value.scriptFiles) {
+      files.push({
+        name: scriptFile.name,
+        path: scriptFile.path,
+      });
     }
+  } else {
+    // 兼容旧版本：如果没有 scriptFiles，默认显示 process.ts
+    files.push({
+      name: "process.ts",
+      path: "scripts/process.ts",
+    });
+  }
+
+  // 按文件名排序，确保 process.ts 在最前面
+  files.sort((a, b) => {
+    if (a.name === "process.ts") return -1;
+    if (b.name === "process.ts") return 1;
+    return a.name.localeCompare(b.name);
   });
+
+  return files;
+});
+
+/**
+ * 计算属性：示例文件列表
+ */
+const exampleFiles = computed(() => {
+  if (!skillDetail.value) return [];
+
+  const files: Array<{ name: string; path: string }> = [];
+
+  // 从 exampleFiles 获取所有示例文件
+  if (
+    skillDetail.value.exampleFiles &&
+    skillDetail.value.exampleFiles.length > 0
+  ) {
+    for (const exampleFile of skillDetail.value.exampleFiles) {
+      files.push({
+        name: exampleFile.name,
+        path: exampleFile.path,
+      });
+    }
+  }
+
+  return files;
+});
+
+/**
+ * 加载技能详情
+ */
+async function loadSkillDetail() {
+  loading.value = true;
+  try {
+    skillDetail.value = await getSkillDetail(skillId.value);
+
+    // 初始化文件内容
+    initializeFileContents();
+
+    // 如果是工作流模式，尝试从代码转换为工作流
+    if (editMode.value === "workflow") {
+      try {
+        // 重置工作流状态
+        workflowReady.value = false;
+        workflowData.value = null;
+
+        await convertTextToWorkflow();
+      } catch (error: any) {
+        ElMessage.warning(
+          `无法加载为工作流模式: ${error.message}，切换到文本模式`,
+        );
+        editMode.value = "text-editor";
+        workflowReady.value = false;
+      }
+    }
+
+    // 如果是文本模式，默认打开 SKILL.md
+    if (editMode.value === "text-editor") {
+      openFile("SKILL.md");
+    }
+  } catch (error: any) {
+    ElMessage.error("加载技能详情失败: " + error.message);
+  } finally {
+    loading.value = false;
+  }
 }
 
 /**
- * 获取默认技能元数据
+ * 初始化文件内容
  */
-function getDefaultSkillMetadata(): string {
-  return `---
-name: ${skillId.value}
-description: ${skillDescription.value}
-version: 1.0.0
-author: ${skillName.value}
-parameters: []
-returns:
-  type: object
-  description: 返回处理结果
-tags:
-  - custom
+function initializeFileContents() {
+  if (!skillDetail.value) return;
+
+  // 清空现有内容
+  fileContents.value.clear();
+
+  // 1. SKILL.md 内容
+  const skillMdContent = generateSkillMd();
+  fileContents.value.set("SKILL.md", {
+    path: "SKILL.md",
+    content: skillMdContent,
+    modified: false,
+  });
+
+  // 2. 所有脚本文件内容
+  if (
+    skillDetail.value.scriptFiles &&
+    skillDetail.value.scriptFiles.length > 0
+  ) {
+    for (const scriptFile of skillDetail.value.scriptFiles) {
+      fileContents.value.set(scriptFile.path, {
+        path: scriptFile.path,
+        content: scriptFile.content,
+        modified: false,
+      });
+    }
+  } else if (skillDetail.value.script) {
+    // 兼容旧版本：如果没有 scriptFiles，使用 script 字段
+    fileContents.value.set("scripts/process.ts", {
+      path: "scripts/process.ts",
+      content: skillDetail.value.script,
+      modified: false,
+    });
+  }
+
+  // 3. 所有示例文件内容
+  if (
+    skillDetail.value.exampleFiles &&
+    skillDetail.value.exampleFiles.length > 0
+  ) {
+    for (const exampleFile of skillDetail.value.exampleFiles) {
+      fileContents.value.set(exampleFile.path, {
+        path: exampleFile.path,
+        content: exampleFile.content,
+        modified: false,
+      });
+    }
+  }
+}
+
+/**
+ * 生成 SKILL.md 内容
+ */
+function generateSkillMd(): string {
+  if (!skillDetail.value) return "";
+
+  const metadata = skillDetail.value.metadata;
+  const content = skillDetail.value.content || "";
+
+  // 生成 YAML frontmatter
+  const frontmatter = `---
+name: ${metadata.name}
+description: ${metadata.description}
+version: ${metadata.version || "1.0.0"}
+author: ${metadata.author || "Unknown"}
 ---`;
+
+  return `${frontmatter}\n\n${content}`;
 }
 
 /**
- * 获取默认技能代码
+ * 解析 SKILL.md 内容
  */
-function getDefaultSkillCode(): string {
-  return `/**
- * 技能: ${skillName.value}
- * ID: ${skillId.value}
- * 描述: ${skillDescription.value}
- */
+function parseSkillMd(content: string): { metadata: string; content: string } {
+  // 匹配 YAML frontmatter: ---\n...\n---
+  const frontmatterRegex = /^---\r?\n([\s\S]*?)\r?\n---\r?\n\r?\n?([\s\S]*)$/;
+  const match = content.match(frontmatterRegex);
 
-interface SkillInput {
-  // 定义输入参数
-}
+  if (match) {
+    return {
+      metadata: match[1].trim(),
+      content: match[2].trim(),
+    };
+  }
 
-interface SkillOutput {
-  // 定义输出结果
-}
-
-/**
- * 技能处理函数
- */
-export async function process(input: SkillInput): Promise<SkillOutput> {
-  // 在这里实现您的技能逻辑
-  
+  // 如果没有 frontmatter，返回空 metadata
   return {
-    // 返回处理结果
+    metadata: "",
+    content: content.trim(),
   };
+}
+
+/**
+ * 打开文件
+ */
+function openFile(filePath: string) {
+  currentFile.value = filePath;
+
+  // 如果文件内容不存在，创建默认内容
+  if (!fileContents.value.has(filePath)) {
+    const defaultContent = getDefaultFileContent(filePath);
+    fileContents.value.set(filePath, {
+      path: filePath,
+      content: defaultContent,
+      modified: false,
+    });
+  }
+
+  // 更新编辑器内容
+  const fileContent = fileContents.value.get(filePath);
+  if (fileContent && editorInstance) {
+    // 设置标志，表示正在程序设置内容
+    isSettingContent = true;
+
+    editorInstance.setValue(fileContent.content);
+
+    // 设置语言模式
+    const language = getFileLanguage(filePath);
+    const model = editorInstance.getModel();
+    if (model) {
+      monaco.editor.setModelLanguage(model, language);
+    }
+
+    // 延迟重置标志，确保 setValue 触发的事件已处理完
+    setTimeout(() => {
+      isSettingContent = false;
+    }, 100);
+  }
+}
+
+/**
+ * 获取文件默认内容
+ */
+function getDefaultFileContent(filePath: string): string {
+  if (filePath === "SKILL.md") {
+    return generateSkillMd();
+  }
+
+  if (filePath.endsWith(".ts")) {
+    return `/**
+ * ${filePath}
+ */
+
+export function example() {
+  // 实现代码
 }
 `;
-}
-
-/**
- * 转换 Workflow 到代码的包装函数
- */
-async function convertWorkflowToCode(workflow: WorkflowData): Promise<string> {
-  const { workflowToCode } = await import('../utils/workflow-converter');
-  const result = workflowToCode(workflow);
-  
-  if (result.issues && result.issues.some(i => i.type === 'error')) {
-    throw new Error(result.issues.find(i => i.type === 'error')?.message || '转换失败');
   }
-  
-  return result.script;
-}
 
-/**
- * 转换代码到 Workflow 的包装函数
- */
-async function convertCodeToWorkflow(code: string): Promise<WorkflowData> {
-  const { codeToWorkflow } = await import('../utils/workflow-converter');
-  const result = codeToWorkflow('', code);
-  
-  if (result.issues && result.issues.some(i => i.type === 'error')) {
-    throw new Error(result.issues.find(i => i.type === 'error')?.message || '转换失败');
+  if (filePath.endsWith(".json")) {
+    return "{\n  \n}\n";
   }
-  
-  // 从转换结果中提取 Workflow 数据
-  // 注意：这里需要根据实际的转换结果结构来调整
-  return {
-    nodes: [],
-    edges: [],
-    metadata: {
-      version: '1.0',
-      description: ''
-    }
-  };
+
+  return "";
 }
 
 /**
- * 切换编辑模式
+ * 获取文件语言
  */
-async function switchMode(mode: 'text-editor' | 'workflow') {
-  if (mode === currentMode.value) return;
+function getFileLanguage(filePath: string): string {
+  if (filePath.endsWith(".md")) return "markdown";
+  if (filePath.endsWith(".ts")) return "typescript";
+  if (filePath.endsWith(".js")) return "javascript";
+  if (filePath.endsWith(".json")) return "json";
+  if (filePath.endsWith(".yaml") || filePath.endsWith(".yml")) return "yaml";
+  return "plaintext";
+}
 
+/**
+ * 获取文件图标
+ */
+function getFileIcon(filePath: string) {
+  if (filePath.endsWith(".md")) return FileText;
+  if (filePath.endsWith(".ts") || filePath.endsWith(".js")) return Code;
+  return FileCode;
+}
+
+/**
+ * 获取文件名
+ */
+function getFileName(filePath: string): string {
+  return filePath.split("/").pop() || filePath;
+}
+
+/**
+ * 添加新文件
+ */
+async function addNewFile() {
+  if (!newFileForm.value.name) {
+    ElMessage.warning("请输入文件名");
+    return;
+  }
+
+  const fileName = newFileForm.value.name;
+  const filePath =
+    newFileForm.value.type === "script"
+      ? `scripts/${fileName}`
+      : `examples/${fileName}`;
+
+  // 检查文件是否已存在
+  if (fileContents.value.has(filePath)) {
+    ElMessage.warning("文件已存在");
+    return;
+  }
+
+  // 创建新文件
+  const defaultContent = getDefaultFileContent(filePath);
+  fileContents.value.set(filePath, {
+    path: filePath,
+    content: defaultContent,
+    modified: true,
+  });
+
+  // 打开新文件
+  openFile(filePath);
+
+  // 关闭对话框
+  showAddFileDialog.value = false;
+  newFileForm.value.name = "";
+
+  ElMessage.success("文件已添加");
+}
+
+/**
+ * 删除文件
+ */
+async function deleteFile(filePath: string) {
   try {
-    if (mode === 'workflow') {
-      // 从文本编辑器切换到 Workflow
-      if (skillCode.value) {
-        workflowData.value = await convertCodeToWorkflow(skillCode.value);
-      } else {
-        workflowData.value = {
-          nodes: [],
-          edges: [],
-          metadata: {
-            version: '1.0',
-            description: skillDescription.value
-          }
-        };
-      }
-    } else {
-      // 从 Workflow 切换到文本编辑器
-      if (workflowData.value) {
-        skillCode.value = await convertWorkflowToCode(workflowData.value);
-        if (editorInstance) {
-          editorInstance.setValue(skillCode.value);
-        }
-      }
+    await ElMessageBox.confirm(
+      `确定要删除文件 "${getFileName(filePath)}" 吗？`,
+      "确认删除",
+      {
+        confirmButtonText: "删除",
+        cancelButtonText: "取消",
+        type: "warning",
+      },
+    );
+
+    fileContents.value.delete(filePath);
+
+    // 如果删除的是当前文件，切换到 SKILL.md
+    if (currentFile.value === filePath) {
+      openFile("SKILL.md");
     }
 
-    currentMode.value = mode;
-    ElMessage.success(`已切换到${mode === 'text-editor' ? '文本编辑器' : 'Workflow 设计器'}模式`);
-  } catch (error: any) {
-    ElMessage.error('切换模式失败: ' + error.message);
+    ElMessage.success("文件已删除");
+  } catch {
+    // 用户取消
   }
-}
-
-/**
- * 处理 Workflow 保存
- */
-function handleWorkflowSave(workflow: WorkflowData) {
-  workflowData.value = workflow;
-  ElMessage.success('Workflow 已保存');
-}
-
-/**
- * 处理 Workflow 变化
- */
-function handleWorkflowChange(workflow: WorkflowData) {
-  workflowData.value = workflow;
 }
 
 /**
@@ -308,65 +681,649 @@ async function saveSkill() {
 
   saving.value = true;
   try {
-    // 准备保存数据
-    const saveData = {
-      id: skillId.value,
-      name: skillName.value,
-      description: skillDescription.value,
-      mode: currentMode.value,
-      code: currentMode.value === 'text-editor' ? skillCode.value : undefined,
-      workflow: currentMode.value === 'workflow' ? workflowData.value : undefined
-    };
+    if (editMode.value === "workflow") {
+      // 工作流模式：转换工作流为代码后保存
+      if (!workflowData.value) {
+        throw new Error("工作流数据不存在");
+      }
 
-    // 调用后端 API 保存
-    const { API_BASE } = await import('../config/api');
-    const response = await fetch(`${API_BASE}/skills/${skillId.value}`, {
-      method: 'PUT',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(saveData)
-    });
+      const result = workflowToCode(workflowData.value);
 
-    const result = await response.json();
+      if (result.issues && result.issues.some((i) => i.type === "error")) {
+        const errorMsg = result.issues
+          .filter((i) => i.type === "error")
+          .map((i) => i.message)
+          .join("\n");
+        throw new Error(`工作流验证失败:\n${errorMsg}`);
+      }
 
-    if (result.status === 'success') {
-      ElMessage.success('技能保存成功');
+      // 解析生成的元数据
+      const { metadata, content } = parseSkillMd(result.metadata);
+
+      // 调用 API 保存
+      await updateSkill(skillId.value, {
+        metadata,
+        content,
+        script: result.script,
+      });
+
+      workflowModified.value = false;
+      ElMessage.success("技能保存成功");
     } else {
-      throw new Error(result.message || '保存失败');
+      // 文本编辑器模式：直接保存文件内容
+      // 解析 SKILL.md
+      const skillMdContent = fileContents.value.get("SKILL.md");
+      if (!skillMdContent) {
+        throw new Error("SKILL.md 文件不存在");
+      }
+
+      const { metadata, content } = parseSkillMd(skillMdContent.content);
+
+      // 获取脚本内容
+      const scriptContent = fileContents.value.get("scripts/process.ts");
+
+      // 收集其他文件变更
+      const files: Array<{
+        path: string;
+        content: string;
+        action: "create" | "update" | "delete";
+      }> = [];
+
+      fileContents.value.forEach((file, filePath) => {
+        // 跳过 SKILL.md 和 process.ts（已单独处理）
+        if (filePath === "SKILL.md" || filePath === "scripts/process.ts") {
+          return;
+        }
+
+        // 只保存修改过的文件
+        if (file.modified) {
+          files.push({
+            path: filePath,
+            content: file.content,
+            action: "update", // 前端暂时都标记为 update，后端会判断是否需要创建
+          });
+        }
+      });
+
+      // 调用 API 保存
+      await updateSkill(skillId.value, {
+        metadata,
+        content,
+        script: scriptContent?.content,
+        files: files.length > 0 ? files : undefined,
+      });
+
+      // 标记所有文件为未修改
+      fileContents.value.forEach((file) => {
+        file.modified = false;
+      });
+
+      ElMessage.success("技能保存成功");
     }
   } catch (error: any) {
-    ElMessage.error('保存失败: ' + error.message);
+    ElMessage.error("保存失败: " + error.message);
   } finally {
     saving.value = false;
   }
 }
 
 /**
- * 处理 AI 改进
+ * 初始化 Monaco Editor
  */
-function handleAIImprove(improvedCode: string) {
-  if (currentMode.value === 'text-editor' && editorInstance) {
-    editorInstance.setValue(improvedCode);
-    skillCode.value = improvedCode;
-    ElMessage.success('已应用 AI 改进建议');
+function initMonacoEditor() {
+  if (!monacoEditorRef.value) {
+    return;
   }
+
+  // 创建编辑器实例
+  editorInstance = monaco.editor.create(monacoEditorRef.value, {
+    value: "",
+    language: "markdown",
+    theme: "vs-dark",
+    automaticLayout: true,
+    minimap: { enabled: true },
+    fontSize: 14,
+    lineNumbers: "on",
+    scrollBeyondLastLine: false,
+    wordWrap: "on",
+    tabSize: 2,
+    // 禁用需要 Web Worker 的功能
+    colorDecorators: false,
+    links: false,
+    occurrencesHighlight: false,
+    codeLens: false,
+  });
+
+  // 监听内容变化
+  editorInstance.onDidChangeModelContent(() => {
+    // 如果是程序设置内容，不标记为已修改
+    if (isSettingContent) {
+      return;
+    }
+
+    if (editorInstance && currentFile.value) {
+      const content = editorInstance.getValue();
+      const fileContent = fileContents.value.get(currentFile.value);
+
+      if (fileContent) {
+        fileContent.content = content;
+        fileContent.modified = true;
+      }
+    }
+  });
+}
+
+/**
+ * 检查文件是否被修改
+ */
+function isFileModified(filePath: string): boolean {
+  const fileContent = fileContents.value.get(filePath);
+  return fileContent?.modified || false;
+}
+
+/**
+ * 切换编辑模式
+ */
+async function switchMode(mode: "text-editor" | "workflow") {
+  if (mode === editMode.value) return;
+
+  try {
+    if (mode === "workflow") {
+      // 从文本模式切换到工作流模式
+      // 先重置工作流状态
+      workflowReady.value = false;
+      workflowData.value = null;
+
+      await convertTextToWorkflow();
+
+      // 确保 workflowData 已经设置好再切换模式
+      if (!workflowData.value) {
+        throw new Error("工作流数据初始化失败");
+      }
+    } else {
+      // 从工作流模式切换到文本模式
+      await convertWorkflowToText();
+
+      // 重置工作流状态
+      workflowReady.value = false;
+    }
+
+    // 先更新 URL，避免 watch 触发时的时序问题
+    await router
+      .replace({
+        query: { ...route.query, mode },
+      })
+      .catch((err) => {
+        // 忽略导航错误
+        if (err.name !== "NavigationDuplicated") {
+          console.error("路由更新失败:", err);
+        }
+      });
+
+    // 再设置编辑模式
+    editMode.value = mode;
+
+    ElMessage.success(`已切换到${mode === "workflow" ? "工作流" : "文本"}模式`);
+  } catch (error: any) {
+    ElMessage.error(`切换模式失败: ${error.message}`);
+    console.error("切换模式错误:", error);
+  }
+}
+
+/**
+ * 将文本代码转换为工作流
+ */
+async function convertTextToWorkflow() {
+  logInfo("[SkillEditor] 开始转换文本为工作流");
+
+  const skillMdContent = fileContents.value.get("SKILL.md");
+  const scriptContent = fileContents.value.get("scripts/process.ts");
+
+  logInfo("[SkillEditor] 检查文件内容", {
+    hasSkillMd: !!skillMdContent,
+    hasScript: !!scriptContent,
+    scriptLength: scriptContent?.content.trim().length || 0,
+  });
+
+  if (!skillMdContent) {
+    logError("[SkillEditor] 缺少 SKILL.md 文件");
+    throw new Error("缺少 SKILL.md 文件");
+  }
+
+  // 如果没有脚本内容或脚本内容很简单，创建一个空的工作流
+  if (!scriptContent || scriptContent.content.trim().length < 50) {
+    logInfo("[SkillEditor] 创建空工作流（脚本内容不足）");
+
+    workflowData.value = {
+      nodes: [
+        {
+          id: "node_input",
+          type: "input",
+          position: { x: 100, y: 100 },
+          data: {
+            label: "输入",
+            config: { parameters: [] },
+            outputs: [
+              { id: "out", name: "输出", type: "object", required: true },
+            ],
+          },
+        },
+        {
+          id: "node_output",
+          type: "output",
+          position: { x: 100, y: 300 },
+          data: {
+            label: "输出",
+            config: { returnType: "object", returnDescription: "" },
+            inputs: [{ id: "in", name: "输入", type: "any", required: true }],
+          },
+        },
+      ],
+      edges: [
+        {
+          id: "edge_1",
+          source: "node_input",
+          target: "node_output",
+          sourceHandle: "out",
+          targetHandle: "in",
+          type: "default",
+        },
+      ],
+      metadata: {
+        version: "1.0",
+        description: skillDetail.value?.metadata.description || "",
+      },
+    };
+
+    logInfo("[SkillEditor] 空工作流创建完成", {
+      nodesCount: 2,
+      edgesCount: 1,
+    });
+    return;
+  }
+
+  // 尝试转换现有代码为工作流
+  try {
+    logInfo("[SkillEditor] 开始解析 SKILL.md");
+    const { metadata, content } = parseSkillMd(skillMdContent.content);
+
+    logInfo("[SkillEditor] SKILL.md 解析完成", {
+      metadataLength: metadata.length,
+      contentLength: content.length,
+    });
+
+    logInfo("[SkillEditor] 调用 codeToWorkflow 转换器");
+    const result = codeToWorkflow(
+      `---\n${metadata}\n---\n\n${content}`,
+      scriptContent.content,
+    );
+
+    logInfo("[SkillEditor] 转换器执行完成", {
+      hasIssues: !!result.issues,
+      issuesCount: result.issues?.length || 0,
+    });
+
+    if (result.issues && result.issues.some((i) => i.type === "error")) {
+      // 如果转换失败，创建空工作流
+      const errorMsg = result.issues
+        .filter((i) => i.type === "error")
+        .map((i) => i.message)
+        .join("\n");
+
+      logWarn("[SkillEditor] 代码转换失败，创建空工作流", {
+        errorMsg,
+        errorCount: result.issues.filter((i) => i.type === "error").length,
+      });
+
+      ElMessage.warning(
+        `代码无法完全转换为工作流: ${errorMsg}，将创建空工作流`,
+      );
+
+      workflowData.value = {
+        nodes: [
+          {
+            id: "node_input",
+            type: "input",
+            position: { x: 100, y: 100 },
+            data: {
+              label: "输入",
+              config: { parameters: [] },
+              outputs: [
+                { id: "out", name: "输出", type: "object", required: true },
+              ],
+            },
+          },
+          {
+            id: "node_output",
+            type: "output",
+            position: { x: 100, y: 300 },
+            data: {
+              label: "输出",
+              config: { returnType: "object", returnDescription: "" },
+              inputs: [{ id: "in", name: "输入", type: "any", required: true }],
+            },
+          },
+        ],
+        edges: [
+          {
+            id: "edge_1",
+            source: "node_input",
+            target: "node_output",
+            sourceHandle: "out",
+            targetHandle: "in",
+            type: "default",
+          },
+        ],
+        metadata: {
+          version: "1.0",
+          description: skillDetail.value?.metadata.description || "",
+        },
+      };
+
+      logInfo("[SkillEditor] 空工作流创建完成（转换失败后）");
+      return;
+    }
+
+    // 显示警告
+    if (result.issues && result.issues.some((i) => i.type === "warning")) {
+      const warnings = result.issues
+        .filter((i) => i.type === "warning")
+        .map((i) => i.message)
+        .join("\n");
+
+      logWarn("[SkillEditor] 转换过程中有警告", {
+        warningCount: result.issues.filter((i) => i.type === "warning").length,
+      });
+
+      ElMessage.warning(`工作流转换警告: ${warnings}`);
+    }
+
+    // 由于 codeToWorkflow 返回的是转换后的代码字符串，而不是 WorkflowData 对象
+    // 这里我们创建一个默认的工作流结构
+    // TODO: 完善 codeToWorkflow 以返回实际的 WorkflowData 对象
+    logInfo("[SkillEditor] 创建默认工作流结构");
+
+    workflowData.value = {
+      nodes: [
+        {
+          id: "node_input",
+          type: "input",
+          position: { x: 100, y: 100 },
+          data: {
+            label: "输入",
+            config: { parameters: [] },
+            outputs: [
+              { id: "out", name: "输出", type: "object", required: true },
+            ],
+          },
+        },
+        {
+          id: "node_output",
+          type: "output",
+          position: { x: 100, y: 300 },
+          data: {
+            label: "输出",
+            config: { returnType: "object", returnDescription: "" },
+            inputs: [{ id: "in", name: "输入", type: "any", required: true }],
+          },
+        },
+      ],
+      edges: [
+        {
+          id: "edge_1",
+          source: "node_input",
+          target: "node_output",
+          sourceHandle: "out",
+          targetHandle: "in",
+          type: "default",
+        },
+      ],
+      metadata: {
+        version: "1.0",
+        description: skillDetail.value?.metadata.description || "",
+      },
+    };
+
+    logInfo("[SkillEditor] 默认工作流结构创建完成");
+  } catch (error: any) {
+    logError("[SkillEditor] 转换失败", error);
+    ElMessage.error(`转换失败: ${error.message}，将创建空工作流`);
+
+    // 创建空工作流
+    workflowData.value = {
+      nodes: [
+        {
+          id: "node_input",
+          type: "input",
+          position: { x: 100, y: 100 },
+          data: {
+            label: "输入",
+            config: { parameters: [] },
+            outputs: [
+              { id: "out", name: "输出", type: "object", required: true },
+            ],
+          },
+        },
+        {
+          id: "node_output",
+          type: "output",
+          position: { x: 100, y: 300 },
+          data: {
+            label: "输出",
+            config: { returnType: "object", returnDescription: "" },
+            inputs: [{ id: "in", name: "输入", type: "any", required: true }],
+          },
+        },
+      ],
+      edges: [
+        {
+          id: "edge_1",
+          source: "node_input",
+          target: "node_output",
+          sourceHandle: "out",
+          targetHandle: "in",
+          type: "default",
+        },
+      ],
+      metadata: {
+        version: "1.0",
+        description: skillDetail.value?.metadata.description || "",
+      },
+    };
+
+    logInfo("[SkillEditor] 空工作流创建完成（异常后）");
+  }
+
+  logInfo("[SkillEditor] 工作流转换完成", {
+    nodesCount: workflowData.value?.nodes.length || 0,
+    edgesCount: workflowData.value?.edges.length || 0,
+  });
+
+  // 设置工作流就绪状态并更新 key 以强制重新挂载组件
+  workflowReady.value = true;
+  workflowKey.value = Date.now();
+
+  logInfo("[SkillEditor] 工作流就绪状态已设置", {
+    workflowReady: workflowReady.value,
+    workflowKey: workflowKey.value,
+  });
+}
+
+/**
+ * 日志工具函数
+ */
+function logInfo(message: string, data?: any) {
+  console.log(message, data || "");
+}
+
+function logWarn(message: string, data?: any) {
+  console.warn(message, data || "");
+}
+
+function logError(message: string, error?: any) {
+  console.error(message, error || "");
+}
+
+/**
+ * 将工作流转换为文本代码
+ */
+async function convertWorkflowToText() {
+  if (!workflowData.value) {
+    throw new Error("工作流数据不存在");
+  }
+
+  const result = workflowToCode(workflowData.value);
+
+  if (result.issues && result.issues.some((i) => i.type === "error")) {
+    const errorMsg = result.issues
+      .filter((i) => i.type === "error")
+      .map((i) => i.message)
+      .join("\n");
+    throw new Error(`工作流无法转换为代码:\n${errorMsg}`);
+  }
+
+  // 更新文件内容
+  const skillMdFile = fileContents.value.get("SKILL.md");
+  const scriptFile = fileContents.value.get("scripts/process.ts");
+
+  if (skillMdFile) {
+    skillMdFile.content = result.metadata;
+    skillMdFile.modified = true;
+  }
+
+  if (scriptFile) {
+    scriptFile.content = result.script;
+    scriptFile.modified = true;
+  }
+
+  // 显示警告
+  if (result.issues && result.issues.some((i) => i.type === "warning")) {
+    const warnings = result.issues
+      .filter((i) => i.type === "warning")
+      .map((i) => i.message)
+      .join("\n");
+
+    ElMessage.warning(`转换完成，但有警告:\n${warnings}`);
+  }
+}
+
+/**
+ * 处理工作流保存
+ */
+function handleWorkflowSave(workflow: WorkflowData) {
+  console.log("[SkillEditor] 保存工作流", {
+    nodesCount: workflow.nodes.length,
+    edgesCount: workflow.edges.length,
+  });
+
+  // 更新工作流数据
+  workflowData.value = workflow;
+  workflowModified.value = true;
+
+  // 执行保存
+  saveSkill();
+}
+
+/**
+ * 开始调整测试面板宽度
+ */
+function startResize(e: MouseEvent) {
+  isResizing.value = true;
+  const startX = e.clientX;
+  const startWidth = parseInt(testPanelWidth.value);
+
+  function onMouseMove(e: MouseEvent) {
+    if (!isResizing.value) return;
+
+    const deltaX = startX - e.clientX;
+    const newWidth = startWidth + deltaX;
+
+    // 限制最小和最大宽度
+    if (newWidth >= 300 && newWidth <= 1200) {
+      testPanelWidth.value = `${newWidth}px`;
+    }
+  }
+
+  function onMouseUp() {
+    isResizing.value = false;
+    document.removeEventListener("mousemove", onMouseMove);
+    document.removeEventListener("mouseup", onMouseUp);
+    document.body.style.cursor = "";
+    document.body.style.userSelect = "";
+  }
+
+  document.addEventListener("mousemove", onMouseMove);
+  document.addEventListener("mouseup", onMouseUp);
+  document.body.style.cursor = "ew-resize";
+  document.body.style.userSelect = "none";
 }
 
 /**
  * 返回技能管理页面
  */
 function goBack() {
-  router.push('/skills');
+  // 检查是否有未保存的修改
+  const hasTextModified = Array.from(fileContents.value.values()).some(
+    (f) => f.modified,
+  );
+  const hasWorkflowModified = workflowModified.value;
+
+  if (hasTextModified || hasWorkflowModified) {
+    ElMessageBox.confirm("有未保存的修改，确定要离开吗？", "确认离开", {
+      confirmButtonText: "离开",
+      cancelButtonText: "取消",
+      type: "warning",
+    })
+      .then(() => {
+        router.push("/skills");
+      })
+      .catch(() => {
+        // 用户取消
+      });
+  } else {
+    router.push("/skills");
+  }
 }
 
 /**
  * 组件挂载
  */
-onMounted(() => {
-  // 初始化元数据
-  skillMetadata.value = getDefaultSkillMetadata();
-  
-  if (currentMode.value === 'text-editor') {
+onMounted(async () => {
+  // 加载技能详情
+  await loadSkillDetail();
+
+  // 如果是文本模式，等待 DOM 更新后初始化编辑器
+  if (editMode.value === "text-editor") {
+    await nextTick();
     initMonacoEditor();
+
+    // 编辑器初始化后，确保打开默认文件
+    if (currentFile.value) {
+      openFile(currentFile.value);
+    }
+  }
+});
+
+/**
+ * 监听编辑模式变化
+ */
+watch(editMode, async (newMode, oldMode) => {
+  if (!oldMode) return; // 跳过初始化时的触发
+
+  if (newMode === "text-editor" && oldMode === "workflow") {
+    // 从工作流切换到文本模式，需要初始化 Monaco 编辑器
+    await nextTick();
+    if (!editorInstance) {
+      initMonacoEditor();
+    }
+    // 打开 SKILL.md
+    openFile("SKILL.md");
+  } else if (newMode === "workflow" && oldMode === "text-editor") {
+    // 从文本模式切换到工作流，销毁 Monaco 编辑器
+    if (editorInstance) {
+      editorInstance.dispose();
+      editorInstance = null;
+    }
   }
 });
 
@@ -378,26 +1335,15 @@ onUnmounted(() => {
     editorInstance.dispose();
   }
 });
-
-/**
- * 监听模式切换
- */
-watch(currentMode, (newMode) => {
-  if (newMode === 'text-editor' && !editorInstance) {
-    // 延迟初始化，确保 DOM 已渲染
-    setTimeout(() => {
-      initMonacoEditor();
-    }, 100);
-  }
-});
 </script>
 
 <style scoped>
 .skill-editor-view {
   display: flex;
   flex-direction: column;
-  height: 100vh;
-  background: var(--bg-primary);
+  height: 100%;
+  background: #1a1a1a;
+  overflow: hidden;
 }
 
 /* 工具栏 */
@@ -406,9 +1352,8 @@ watch(currentMode, (newMode) => {
   justify-content: space-between;
   align-items: center;
   padding: 1rem 1.5rem;
-  background: var(--bg-secondary);
-  border-bottom: 1px solid var(--border);
-  gap: 1rem;
+  background: #2d2d2d;
+  border-bottom: 1px solid #3d3d3d;
 }
 
 .toolbar-left {
@@ -423,18 +1368,17 @@ watch(currentMode, (newMode) => {
   justify-content: center;
   width: 40px;
   height: 40px;
-  background: var(--bg-tertiary);
-  border: 1px solid var(--border);
+  background: #3d3d3d;
+  border: 1px solid #4d4d4d;
   border-radius: 8px;
-  color: var(--text-primary);
+  color: #f8f9fa;
   cursor: pointer;
   transition: all 0.2s;
 }
 
 .btn-icon:hover {
-  background: var(--accent-blue);
-  color: white;
-  border-color: var(--accent-blue);
+  background: #3b82f6;
+  border-color: #3b82f6;
 }
 
 .skill-info {
@@ -447,56 +1391,17 @@ watch(currentMode, (newMode) => {
   margin: 0;
   font-size: 1.25rem;
   font-weight: 600;
-  color: var(--text-primary);
+  color: #f8f9fa;
 }
 
 .skill-id {
   font-size: 0.75rem;
-  color: var(--text-tertiary);
+  color: #6c757d;
   font-family: monospace;
-}
-
-.toolbar-center {
-  flex: 1;
-  display: flex;
-  justify-content: center;
-}
-
-.mode-switcher {
-  display: flex;
-  background: var(--bg-tertiary);
-  border-radius: 8px;
-  padding: 4px;
-  gap: 4px;
-}
-
-.mode-btn {
-  display: flex;
-  align-items: center;
-  gap: 0.5rem;
-  padding: 0.5rem 1rem;
-  background: transparent;
-  border: none;
-  border-radius: 6px;
-  color: var(--text-secondary);
-  font-size: 0.875rem;
-  font-weight: 600;
-  cursor: pointer;
-  transition: all 0.2s;
-}
-
-.mode-btn:hover {
-  color: var(--text-primary);
-}
-
-.mode-btn.active {
-  background: var(--accent-blue);
-  color: white;
 }
 
 .toolbar-right {
   display: flex;
-  align-items: center;
   gap: 0.75rem;
 }
 
@@ -505,10 +1410,10 @@ watch(currentMode, (newMode) => {
   align-items: center;
   gap: 0.5rem;
   padding: 0.625rem 1.25rem;
-  background: var(--bg-tertiary);
-  border: 1px solid var(--border);
+  background: #3d3d3d;
+  border: 1px solid #4d4d4d;
   border-radius: 8px;
-  color: var(--text-primary);
+  color: #f8f9fa;
   font-size: 0.875rem;
   font-weight: 600;
   cursor: pointer;
@@ -516,14 +1421,13 @@ watch(currentMode, (newMode) => {
 }
 
 .btn-action:hover:not(:disabled) {
-  background: var(--bg-primary);
-  border-color: var(--accent-blue);
+  background: #4d4d4d;
+  border-color: #3b82f6;
 }
 
 .btn-action.btn-primary {
-  background: var(--accent-blue);
-  color: white;
-  border-color: var(--accent-blue);
+  background: #3b82f6;
+  border-color: #3b82f6;
 }
 
 .btn-action.btn-primary:hover:not(:disabled) {
@@ -538,42 +1442,349 @@ watch(currentMode, (newMode) => {
 /* 编辑器内容 */
 .editor-content {
   flex: 1;
+  display: flex;
   overflow: hidden;
 }
 
-.text-editor-container,
-.workflow-container {
-  width: 100%;
-  height: 100%;
+/* 文件侧边栏 */
+.file-sidebar {
+  width: 250px;
+  background: #2d2d2d;
+  border-right: 1px solid #3d3d3d;
+  display: flex;
+  flex-direction: column;
+}
+
+.sidebar-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 1rem;
+  border-bottom: 1px solid #3d3d3d;
+}
+
+.sidebar-header h3 {
+  margin: 0;
+  font-size: 0.875rem;
+  font-weight: 600;
+  color: #adb5bd;
+  text-transform: uppercase;
+}
+
+.btn-icon-small {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 24px;
+  height: 24px;
+  background: transparent;
+  border: none;
+  border-radius: 4px;
+  color: #adb5bd;
+  cursor: pointer;
+  transition: all 0.2s;
+}
+
+.btn-icon-small:hover {
+  background: #3d3d3d;
+  color: #f8f9fa;
+}
+
+.file-list {
+  flex: 1;
+  overflow-y: auto;
+  padding: 0.5rem;
+}
+
+.file-item {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0.5rem 0.75rem;
+  border-radius: 6px;
+  cursor: pointer;
+  transition: all 0.2s;
+}
+
+.file-item:hover {
+  background: #3d3d3d;
+}
+
+.file-item.active {
+  background: #3b82f6;
+  color: white;
+}
+
+.file-icon {
+  flex-shrink: 0;
+  color: #6c757d;
+}
+
+.file-item.active .file-icon {
+  color: white;
+}
+
+.file-name {
+  flex: 1;
+  font-size: 0.875rem;
+  color: #f8f9fa;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.file-modified-indicator {
+  flex-shrink: 0;
+  font-size: 0.75rem;
+  color: #ffc107;
+  margin-left: 0.25rem;
+}
+
+.file-badge {
+  font-size: 0.625rem;
+  padding: 0.125rem 0.375rem;
+  background: #3d3d3d;
+  border-radius: 4px;
+  color: #adb5bd;
+}
+
+.file-item.active .file-badge {
+  background: rgba(255, 255, 255, 0.2);
+  color: white;
+}
+
+.btn-delete {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 20px;
+  height: 20px;
+  background: transparent;
+  border: none;
+  border-radius: 4px;
+  color: #6c757d;
+  cursor: pointer;
+  opacity: 0;
+  transition: all 0.2s;
+}
+
+.file-item:hover .btn-delete {
+  opacity: 1;
+}
+
+.btn-delete:hover {
+  background: #dc3545;
+  color: white;
+}
+
+.file-section {
+  margin-top: 1rem;
+}
+
+.section-title {
+  padding: 0.5rem 0.75rem;
+  font-size: 0.75rem;
+  font-weight: 600;
+  color: #6c757d;
+  text-transform: uppercase;
+}
+
+/* 编辑器主区域 */
+.editor-main {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  min-height: 0; /* 确保 flex 子元素正确收缩 */
+}
+
+.editor-empty {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 1rem;
+  color: #6c757d;
+}
+
+.editor-container {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  min-height: 0; /* 确保 flex 子元素正确收缩 */
+}
+
+.file-tabs {
+  display: flex;
+  background: #2d2d2d;
+  border-bottom: 1px solid #3d3d3d;
+  padding: 0 0.5rem;
+  flex-shrink: 0; /* 防止标签栏被压缩 */
+}
+
+.tab-item {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0.75rem 1rem;
+  border-bottom: 2px solid transparent;
+  color: #adb5bd;
+  font-size: 0.875rem;
+  cursor: pointer;
+  transition: all 0.2s;
+}
+
+.tab-item.active {
+  color: #3b82f6;
+  border-bottom-color: #3b82f6;
 }
 
 .monaco-editor {
+  flex: 1;
+  min-height: 0; /* 确保编辑器正确收缩 */
+  overflow: hidden; /* 移除外层滚动条 */
+}
+
+/* 模式切换器 */
+.mode-switcher {
+  display: flex;
+  gap: 0.5rem;
+  margin-left: 2rem;
+  padding: 0.25rem;
+  background: #3d3d3d;
+  border-radius: 8px;
+}
+
+.mode-btn {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0.5rem 1rem;
+  background: transparent;
+  border: none;
+  border-radius: 6px;
+  color: #adb5bd;
+  font-size: 0.875rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition: all 0.2s;
+}
+
+.mode-btn:hover {
+  background: #4d4d4d;
+  color: #f8f9fa;
+}
+
+.mode-btn.active {
+  background: #3b82f6;
+  color: white;
+}
+
+/* 工作流容器 */
+.workflow-container {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  background: #1a1a1a;
+}
+
+.workflow-loading {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: #adb5bd;
+  font-size: 1rem;
+}
+
+/* 文本编辑器容器 */
+.text-editor-container {
+  flex: 1;
+  display: flex;
+  overflow: hidden;
+}
+
+/* 覆盖 Element Plus Drawer 样式 */
+:deep(.el-drawer) {
+  background: #1a1a1a !important;
+}
+
+:deep(.el-drawer__header) {
+  background: #2d2d2d !important;
+  border-bottom: 1px solid #3d3d3d !important;
+  color: #f8f9fa !important;
+  margin-bottom: 0 !important;
+  padding: 1rem 1.5rem !important;
+}
+
+:deep(.el-drawer__title) {
+  color: #f8f9fa !important;
+  font-size: 1rem !important;
+  font-weight: 600 !important;
+}
+
+:deep(.el-drawer__body) {
+  padding: 0 !important;
+  background: #1a1a1a !important;
+}
+
+:deep(.el-drawer__close-btn) {
+  color: #adb5bd !important;
+}
+
+:deep(.el-drawer__close-btn:hover) {
+  color: #f8f9fa !important;
+}
+
+/* 测试面板头部 */
+.test-panel-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
   width: 100%;
-  height: 100%;
+  position: relative;
 }
 
-/* CSS 变量 */
-:root {
-  --bg-primary: #ffffff;
-  --bg-secondary: #f8f9fa;
-  --bg-tertiary: #e9ecef;
-  --text-primary: #212529;
-  --text-secondary: #6c757d;
-  --text-tertiary: #adb5bd;
-  --border: #dee2e6;
-  --accent-blue: #3b82f6;
+.test-panel-header h3 {
+  margin: 0;
+  font-size: 1rem;
+  font-weight: 600;
+  color: #f8f9fa;
 }
 
-@media (prefers-color-scheme: dark) {
-  :root {
-    --bg-primary: #1a1a1a;
-    --bg-secondary: #2d2d2d;
-    --bg-tertiary: #3d3d3d;
-    --text-primary: #f8f9fa;
-    --text-secondary: #adb5bd;
-    --text-tertiary: #6c757d;
-    --border: #495057;
-    --accent-blue: #3b82f6;
-  }
+/* 拖动调整手柄 */
+.resize-handle {
+  position: absolute;
+  left: -5px;
+  top: -1rem;
+  bottom: -1rem;
+  width: 10px;
+  cursor: ew-resize;
+  background: transparent;
+  transition: background 0.2s;
+  z-index: 10;
+}
+
+.resize-handle:hover {
+  background: rgba(59, 130, 246, 0.3);
+}
+
+.resize-handle::before {
+  content: "";
+  position: absolute;
+  left: 4px;
+  top: 50%;
+  transform: translateY(-50%);
+  width: 2px;
+  height: 30px;
+  background: #3d3d3d;
+  border-radius: 1px;
+}
+
+.resize-handle:hover::before {
+  background: #3b82f6;
 }
 </style>
