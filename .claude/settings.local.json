@@ -1,30 +1,8 @@
 {
   "permissions": {
     "allow": [
-      "Bash(cat:*)",
-      "Bash(bun pm:*)",
-      "Bash(bun add:*)",
-      "Bash(bunx tsc:*)",
-      "Bash(bunx vue-tsc:*)",
-      "Bash(chmod:*)",
-      "Bash(bun run:*)",
-      "Bash(find:*)",
-      "Bash(lsof:*)",
-      "Bash(netstat:*)",
-      "Bash(findstr:*)",
-      "Bash(curl:*)",
-      "Bash(echo:*)",
-      "Bash(xargs:*)",
-      "Bash(psql:*)",
-      "Bash(ls:*)",
-      "Bash(git add:*)",
-      "Bash(git commit:*)",
-      "Bash(git push:*)",
       "Bash(grep:*)",
-      "Bash(git checkout:*)",
-      "Bash(cargo check:*)",
-      "Bash(cargo --version:*)",
-      "Bash(rustc:*)"
+      "Bash(wc:*)"
     ]
   }
 }

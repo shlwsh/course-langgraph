@@ -50,6 +50,7 @@ export interface SkillMetadata {
     version?: string;
     author?: string;
     params?: ParameterSchema;
+    workflow?: any; // WorkflowDSL 对象（可选）
 }
 
 export interface ParsedSkill {
@@ -234,7 +235,8 @@ export function parseSkillDefinition(skillPath: string): ParsedSkill {
 
         logger.debug("解析技能定义成功", {
             name: metadata.name,
-            hasScript
+            hasScript,
+            hasWorkflow: !!metadata.workflow
         });
 
         return {

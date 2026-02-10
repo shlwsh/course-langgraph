@@ -66,6 +66,54 @@
       />
     </div>
 
+    <!-- 格式校验状态栏 -->
+    <div v-if="currentMode === 'text'" class="format-validation-status-bar">
+      <div class="status-left">
+        <!-- 兼容性状态标签 -->
+        <div class="compatibility-status" :class="`status-${compatibilityStatus}`">
+          <span class="status-dot"></span>
+          <span class="status-text">{{ compatibilityStatusText }}</span>
+        </div>
+      </div>
+      
+      <div class="status-right">
+        <!-- 校验状态 -->
+        <div v-if="formatValidating" class="validation-loading">
+          <span class="loading-spinner"></span>
+          <span>校验中...</span>
+        </div>
+        <div v-else-if="formatValidationResult">
+          <!-- 有错误或警告 -->
+          <div v-if="formatValidationResult.errors.length > 0 || formatValidationResult.warnings.length > 0" class="validation-issues">
+            <span v-if="formatValidationResult.errors.length > 0" class="error-count">
+              <X :size="14" />
+              {{ formatValidationResult.errors.length }} 错误
+            </span>
+            <span v-if="formatValidationResult.warnings.length > 0" class="warning-count">
+              <AlertCircle :size="14" />
+              {{ formatValidationResult.warnings.length }} 警告
+            </span>
+            
+            <!-- 快速修复按钮 -->
+            <div v-if="formatValidationResult.fixable.length > 0" class="quick-fix-actions">
+              <button @click="showFixPreview = true" class="btn-quick-fix">
+                <span class="fix-icon">🔧</span>
+                快速修复({{ formatValidationResult.fixable.length }})
+              </button>
+              <button @click="applyAllFixes" class="btn-fix-all" title="一键应用所有修复">
+                全部修复
+              </button>
+            </div>
+          </div>
+          <!-- 无错误 -->
+          <div v-else class="validation-success">
+            <span class="success-icon">✓</span>
+            <span>校验通过</span>
+          </div>
+        </div>
+      </div>
+    </div>
+
     <!-- 文本编辑模式 -->
     <div v-if="currentMode === 'text'" class="editor-panels">
       <!-- 左侧面板：SKILL.md -->
@@ -179,6 +227,78 @@
         </div>
       </div>
     </transition>
+
+    <!-- 快速修复预览对话框 -->
+    <transition name="dialog-fade">
+      <div v-if="showFixPreview" class="dialog-overlay" @click="showFixPreview = false">
+        <div class="fix-preview-dialog" @click.stop>
+          <div class="dialog-header">
+            <h2>
+              <span class="fix-icon">🔧</span>
+              快速修复预览
+            </h2>
+            <button @click="showFixPreview = false" class="btn-close">
+              <X :size="20" />
+            </button>
+          </div>
+          
+          <div class="fix-preview-body">
+            <div v-if="formatValidationResult && formatValidationResult.fixable.length > 0" class="fix-list">
+              <div 
+                v-for="(fix, index) in formatValidationResult.fixable" 
+                :key="index"
+                class="fix-item"
+              >
+                <div class="fix-item-header">
+                  <div class="fix-item-title">
+                    <span class="fix-number">{{ index + 1 }}</span>
+                    <span class="fix-description">{{ fix.description }}</span>
+                  </div>
+                  <button 
+                    @click="applySingleFix(index)" 
+                    class="btn-apply-fix"
+                    title="应用此修复"
+                  >
+                    应用
+                  </button>
+                </div>
+                
+                <div class="fix-item-error">
+                  <span class="error-label">错误:</span>
+                  <span class="error-message">{{ formatValidationResult.errors[fix.errorIndex]?.message }}</span>
+                </div>
+                
+                <div v-if="fix.patch.oldText || fix.patch.newText" class="fix-diff">
+                  <div v-if="fix.patch.oldText" class="diff-old">
+                    <span class="diff-label">- 删除</span>
+                    <pre>{{ fix.patch.oldText }}</pre>
+                  </div>
+                  <div v-if="fix.patch.newText" class="diff-new">
+                    <span class="diff-label">+ 添加</span>
+                    <pre>{{ fix.patch.newText }}</pre>
+                  </div>
+                </div>
+              </div>
+            </div>
+            
+            <div v-else class="no-fixes">
+              <p>没有可用的自动修复建议</p>
+            </div>
+          </div>
+          
+          <div class="dialog-footer">
+            <button @click="showFixPreview = false" class="btn-secondary">取消</button>
+            <button 
+              v-if="formatValidationResult && formatValidationResult.fixable.length > 0"
+              @click="applyAllFixesFromPreview" 
+              class="btn-primary"
+            >
+              全部应用
+            </button>
+          </div>
+        </div>
+      </div>
+    </transition>
   </div>
 </template>
 
@@ -201,8 +321,13 @@ import WorkflowDesigner from './WorkflowDesigner.vue';
 import SkillValidator from './SkillValidator.vue';
 import { validateSkill } from '../api/skills';
 import { workflowToCode, codeToWorkflow } from '../utils/workflow-converter';
+import { registerWorkflowCompletionProvider } from '../utils/workflow-completion-provider';
+import { registerWorkflowSnippets } from '../utils/workflow-snippets';
+import { validateWorkflowFormat, applyFix } from '../utils/workflow-format-validator';
+import { detectCompatibility, getCompatibilityStatusText } from '../utils/compatibility-detector';
 import type { ValidationResult, ValidationError } from '../types/skill';
 import type { WorkflowData } from '../types/workflow';
+import type { FormatValidationResult, CompatibilityStatus } from '../types/workflow-dsl';
 import { ElMessage } from 'element-plus';
 
 /**
@@ -273,6 +398,18 @@ const canRedo = ref(false);
 const validating = ref(false);
 const validationResult = ref<ValidationResult | null>(null);
 let validationDebounceTimer: number | null = null;
+
+// 格式校验状态
+const formatValidating = ref(false);
+const formatValidationResult = ref<FormatValidationResult | null>(null);
+let formatValidationDebounceTimer: number | null = null;
+
+// 快速修复状态
+const showFixPreview = ref(false);
+
+// 兼容性检测状态
+const compatibilityStatus = ref<CompatibilityStatus>('legacy');
+const compatibilityStatusText = computed(() => getCompatibilityStatusText(compatibilityStatus.value));
 
 // 草稿自动保存
 const DRAFT_KEY_PREFIX = 'skill-editor-draft-';
@@ -634,6 +771,7 @@ const hasUnsavedChanges = computed(() => {
 function handleMarkdownChange() {
   updateUndoRedoState();
   scheduleValidation();
+  scheduleFormatValidation(); // 添加格式校验
   saveDraft();
 }
 
@@ -678,6 +816,157 @@ async function performValidation() {
   } finally {
     validating.value = false;
   }
+}
+
+/**
+ * 安排格式校验（防抖 300ms）
+ */
+function scheduleFormatValidation() {
+  if (formatValidationDebounceTimer) {
+    clearTimeout(formatValidationDebounceTimer);
+  }
+  
+  formatValidationDebounceTimer = window.setTimeout(() => {
+    performFormatValidation();
+  }, 300);
+}
+
+/**
+ * 执行格式校验
+ */
+function performFormatValidation() {
+  formatValidating.value = true;
+  
+  try {
+    // 校验 YAML 格式
+    const result = validateWorkflowFormat(markdownContent.value);
+    formatValidationResult.value = result;
+    
+    // 将校验结果标记到 Monaco Editor
+    updateMonacoMarkers(result);
+    
+    // 执行兼容性检测
+    const compatResult = detectCompatibility(markdownContent.value, scriptContent.value);
+    compatibilityStatus.value = compatResult.status;
+    
+    console.log('格式校验完成', {
+      valid: result.valid,
+      errorCount: result.errors.length,
+      warningCount: result.warnings.length,
+      compatibilityStatus: compatResult.status
+    });
+  } catch (error: any) {
+    console.error('格式校验失败:', error);
+    formatValidationResult.value = null;
+    compatibilityStatus.value = 'legacy';
+  } finally {
+    formatValidating.value = false;
+  }
+}
+
+/**
+ * 更新 Monaco Editor 的 markers（错误和警告标记）
+ */
+function updateMonacoMarkers(result: FormatValidationResult) {
+  const editor = markdownEditor.value?.getEditor();
+  const monaco = markdownEditor.value?.getMonaco();
+  
+  if (!editor || !monaco) {
+    return;
+  }
+  
+  const model = editor.getModel();
+  if (!model) {
+    return;
+  }
+  
+  // 清除旧的 markers
+  monaco.editor.setModelMarkers(model, 'workflow-format', []);
+  
+  // 创建新的 markers
+  const markers: any[] = [];
+  
+  // 添加错误标记（红色波浪线）
+  result.errors.forEach((error) => {
+    const marker = {
+      severity: monaco.MarkerSeverity.Error,
+      message: error.message,
+      startLineNumber: error.line || 1,
+      startColumn: error.column || 1,
+      endLineNumber: error.line || 1,
+      endColumn: error.column ? error.column + 10 : 100
+    };
+    markers.push(marker);
+  });
+  
+  // 添加警告标记（黄色波浪线）
+  result.warnings.forEach((warning) => {
+    const marker = {
+      severity: monaco.MarkerSeverity.Warning,
+      message: warning.message,
+      startLineNumber: warning.line || 1,
+      startColumn: 1,
+      endLineNumber: warning.line || 1,
+      endColumn: 100
+    };
+    markers.push(marker);
+  });
+  
+  // 设置 markers
+  monaco.editor.setModelMarkers(model, 'workflow-format', markers);
+  
+  console.log('Monaco markers 已更新', {
+    markerCount: markers.length,
+    errors: result.errors.length,
+    warnings: result.warnings.length
+  });
+}
+
+/**
+ * 应用单个修复
+ */
+function applySingleFix(fixIndex: number) {
+  try {
+    const fixedContent = applyFix(markdownContent.value, fixIndex);
+    markdownContent.value = fixedContent;
+    
+    // 关闭预览面板
+    showFixPreview.value = false;
+    
+    // 重新校验
+    performFormatValidation();
+    
+    ElMessage.success('修复已应用');
+  } catch (error: any) {
+    console.error('应用修复失败:', error);
+    ElMessage.error(`应用修复失败: ${error.message}`);
+  }
+}
+
+/**
+ * 应用所有修复（从状态栏按钮）
+ */
+function applyAllFixes() {
+  try {
+    const fixedContent = applyFix(markdownContent.value, -1);
+    markdownContent.value = fixedContent;
+    
+    // 重新校验
+    performFormatValidation();
+    
+    ElMessage.success('所有修复已应用');
+  } catch (error: any) {
+    console.error('应用修复失败:', error);
+    ElMessage.error(`应用修复失败: ${error.message}`);
+  }
+}
+
+/**
+ * 应用所有修复（从预览面板）
+ */
+function applyAllFixesFromPreview() {
+  applyAllFixes();
+  showFixPreview.value = false;
 }
 
 /**
@@ -903,10 +1192,28 @@ function handleBeforeUnload(event: BeforeUnloadEvent) {
   }
 }
 
-onMounted(() => {
+onMounted(async () => {
   window.addEventListener('beforeunload', handleBeforeUnload);
+  
+  // 等待 Monaco Editor 初始化
+  await new Promise(resolve => setTimeout(resolve, 100));
+  
+  // 注册工作流补全和片段（仅在编辑 SKILL.md 时激活）
+  const mdEditor = markdownEditor.value?.getEditor();
+  const monacoInstance = markdownEditor.value?.getMonaco();
+  
+  if (mdEditor && monacoInstance) {
+    // 注册补全提供器
+    registerWorkflowCompletionProvider(monacoInstance);
+    
+    // 注册代码片段
+    registerWorkflowSnippets(monacoInstance);
+  }
+  
   // 初始验证
   performValidation();
+  // 初始格式校验和兼容性检测
+  performFormatValidation();
   // 尝试恢复草稿
   restoreDraft();
 });
@@ -916,6 +1223,10 @@ onBeforeUnmount(() => {
   // 清理防抖定时器
   if (validationDebounceTimer) {
     clearTimeout(validationDebounceTimer);
+  }
+  // 清理格式校验定时器
+  if (formatValidationDebounceTimer) {
+    clearTimeout(formatValidationDebounceTimer);
   }
   // 清理自动保存定时器
   if (autoSaveDraftTimer) {
@@ -990,6 +1301,417 @@ onBeforeUnmount(() => {
   padding: 0 1.5rem 1rem;
   background: var(--bg-secondary);
   border-bottom: 1px solid var(--border);
+}
+
+/* 格式校验状态栏 */
+.format-validation-status-bar {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 0.75rem 1.5rem;
+  background: var(--bg-secondary);
+  border-bottom: 1px solid var(--border);
+  font-size: 0.875rem;
+}
+
+.status-left {
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+}
+
+.status-right {
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+}
+
+/* 兼容性状态 */
+.compatibility-status {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0.375rem 0.75rem;
+  border-radius: 6px;
+  font-weight: 600;
+  transition: all 0.2s;
+}
+
+.status-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  flex-shrink: 0;
+}
+
+/* 已支持 - 绿色 */
+.compatibility-status.status-supported {
+  background: rgba(34, 197, 94, 0.1);
+  color: #22c55e;
+}
+
+.compatibility-status.status-supported .status-dot {
+  background: #22c55e;
+  box-shadow: 0 0 0 2px rgba(34, 197, 94, 0.2);
+}
+
+/* 可转换 - 黄色 */
+.compatibility-status.status-convertible {
+  background: rgba(234, 179, 8, 0.1);
+  color: #eab308;
+}
+
+.compatibility-status.status-convertible .status-dot {
+  background: #eab308;
+  box-shadow: 0 0 0 2px rgba(234, 179, 8, 0.2);
+}
+
+/* 需手动适配 - 灰色 */
+.compatibility-status.status-manual {
+  background: rgba(107, 114, 128, 0.1);
+  color: #6b7280;
+}
+
+.compatibility-status.status-manual .status-dot {
+  background: #6b7280;
+  box-shadow: 0 0 0 2px rgba(107, 114, 128, 0.2);
+}
+
+/* 旧格式 - 灰色 */
+.compatibility-status.status-legacy {
+  background: rgba(107, 114, 128, 0.1);
+  color: #6b7280;
+}
+
+.compatibility-status.status-legacy .status-dot {
+  background: #6b7280;
+  box-shadow: 0 0 0 2px rgba(107, 114, 128, 0.2);
+}
+
+/* 校验加载状态 */
+.validation-loading {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  color: var(--text-secondary);
+}
+
+.loading-spinner {
+  width: 14px;
+  height: 14px;
+  border: 2px solid var(--border);
+  border-top-color: var(--accent-blue);
+  border-radius: 50%;
+  animation: spin 0.8s linear infinite;
+}
+
+@keyframes spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+/* 校验问题 */
+.validation-issues {
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+}
+
+.error-count,
+.warning-count {
+  display: flex;
+  align-items: center;
+  gap: 0.25rem;
+  font-weight: 600;
+}
+
+.error-count {
+  color: #ef4444;
+}
+
+.warning-count {
+  color: #f59e0b;
+}
+
+/* 校验成功 */
+.validation-success {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  color: #22c55e;
+  font-weight: 600;
+}
+
+.success-icon {
+  font-size: 1rem;
+  font-weight: bold;
+}
+
+/* 快速修复按钮 */
+.quick-fix-actions {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  margin-left: 1rem;
+  padding-left: 1rem;
+  border-left: 1px solid var(--border);
+}
+
+.btn-quick-fix,
+.btn-fix-all {
+  display: flex;
+  align-items: center;
+  gap: 0.375rem;
+  padding: 0.375rem 0.75rem;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  font-size: 0.875rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition: all 0.2s;
+}
+
+.btn-quick-fix {
+  background: rgba(59, 130, 246, 0.1);
+  color: #3b82f6;
+  border-color: rgba(59, 130, 246, 0.3);
+}
+
+.btn-quick-fix:hover {
+  background: #3b82f6;
+  color: white;
+  border-color: #3b82f6;
+}
+
+.btn-fix-all {
+  background: rgba(34, 197, 94, 0.1);
+  color: #22c55e;
+  border-color: rgba(34, 197, 94, 0.3);
+}
+
+.btn-fix-all:hover {
+  background: #22c55e;
+  color: white;
+  border-color: #22c55e;
+}
+
+.fix-icon {
+  font-size: 1rem;
+}
+
+/* 修复预览对话框 */
+.fix-preview-dialog {
+  background: var(--bg-secondary);
+  border-radius: 12px;
+  width: 100%;
+  max-width: 800px;
+  max-height: 80vh;
+  display: flex;
+  flex-direction: column;
+  box-shadow: 0 20px 60px rgba(0, 0, 0, 0.3);
+}
+
+.fix-preview-dialog .dialog-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 1.5rem;
+  border-bottom: 1px solid var(--border);
+}
+
+.fix-preview-dialog .dialog-header h2 {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  margin: 0;
+  font-size: 1.25rem;
+  color: var(--text-primary);
+}
+
+.btn-close {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 32px;
+  height: 32px;
+  background: transparent;
+  border: none;
+  border-radius: 6px;
+  color: var(--text-secondary);
+  cursor: pointer;
+  transition: all 0.2s;
+}
+
+.btn-close:hover {
+  background: var(--bg-tertiary);
+  color: var(--text-primary);
+}
+
+.fix-preview-body {
+  flex: 1;
+  overflow-y: auto;
+  padding: 1.5rem;
+}
+
+.fix-list {
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+}
+
+.fix-item {
+  background: var(--bg-primary);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  padding: 1rem;
+  transition: all 0.2s;
+}
+
+.fix-item:hover {
+  border-color: var(--accent-blue);
+  box-shadow: 0 2px 8px rgba(59, 130, 246, 0.1);
+}
+
+.fix-item-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  margin-bottom: 0.75rem;
+}
+
+.fix-item-title {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.75rem;
+  flex: 1;
+}
+
+.fix-number {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 24px;
+  height: 24px;
+  background: var(--accent-blue);
+  color: white;
+  border-radius: 50%;
+  font-size: 0.75rem;
+  font-weight: 700;
+  flex-shrink: 0;
+}
+
+.fix-description {
+  color: var(--text-primary);
+  font-weight: 600;
+  line-height: 1.5;
+}
+
+.btn-apply-fix {
+  padding: 0.375rem 0.875rem;
+  background: var(--accent-blue);
+  color: white;
+  border: none;
+  border-radius: 6px;
+  font-size: 0.875rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition: all 0.2s;
+  flex-shrink: 0;
+}
+
+.btn-apply-fix:hover {
+  background: #4a8fd9;
+  transform: translateY(-1px);
+  box-shadow: 0 2px 8px rgba(59, 130, 246, 0.3);
+}
+
+.fix-item-error {
+  display: flex;
+  gap: 0.5rem;
+  padding: 0.75rem;
+  background: rgba(239, 68, 68, 0.05);
+  border-left: 3px solid #ef4444;
+  border-radius: 4px;
+  margin-bottom: 0.75rem;
+  font-size: 0.875rem;
+}
+
+.error-label {
+  color: #ef4444;
+  font-weight: 600;
+  flex-shrink: 0;
+}
+
+.error-message {
+  color: var(--text-secondary);
+  line-height: 1.5;
+}
+
+.fix-diff {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+  font-family: 'Monaco', 'Menlo', 'Ubuntu Mono', monospace;
+  font-size: 0.8125rem;
+}
+
+.diff-old,
+.diff-new {
+  display: flex;
+  flex-direction: column;
+  border-radius: 6px;
+  overflow: hidden;
+}
+
+.diff-label {
+  padding: 0.375rem 0.75rem;
+  font-weight: 600;
+  font-size: 0.75rem;
+  letter-spacing: 0.025em;
+}
+
+.diff-old .diff-label {
+  background: rgba(239, 68, 68, 0.1);
+  color: #ef4444;
+}
+
+.diff-new .diff-label {
+  background: rgba(34, 197, 94, 0.1);
+  color: #22c55e;
+}
+
+.diff-old pre,
+.diff-new pre {
+  margin: 0;
+  padding: 0.75rem;
+  background: var(--bg-tertiary);
+  overflow-x: auto;
+  line-height: 1.5;
+}
+
+.diff-old pre {
+  color: #ef4444;
+  background: rgba(239, 68, 68, 0.05);
+}
+
+.diff-new pre {
+  color: #22c55e;
+  background: rgba(34, 197, 94, 0.05);
+}
+
+.no-fixes {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 3rem;
+  color: var(--text-secondary);
+  text-align: center;
+}
+
+.no-fixes p {
+  margin: 0;
+  font-size: 0.875rem;
 }
 
 .toolbar-left {

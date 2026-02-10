@@ -1348,4 +1348,143 @@ skills.post("/import/stats", async (c) => {
   }
 });
 
+/**
+ * POST /skills/validate-workflow - 校验工作流 DSL 格式
+ * 
+ * 请求体：
+ * {
+ *   "yaml": "YAML 格式的 workflow 定义"
+ * }
+ * 
+ * 响应：
+ * {
+ *   "status": "success",
+ *   "data": {
+ *     "valid": true/false,
+ *     "errors": [...],
+ *     "warnings": [...]
+ *   }
+ * }
+ */
+skills.post("/validate-workflow", async (c) => {
+  try {
+    const body = await c.req.json();
+    const { yaml: yamlContent } = body;
+
+    if (!yamlContent || typeof yamlContent !== 'string') {
+      logger.warn("校验工作流失败：缺少 yaml 参数");
+      return c.json(
+        {
+          status: "error",
+          message: "缺少必需参数: yaml"
+        },
+        400
+      );
+    }
+
+    logger.info("开始校验工作流 DSL", { 
+      contentLength: yamlContent.length 
+    });
+
+    // 这里需要导入前端的校验逻辑
+    // 由于后端是 Bun 环境，我们需要创建一个简化的后端校验版本
+    // 或者复用前端的校验逻辑（如果可以在 Node/Bun 环境运行）
+    
+    // 简单的 YAML 语法校验
+    let parsed: any;
+    try {
+      // 移除 frontmatter 标记
+      let content = yamlContent.trim();
+      if (content.startsWith('---')) {
+        content = content.substring(3);
+      }
+      if (content.endsWith('---')) {
+        content = content.substring(0, content.length - 3);
+      }
+
+      // 使用现有的 parser 解析
+      const lines = content.split('\n');
+      // 简单验证：检查是否包含 workflow 字段
+      const hasWorkflow = lines.some(line => line.trim().startsWith('workflow:'));
+
+      if (!hasWorkflow) {
+        logger.info("校验完成：未找到 workflow 定义");
+        return c.json({
+          status: "success",
+          data: {
+            valid: true,
+            errors: [],
+            warnings: [{
+              type: "info",
+              message: "未找到 workflow 定义"
+            }]
+          }
+        });
+      }
+
+      // 基本结构验证
+      const errors: any[] = [];
+      const warnings: any[] = [];
+
+      // 检查必需字段
+      const hasName = lines.some(line => line.trim().startsWith('name:'));
+      const hasDescription = lines.some(line => line.trim().startsWith('description:'));
+
+      if (!hasName) {
+        errors.push({
+          type: "structure",
+          message: "缺少必填字段: name"
+        });
+      }
+
+      if (!hasDescription) {
+        errors.push({
+          type: "structure",
+          message: "缺少必填字段: description"
+        });
+      }
+
+      logger.info("校验完成", { 
+        valid: errors.length === 0,
+        errorCount: errors.length,
+        warningCount: warnings.length
+      });
+
+      return c.json({
+        status: "success",
+        data: {
+          valid: errors.length === 0,
+          errors,
+          warnings
+        }
+      });
+
+    } catch (yamlError: any) {
+      logger.error("YAML 解析失败", { error: yamlError.message });
+      return c.json({
+        status: "success",
+        data: {
+          valid: false,
+          errors: [{
+            type: "syntax",
+            message: `YAML 语法错误: ${yamlError.message}`
+          }],
+          warnings: []
+        }
+      });
+    }
+
+  } catch (error: any) {
+    logger.error("校验工作流失败", { error: error.message });
+    return c.json(
+      {
+        status: "error",
+        message: "校验失败",
+        error: error.message
+      },
+      500
+    );
+  }
+});
+
 export { skills };
