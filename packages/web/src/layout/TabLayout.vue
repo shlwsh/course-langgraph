@@ -11,6 +11,7 @@ import {
 import { onMounted, ref, watch } from "vue";
 import { useRoute, useRouter } from "vue-router";
 import AppSidebar from "../components/AppSidebar.vue";
+import VersionDisplay from "../components/VersionDisplay.vue";
 import { tabState, useTabs, type Tab } from "../store/tabStore";
 import { useTheme } from "../store/themeStore";
 

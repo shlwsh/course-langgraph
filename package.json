@@ -20,6 +20,8 @@
     "killallport": "bun run scripts/killallport.ts",
     "killports": "bun run scripts/killallport.ts",
     "mygit": "bun run scripts/git-auto-commit.ts",
+    "update": "bun run scripts/ai-upgrade-version.ts",
+    "mytag": "bun run scripts/mytag.ts",
     "savesession": "bun run scripts/session-tool.ts save",
     "loadsession": "bun run scripts/session-tool.ts load",
     "updateproject": "bun run scripts/update-project.ts",

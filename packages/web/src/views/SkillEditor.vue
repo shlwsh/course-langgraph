@@ -164,10 +164,150 @@
                 <component :is="getFileIcon(currentFile)" :size="16" />
                 <span>{{ getFileName(currentFile) }}</span>
               </div>
+
+              <!-- Markdown 模式切换（仅对 SKILL.md 显示） -->
+              <div
+                v-if="currentFile === 'SKILL.md'"
+                class="markdown-mode-switcher"
+              >
+                <button
+                  @click="markdownMode = 'source'"
+                  :class="[
+                    'mode-toggle-btn',
+                    { active: markdownMode === 'source' },
+                  ]"
+                  title="源码模式"
+                >
+                  <Code :size="14" />
+                  <span>源码</span>
+                </button>
+                <button
+                  @click="markdownMode = 'preview'"
+                  :class="[
+                    'mode-toggle-btn',
+                    { active: markdownMode === 'preview' },
+                  ]"
+                  title="预览模式"
+                >
+                  <Eye :size="14" />
+                  <span>预览</span>
+                </button>
+              </div>
             </div>
 
-            <!-- Monaco 编辑器 -->
-            <div ref="monacoEditorRef" class="monaco-editor"></div>
+            <!-- Markdown 工具条（仅在源码模式且编辑 SKILL.md 时显示） -->
+            <div
+              v-if="currentFile === 'SKILL.md' && markdownMode === 'source'"
+              class="markdown-toolbar"
+            >
+              <button
+                @click="insertMarkdown('heading')"
+                class="toolbar-btn"
+                title="标题"
+              >
+                <span class="toolbar-text">H</span>
+              </button>
+              <button
+                @click="insertMarkdown('bold')"
+                class="toolbar-btn"
+                title="粗体"
+              >
+                <Bold :size="16" />
+              </button>
+              <button
+                @click="insertMarkdown('italic')"
+                class="toolbar-btn"
+                title="斜体"
+              >
+                <Italic :size="16" />
+              </button>
+              <button
+                @click="insertMarkdown('strikethrough')"
+                class="toolbar-btn"
+                title="删除线"
+              >
+                <Strikethrough :size="16" />
+              </button>
+              <div class="toolbar-divider"></div>
+              <button
+                @click="insertMarkdown('ul')"
+                class="toolbar-btn"
+                title="无序列表"
+              >
+                <List :size="16" />
+              </button>
+              <button
+                @click="insertMarkdown('ol')"
+                class="toolbar-btn"
+                title="有序列表"
+              >
+                <ListOrdered :size="16" />
+              </button>
+              <button
+                @click="insertMarkdown('checkbox')"
+                class="toolbar-btn"
+                title="任务列表"
+              >
+                <CheckSquare :size="16" />
+              </button>
+              <div class="toolbar-divider"></div>
+              <button
+                @click="insertMarkdown('table')"
+                class="toolbar-btn"
+                title="表格"
+              >
+                <Table :size="16" />
+              </button>
+              <button
+                @click="insertMarkdown('link')"
+                class="toolbar-btn"
+                title="链接"
+              >
+                <Link :size="16" />
+              </button>
+              <button
+                @click="insertMarkdown('image')"
+                class="toolbar-btn"
+                title="图片"
+              >
+                <Image :size="16" />
+              </button>
+              <button
+                @click="insertMarkdown('code')"
+                class="toolbar-btn"
+                title="代码块"
+              >
+                <Code :size="16" />
+              </button>
+              <button
+                @click="insertMarkdown('quote')"
+                class="toolbar-btn"
+                title="引用"
+              >
+                <Quote :size="16" />
+              </button>
+              <div class="toolbar-divider"></div>
+              <button @click="editorUndo()" class="toolbar-btn" title="撤销">
+                <Undo :size="16" />
+              </button>
+              <button @click="editorRedo()" class="toolbar-btn" title="重做">
+                <Redo :size="16" />
+              </button>
+            </div>
+
+            <!-- Monaco 编辑器（源码模式） -->
+            <div
+              v-show="markdownMode === 'source'"
+              ref="monacoEditorRef"
+              class="monaco-editor"
+            ></div>
+
+            <!-- Markdown 预览（预览模式） -->
+            <div
+              v-if="currentFile === 'SKILL.md' && markdownMode === 'preview'"
+              class="markdown-preview"
+              v-html="markdownPreviewHtml"
+            ></div>
           </div>
         </div>
         <!-- end text-editor-container -->
@@ -224,16 +364,30 @@
 <script setup lang="ts">
 import { ElMessage, ElMessageBox } from "element-plus";
 import {
-    ArrowLeft,
-    Code,
-    FileCode,
-    FileText,
-    Play,
-    Plus,
-    Save,
-    Workflow,
-    X,
+  ArrowLeft,
+  Bold,
+  CheckSquare,
+  Code,
+  Eye,
+  FileCode,
+  FileText,
+  Image,
+  Italic,
+  Link,
+  List,
+  ListOrdered,
+  Play,
+  Plus,
+  Quote,
+  Redo,
+  Save,
+  Strikethrough,
+  Table,
+  Undo,
+  Workflow,
+  X,
 } from "lucide-vue-next";
+import { marked } from "marked";
 import * as monaco from "monaco-editor";
 import { computed, nextTick, onMounted, onUnmounted, ref, watch } from "vue";
 import { useRoute, useRouter } from "vue-router";
@@ -276,6 +430,11 @@ const showTestPanel = ref(false);
 const showAddFileDialog = ref(false);
 const testPanelWidth = ref("500px");
 const isResizing = ref(false);
+
+/**
+ * Markdown 编辑模式：source（源码）或 preview（预览）
+ */
+const markdownMode = ref<"source" | "preview">("source");
 
 /**
  * 编辑模式：text-editor 或 workflow
@@ -378,6 +537,24 @@ const exampleFiles = computed(() => {
   }
 
   return files;
+});
+
+/**
+ * 计算属性：Markdown 预览 HTML
+ */
+const markdownPreviewHtml = computed(() => {
+  if (currentFile.value !== "SKILL.md") return "";
+
+  const fileContent = fileContents.value.get("SKILL.md");
+  if (!fileContent) return "";
+
+  try {
+    // 使用 marked 将 Markdown 转换为 HTML
+    return marked.parse(fileContent.content);
+  } catch (error) {
+    console.error("Markdown 解析错误:", error);
+    return "<p>Markdown 解析失败</p>";
+  }
 });
 
 /**
@@ -1259,6 +1436,117 @@ function startResize(e: MouseEvent) {
 }
 
 /**
+ * Markdown 工具条功能
+ */
+function insertMarkdown(type: string) {
+  if (!editorInstance) return;
+
+  const selection = editorInstance.getSelection();
+  const model = editorInstance.getModel();
+  if (!model || !selection) return;
+
+  const selectedText = model.getValueInRange(selection);
+  let insertText = "";
+  let cursorOffset = 0;
+
+  switch (type) {
+    case "heading":
+      insertText = `# ${selectedText || "标题"}`;
+      cursorOffset = selectedText ? 0 : -2;
+      break;
+    case "bold":
+      insertText = `**${selectedText || "粗体文本"}**`;
+      cursorOffset = selectedText ? 0 : -2;
+      break;
+    case "italic":
+      insertText = `*${selectedText || "斜体文本"}*`;
+      cursorOffset = selectedText ? 0 : -1;
+      break;
+    case "strikethrough":
+      insertText = `~~${selectedText || "删除线文本"}~~`;
+      cursorOffset = selectedText ? 0 : -2;
+      break;
+    case "ul":
+      insertText = `- ${selectedText || "列表项"}`;
+      cursorOffset = selectedText ? 0 : -3;
+      break;
+    case "ol":
+      insertText = `1. ${selectedText || "列表项"}`;
+      cursorOffset = selectedText ? 0 : -3;
+      break;
+    case "checkbox":
+      insertText = `- [ ] ${selectedText || "任务项"}`;
+      cursorOffset = selectedText ? 0 : -3;
+      break;
+    case "table":
+      insertText = `| 列1 | 列2 | 列3 |\n| --- | --- | --- |\n| 单元格 | 单元格 | 单元格 |`;
+      break;
+    case "link":
+      insertText = `[${selectedText || "链接文本"}](url)`;
+      cursorOffset = selectedText ? -4 : -9;
+      break;
+    case "image":
+      insertText = `![${selectedText || "图片描述"}](url)`;
+      cursorOffset = selectedText ? -4 : -10;
+      break;
+    case "code":
+      if (selectedText.includes("\n")) {
+        insertText = `\`\`\`\n${selectedText || "代码"}\n\`\`\``;
+        cursorOffset = selectedText ? 0 : -4;
+      } else {
+        insertText = `\`${selectedText || "代码"}\``;
+        cursorOffset = selectedText ? 0 : -1;
+      }
+      break;
+    case "quote":
+      insertText = `> ${selectedText || "引用文本"}`;
+      cursorOffset = selectedText ? 0 : -4;
+      break;
+  }
+
+  // 插入文本
+  editorInstance.executeEdits("markdown-toolbar", [
+    {
+      range: selection,
+      text: insertText,
+    },
+  ]);
+
+  // 调整光标位置
+  if (cursorOffset !== 0) {
+    const position = editorInstance.getPosition();
+    if (position) {
+      editorInstance.setPosition({
+        lineNumber: position.lineNumber,
+        column: position.column + cursorOffset,
+      });
+    }
+  }
+
+  editorInstance.focus();
+}
+
+/**
+ * 编辑器撤销
+ */
+function editorUndo() {
+  if (editorInstance) {
+    editorInstance.trigger("keyboard", "undo", null);
+    editorInstance.focus();
+  }
+}
+
+/**
+ * 编辑器重做
+ */
+function editorRedo() {
+  if (editorInstance) {
+    editorInstance.trigger("keyboard", "redo", null);
+    editorInstance.focus();
+  }
+}
+
+/**
  * 返回技能管理页面
  */
 function goBack() {
@@ -1786,5 +2074,224 @@ onUnmounted(() => {
 
 .resize-handle:hover::before {
   background: #3b82f6;
+}
+
+/* Markdown 模式切换器 */
+.markdown-mode-switcher {
+  display: flex;
+  gap: 0;
+  margin-left: auto;
+  background: #3d3d3d;
+  border-radius: 6px;
+  padding: 2px;
+}
+
+.mode-toggle-btn {
+  display: flex;
+  align-items: center;
+  gap: 0.375rem;
+  padding: 0.375rem 0.75rem;
+  background: transparent;
+  border: none;
+  border-radius: 4px;
+  color: #8b949e;
+  font-size: 0.8125rem;
+  font-weight: 500;
+  cursor: pointer;
+  transition: all 0.2s;
+}
+
+.mode-toggle-btn:hover {
+  background: #4d4d4d;
+  color: #c9d1d9;
+}
+
+.mode-toggle-btn.active {
+  background: #3b82f6;
+  color: white;
+}
+
+/* Markdown 工具条 */
+.markdown-toolbar {
+  display: flex;
+  align-items: center;
+  gap: 0.25rem;
+  padding: 0.5rem 0.75rem;
+  background: #2d2d2d;
+  border-bottom: 1px solid #3d3d3d;
+  flex-shrink: 0;
+}
+
+.toolbar-btn {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 32px;
+  height: 32px;
+  background: transparent;
+  border: none;
+  border-radius: 4px;
+  color: #8b949e;
+  cursor: pointer;
+  transition: all 0.2s;
+}
+
+.toolbar-btn:hover {
+  background: #3d3d3d;
+  color: #f8f9fa;
+}
+
+.toolbar-btn:active {
+  background: #4d4d4d;
+}
+
+.toolbar-text {
+  font-size: 1rem;
+  font-weight: 700;
+  font-family: "Georgia", serif;
+}
+
+.toolbar-divider {
+  width: 1px;
+  height: 24px;
+  background: #3d3d3d;
+  margin: 0 0.25rem;
+}
+
+/* Markdown 预览 */
+.markdown-preview {
+  flex: 1;
+  overflow-y: auto;
+  padding: 2rem;
+  background: #1a1a1a;
+  color: #c9d1d9;
+  line-height: 1.6;
+}
+
+.markdown-preview h1,
+.markdown-preview h2,
+.markdown-preview h3,
+.markdown-preview h4,
+.markdown-preview h5,
+.markdown-preview h6 {
+  color: #f8f9fa;
+  margin-top: 1.5rem;
+  margin-bottom: 1rem;
+  font-weight: 600;
+  line-height: 1.25;
+}
+
+.markdown-preview h1 {
+  font-size: 2rem;
+  border-bottom: 1px solid #3d3d3d;
+  padding-bottom: 0.5rem;
+}
+
+.markdown-preview h2 {
+  font-size: 1.5rem;
+  border-bottom: 1px solid #3d3d3d;
+  padding-bottom: 0.5rem;
+}
+
+.markdown-preview h3 {
+  font-size: 1.25rem;
+}
+
+.markdown-preview h4 {
+  font-size: 1.125rem;
+}
+
+.markdown-preview p {
+  margin-bottom: 1rem;
+}
+
+.markdown-preview a {
+  color: #3b82f6;
+  text-decoration: none;
+}
+
+.markdown-preview a:hover {
+  text-decoration: underline;
+}
+
+.markdown-preview code {
+  background: #2d2d2d;
+  padding: 0.2rem 0.4rem;
+  border-radius: 3px;
+  font-family: "Consolas", "Monaco", "Courier New", monospace;
+  font-size: 0.875rem;
+  color: #f85149;
+}
+
+.markdown-preview pre {
+  background: #2d2d2d;
+  padding: 1rem;
+  border-radius: 6px;
+  overflow-x: auto;
+  margin-bottom: 1rem;
+}
+
+.markdown-preview pre code {
+  background: transparent;
+  padding: 0;
+  color: #c9d1d9;
+}
+
+.markdown-preview blockquote {
+  border-left: 4px solid #3d3d3d;
+  padding-left: 1rem;
+  margin-left: 0;
+  color: #8b949e;
+  font-style: italic;
+}
+
+.markdown-preview ul,
+.markdown-preview ol {
+  margin-bottom: 1rem;
+  padding-left: 2rem;
+}
+
+.markdown-preview li {
+  margin-bottom: 0.5rem;
+}
+
+.markdown-preview table {
+  border-collapse: collapse;
+  width: 100%;
+  margin-bottom: 1rem;
+}
+
+.markdown-preview table th,
+.markdown-preview table td {
+  border: 1px solid #3d3d3d;
+  padding: 0.5rem 1rem;
+  text-align: left;
+}
+
+.markdown-preview table th {
+  background: #2d2d2d;
+  font-weight: 600;
+  color: #f8f9fa;
+}
+
+.markdown-preview table tr:nth-child(even) {
+  background: #2d2d2d;
+}
+
+.markdown-preview img {
+  max-width: 100%;
+  height: auto;
+  border-radius: 6px;
+  margin: 1rem 0;
+}
+
+.markdown-preview hr {
+  border: none;
+  border-top: 1px solid #3d3d3d;
+  margin: 2rem 0;
+}
+
+.markdown-preview input[type="checkbox"] {
+  margin-right: 0.5rem;
 }
 </style>
