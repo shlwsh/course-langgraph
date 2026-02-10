@@ -1,6 +1,14 @@
 {
   "versions": [
     {
+      "version": "10.260210.003",
+      "majorVersion": 10,
+      "date": "260210",
+      "sequence": 3,
+      "timestamp": "2026-02-10T02:01:35.416Z",
+      "description": "新增: 实现技能创建工作流并完成SkillDetailView页面开发"
+    },
+    {
       "version": "10.20260126.001",
       "majorVersion": 10,
       "date": "20260126",
@@ -73,7 +81,7 @@
       "description": "版本更新"
     }
   ],
-  "currentVersion": "10.20260210.003",
-  "lastUpdated": "2026-02-10T01:52:14.290Z",
-  "totalCount": 9
+  "currentVersion": "10.260210.003",
+  "lastUpdated": "2026-02-10T02:01:35.416Z",
+  "totalCount": 10
 }
