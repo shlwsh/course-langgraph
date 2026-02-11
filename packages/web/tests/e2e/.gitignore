@@ -1,0 +1,5 @@
+# Playwright 测试生成的文件
+test-results/
+playwright-report/
+playwright/.cache/
+screenshots/

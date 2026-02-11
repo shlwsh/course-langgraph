@@ -68,3 +68,6 @@ packages/knowledge-service/.kreuzberg/ocr/*.*
 
 target/*
 target/*/*.*
+packages/web/test-results/*/*.*
+
+packages/web/playwright-report/*/*.*
