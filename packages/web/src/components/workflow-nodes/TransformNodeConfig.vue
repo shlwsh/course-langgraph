@@ -1,48 +1,85 @@
 <template>
   <div class="transform-node-config">
-    <el-form-item label="转换操作">
-      <el-select v-model="config.operation" placeholder="选择操作">
-        <el-option label="映射 (map)" value="map" />
-        <el-option label="过滤 (filter)" value="filter" />
-        <el-option label="归约 (reduce)" value="reduce" />
-        <el-option label="排序 (sort)" value="sort" />
-        <el-option label="分组 (group)" value="group" />
-      </el-select>
+    <el-form-item label="转换操作" required>
+      <el-radio-group v-model="config.operation" class="operation-selector">
+        <el-radio-button value="map">映射 (Map)</el-radio-button>
+        <el-radio-button value="filter">过滤 (Filter)</el-radio-button>
+        <el-radio-button value="reduce">归约 (Reduce)</el-radio-button>
+        <el-radio-button value="custom">自定义</el-radio-button>
+      </el-radio-group>
     </el-form-item>
 
-    <el-form-item label="转换表达式">
-      <el-input
+    <el-form-item label="转换表达式" required>
+      <MonacoEditor
         v-model="config.expression"
-        type="textarea"
-        :rows="6"
-        placeholder="例如: item => item.value * 2"
+        language="javascript"
+        :height="200"
+        @change="validateExpression"
       />
       <div class="help-text">
-        JavaScript 表达式或函数体
+        {{ operationHint }}
       </div>
     </el-form-item>
 
-    <el-form-item label="输出字段名">
-      <el-input
-        v-model="config.outputField"
-        placeholder="转换结果存储的字段名"
-      />
-    </el-form-item>
+    <!-- 数据预览区 -->
+    <el-collapse v-model="previewOpen">
+      <el-collapse-item title="数据预览" name="preview">
+        <div class="preview-section">
+          <div class="preview-panel">
+            <div class="preview-title">输入示例</div>
+            <el-input
+              v-model="sampleInput"
+              type="textarea"
+              :rows="4"
+              placeholder='[{"id": 1, "value": 10}, {"id": 2, "value": 20}]'
+            />
+          </div>
+          
+          <div class="preview-panel">
+            <div class="preview-title">输出预览</div>
+            <el-input
+              :model-value="previewOutput"
+              type="textarea"
+              :rows="4"
+              readonly
+            />
+          </div>
+        </div>
+        
+        <el-button
+          type="primary"
+          size="small"
+          @click="runPreview"
+          :loading="previewing"
+        >
+          运行预览
+        </el-button>
+      </el-collapse-item>
+    </el-collapse>
 
     <el-alert
-      title="示例"
+      v-if="expressionError"
+      :title="expressionError"
+      type="error"
+      :closable="false"
+      show-icon
+    />
+
+    <el-alert
+      v-else
+      title="操作示例"
       type="success"
       :closable="false"
     >
-      <div>map: item => ({ ...item, doubled: item.value * 2 })</div>
-      <div>filter: item => item.status === 'active'</div>
-      <div>reduce: (acc, item) => acc + item.value, 0</div>
+      <div v-html="operationExample"></div>
     </el-alert>
   </div>
 </template>
 
 <script setup lang="ts">
-import { ref, watch } from 'vue';
+import { ref, watch, computed } from 'vue';
+import { ElMessage } from 'element-plus';
+import MonacoEditor from '../MonacoEditor.vue';
 
 /**
  * 组件属性
@@ -72,6 +109,135 @@ const config = ref({
 });
 
 /**
+ * 表达式错误
+ */
+const expressionError = ref('');
+
+/**
+ * 预览相关
+ */
+const previewOpen = ref<string[]>([]);
+const sampleInput = ref('[{"id": 1, "value": 10}, {"id": 2, "value": 20}]');
+const previewOutput = ref('');
+const previewing = ref(false);
+
+/**
+ * 操作提示
+ */
+const operationHint = computed(() => {
+  switch (config.value.operation) {
+    case 'map':
+      return '映射函数：item => 返回转换后的项';
+    case 'filter':
+      return '过滤函数：item => 返回 true 保留，false 过滤';
+    case 'reduce':
+      return '归约函数：(accumulator, item) => 返回累积值';
+    case 'custom':
+      return '自定义函数：完整的 JavaScript 代码';
+    default:
+      return '';
+  }
+});
+
+/**
+ * 操作示例
+ */
+const operationExample = computed(() => {
+  switch (config.value.operation) {
+    case 'map':
+      return `
+        <div><strong>映射示例：</strong></div>
+        <div>item => ({ ...item, doubled: item.value * 2 })</div>
+        <div>item => item.name.toUpperCase()</div>
+      `;
+    case 'filter':
+      return `
+        <div><strong>过滤示例：</strong></div>
+        <div>item => item.status === 'active'</div>
+        <div>item => item.value > 10</div>
+      `;
+    case 'reduce':
+      return `
+        <div><strong>归约示例：</strong></div>
+        <div>(acc, item) => acc + item.value</div>
+        <div>(acc, item) => ({ ...acc, [item.id]: item })</div>
+      `;
+    case 'custom':
+      return `
+        <div><strong>自定义示例：</strong></div>
+        <div>const result = data.map(x => x * 2);</div>
+        <div>return result.filter(x => x > 10);</div>
+      `;
+    default:
+      return '';
+  }
+});
+
+/**
+ * 验证表达式
+ */
+function validateExpression() {
+  expressionError.value = '';
+  
+  if (!config.value.expression) {
+    expressionError.value = '表达式不能为空';
+    return;
+  }
+  
+  try {
+    // 简单的语法检查
+    if (config.value.operation === 'custom') {
+      new Function('data', config.value.expression);
+    } else {
+      new Function('item', 'index', 'array', `return ${config.value.expression}`);
+    }
+  } catch (error: any) {
+    expressionError.value = `语法错误: ${error.message}`;
+  }
+}
+
+/**
+ * 运行预览
+ */
+async function runPreview() {
+  previewing.value = true;
+  previewOutput.value = '';
+  
+  try {
+    const input = JSON.parse(sampleInput.value);
+    
+    if (!Array.isArray(input)) {
+      throw new Error('输入必须是数组');
+    }
+    
+    let result;
+    const expr = config.value.expression;
+    
+    switch (config.value.operation) {
+      case 'map':
+        result = input.map(eval(`(item, index, array) => ${expr}`));
+        break;
+      case 'filter':
+        result = input.filter(eval(`(item, index, array) => ${expr}`));
+        break;
+      case 'reduce':
+        result = input.reduce(eval(`${expr}`), undefined);
+        break;
+      case 'custom':
+        result = eval(`(function(data) { ${expr} })(input)`);
+        break;
+    }
+    
+    previewOutput.value = JSON.stringify(result, null, 2);
+  } catch (error: any) {
+    previewOutput.value = `错误: ${error.message}`;
+    ElMessage.error('预览失败');
+  } finally {
+    previewing.value = false;
+  }
+}
+
+/**
  * 监听配置变化
  */
 watch(
@@ -90,6 +256,33 @@ watch(
   gap: 16px;
 }
 
+.operation-selector {
+  width: 100%;
+}
+
+.operation-selector :deep(.el-radio-button) {
+  flex: 1;
+}
+
+.preview-section {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  margin-bottom: 16px;
+}
+
+.preview-panel {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.preview-title {
+  font-weight: 600;
+  font-size: 13px;
+  color: #303133;
+}
+
 .help-text {
   font-size: 12px;
   color: #909399;
@@ -98,7 +291,7 @@ watch(
 
 :deep(.el-alert__description) {
   font-size: 12px;
-  line-height: 1.6;
+  line-height: 1.8;
 }
 
 :deep(.el-alert__description div) {

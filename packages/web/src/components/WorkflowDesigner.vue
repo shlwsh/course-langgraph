@@ -66,7 +66,7 @@
         v-else
         v-model:nodes="nodes"
         v-model:edges="edges"
-        :default-viewport="{ zoom: 1 }"
+        :default-viewport="defaultViewport"
         :min-zoom="0.2"
         :max-zoom="4"
         @drop="onDrop"
@@ -160,6 +160,7 @@ import {
     validateConnection,
     validateWorkflow,
 } from "../utils/workflow-validator";
+import { saveViewport, getViewport } from "../utils/mode-switcher";
 import ApiNodeConfig from "./workflow-nodes/ApiNodeConfig.vue";
 import ConditionNodeConfig from "./workflow-nodes/ConditionNodeConfig.vue";
 import InputNodeConfig from "./workflow-nodes/InputNodeConfig.vue";
@@ -174,6 +175,7 @@ import TransformNodeConfig from "./workflow-nodes/TransformNodeConfig.vue";
 interface Props {
   workflow?: WorkflowData;
   readonly?: boolean;
+  skillId?: string; // 添加 skillId 属性用于保存/恢复视口状态
 }
 
 const props = withDefaults(defineProps<Props>(), {
@@ -204,6 +206,8 @@ const {
   zoomIn,
   zoomOut,
   project,
+  viewport,
+  setViewport,
 } = useVueFlow();
 
 /**
@@ -271,6 +275,24 @@ const selectedEdge = ref<WorkflowEdge | null>(null);
 const clipboard = ref<WorkflowNode | null>(null);
 const isInitializing = ref(false); // 初始化状态
 const initializationError = ref<string | null>(null); // 初始化错误
+
+/**
+ * 默认视口状态
+ * 从 localStorage 恢复或使用默认值
+ */
+const defaultViewport = computed(() => {
+  if (props.skillId) {
+    const savedViewport = getViewport(props.skillId);
+    logInfo("恢复画布视口状态", savedViewport);
+    return savedViewport;
+  }
+  return { zoom: 1, x: 0, y: 0 };
+});
+
+/**
+ * 视口变化防抖定时器
+ */
+let viewportSaveTimer: ReturnType<typeof setTimeout> | null = null;
 
 /**
  * 日志工具函数
@@ -1013,16 +1035,60 @@ function pasteNode() {
 }
 
 /**
+ * 监听视口变化并保存
+ */
+function watchViewportChanges() {
+  if (!props.skillId) return;
+
+  // 使用 watch 监听 viewport 变化
+  watch(
+    viewport,
+    (newViewport) => {
+      // 防抖保存，避免频繁写入 localStorage
+      if (viewportSaveTimer) {
+        clearTimeout(viewportSaveTimer);
+      }
+
+      viewportSaveTimer = setTimeout(() => {
+        if (props.skillId && newViewport) {
+          saveViewport(props.skillId, {
+            zoom: newViewport.zoom,
+            x: newViewport.x,
+            y: newViewport.y,
+          });
+          logInfo("画布视口状态已保存", {
+            zoom: newViewport.zoom,
+            x: newViewport.x,
+            y: newViewport.y,
+          });
+        }
+      }, 500); // 500ms 防抖
+    },
+    { deep: true }
+  );
+}
+
+/**
  * 组件挂载时添加键盘监听和初始化工作流数据
  */
 import { onMounted, onUnmounted } from "vue";
 
 onMounted(() => {
   window.addEventListener("keydown", handleKeyDown);
+  
+  // 监听视口变化并保存
+  if (props.skillId) {
+    watchViewportChanges();
+  }
 });
 
 onUnmounted(() => {
   window.removeEventListener("keydown", handleKeyDown);
+  
+  // 清理视口保存定时器
+  if (viewportSaveTimer) {
+    clearTimeout(viewportSaveTimer);
+  }
 });
 </script>
 

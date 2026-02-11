@@ -60,6 +60,7 @@
           v-if="workflowData && workflowReady"
           :key="workflowKey"
           :workflow="workflowData"
+          :skill-id="skillId"
           @save="handleWorkflowSave"
         />
         <div v-else class="workflow-loading">
@@ -152,6 +153,60 @@
 
         <!-- 右侧编辑器 -->
         <div class="editor-main">
+          <!-- 兼容性状态栏 -->
+          <div v-if="compatibilityResult && editMode === 'text-editor'" class="compatibility-status-bar">
+            <div class="status-left">
+              <el-tag
+                :type="getCompatibilityStatusType(compatibilityResult.status)"
+                size="small"
+                effect="dark"
+              >
+                ● {{ getCompatibilityStatusText(compatibilityResult.status) }}
+              </el-tag>
+            </div>
+
+            <div class="status-right">
+              <!-- 可转换状态：显示一键转换按钮 -->
+              <button
+                v-if="compatibilityResult.status === 'convertible'"
+                @click="convertToWorkflow"
+                class="btn-convert"
+              >
+                <Workflow :size="16" />
+                <span>一键转换为工作流格式</span>
+              </button>
+
+              <!-- 需手动适配状态：显示原因列表 -->
+              <div
+                v-if="compatibilityResult.status === 'manual' && compatibilityResult.reasons && compatibilityResult.reasons.length > 0"
+                class="manual-reasons"
+              >
+                <span class="reasons-label">需手动适配原因：</span>
+                <el-popover
+                  placement="bottom"
+                  :width="400"
+                  trigger="hover"
+                >
+                  <template #reference>
+                    <el-tag type="info" size="small">
+                      {{ compatibilityResult.reasons.length }} 个问题
+                    </el-tag>
+                  </template>
+                  <div class="reasons-list">
+                    <div
+                      v-for="(reason, index) in compatibilityResult.reasons"
+                      :key="index"
+                      class="reason-item"
+                    >
+                      <span class="reason-index">{{ index + 1 }}.</span>
+                      <span class="reason-text">{{ reason }}</span>
+                    </div>
+                  </div>
+                </el-popover>
+              </div>
+            </div>
+          </div>
+
           <div v-if="!currentFile" class="editor-empty">
             <FileText :size="48" />
             <p>选择一个文件开始编辑</p>
@@ -389,7 +444,7 @@ import {
 } from "lucide-vue-next";
 import { marked } from "marked";
 import * as monaco from "monaco-editor";
-import { computed, nextTick, onMounted, onUnmounted, ref, watch } from "vue";
+import { computed, h, nextTick, onMounted, onUnmounted, ref, watch } from "vue";
 import { useRoute, useRouter } from "vue-router";
 import { getSkillDetail, updateSkill } from "../api/skills";
 import SkillTestPanel from "../components/SkillTestPanel.vue";
@@ -397,6 +452,10 @@ import WorkflowDesigner from "../components/WorkflowDesigner.vue";
 import type { SkillDetail } from "../types/skill";
 import type { WorkflowData } from "../types/workflow";
 import { codeToWorkflow, workflowToCode } from "../utils/workflow-converter";
+import { detectCompatibility, getCompatibilityStatusText, getCompatibilityStatusType } from "../utils/compatibility-detector";
+import type { CompatibilityResult } from "../types/workflow-dsl";
+import { parseWorkflowDSL } from "../utils/workflow-dsl-parser";
+import { saveDraft, loadDraft, clearDraft, cleanupExpiredDrafts } from "../utils/mode-switcher";
 
 /**
  * 配置 Monaco Editor 环境
@@ -450,6 +509,23 @@ const workflowData = ref<WorkflowData | null>(null);
 const workflowModified = ref(false);
 const workflowReady = ref(false);
 const workflowKey = ref(0);
+
+/**
+ * 兼容性检测结果
+ */
+const compatibilityResult = ref<CompatibilityResult | null>(null);
+
+/**
+ * 自动保存定时器
+ */
+let autoSaveTimer: ReturnType<typeof setTimeout> | null = null;
+const AUTO_SAVE_DELAY = 3000; // 3秒后自动保存
+
+/**
+ * 草稿恢复提示
+ */
+const showDraftRecovery = ref(false);
+const draftRecoveryMode = ref<'text' | 'workflow' | null>(null);
 
 /**
  * 文件相关状态
@@ -568,6 +644,9 @@ async function loadSkillDetail() {
     // 初始化文件内容
     initializeFileContents();
 
+    // 检查是否有草稿需要恢复
+    await checkAndOfferDraftRecovery();
+
     // 如果是工作流模式，尝试从代码转换为工作流
     if (editMode.value === "workflow") {
       try {
@@ -593,6 +672,156 @@ async function loadSkillDetail() {
     ElMessage.error("加载技能详情失败: " + error.message);
   } finally {
     loading.value = false;
+  }
+}
+
+/**
+ * 检查并提供草稿恢复选项
+ */
+async function checkAndOfferDraftRecovery() {
+  logInfo("[SkillEditor] 检查草稿");
+
+  // 检查文本模式草稿
+  const textDraft = loadDraft(skillId.value, 'text');
+  // 检查工作流模式草稿
+  const workflowDraft = loadDraft(skillId.value, 'workflow');
+
+  logInfo("[SkillEditor] 草稿检查结果", {
+    hasTextDraft: !!textDraft,
+    hasWorkflowDraft: !!workflowDraft,
+    currentMode: editMode.value
+  });
+
+  // 根据当前模式决定恢复哪个草稿
+  let draftToRecover = null;
+  let draftMode: 'text' | 'workflow' | null = null;
+
+  if (editMode.value === 'text-editor' && textDraft) {
+    draftToRecover = textDraft;
+    draftMode = 'text';
+  } else if (editMode.value === 'workflow' && workflowDraft) {
+    draftToRecover = workflowDraft;
+    draftMode = 'workflow';
+  }
+
+  // 如果有草稿，提示用户恢复
+  if (draftToRecover && draftMode) {
+    logInfo("[SkillEditor] 发现草稿，提示用户恢复", { mode: draftMode });
+
+    try {
+      await ElMessageBox.confirm(
+        `检测到未保存的${draftMode === 'text' ? '文本编辑' : '工作流设计'}草稿，是否恢复？`,
+        '恢复草稿',
+        {
+          confirmButtonText: '恢复',
+          cancelButtonText: '放弃',
+          type: 'info',
+        }
+      );
+
+      // 用户选择恢复
+      await recoverDraft(draftMode, draftToRecover);
+      ElMessage.success('草稿已恢复');
+    } catch {
+      // 用户选择放弃
+      logInfo("[SkillEditor] 用户放弃恢复草稿");
+      clearDraft(skillId.value, draftMode);
+    }
+  }
+}
+
+/**
+ * 恢复草稿
+ */
+async function recoverDraft(mode: 'text' | 'workflow', draft: any) {
+  logInfo("[SkillEditor] 开始恢复草稿", { mode });
+
+  try {
+    if (mode === 'text') {
+      // 恢复文本模式草稿
+      if (draft.fileContents) {
+        // 恢复文件内容
+        const recoveredFiles = new Map<string, FileContent>();
+        Object.entries(draft.fileContents).forEach(([path, content]) => {
+          recoveredFiles.set(path, content as FileContent);
+        });
+        fileContents.value = recoveredFiles;
+
+        logInfo("[SkillEditor] 文本草稿恢复完成", {
+          fileCount: recoveredFiles.size
+        });
+
+        // 如果有当前文件，重新打开
+        if (draft.currentFile) {
+          currentFile.value = draft.currentFile;
+          await nextTick();
+          openFile(draft.currentFile);
+        }
+      }
+    } else if (mode === 'workflow') {
+      // 恢复工作流模式草稿
+      if (draft.workflowData) {
+        workflowData.value = draft.workflowData;
+        workflowReady.value = true;
+        workflowKey.value = Date.now();
+
+        logInfo("[SkillEditor] 工作流草稿恢复完成", {
+          nodeCount: draft.workflowData.nodes?.length || 0
+        });
+      }
+    }
+  } catch (error: any) {
+    logError("[SkillEditor] 恢复草稿失败", error);
+    ElMessage.error(`恢复草稿失败: ${error.message}`);
+  }
+}
+
+/**
+ * 触发自动保存
+ */
+function triggerAutoSave() {
+  // 清除之前的定时器
+  if (autoSaveTimer) {
+    clearTimeout(autoSaveTimer);
+  }
+
+  // 设置新的定时器
+  autoSaveTimer = setTimeout(() => {
+    performAutoSave();
+  }, AUTO_SAVE_DELAY);
+}
+
+/**
+ * 执行自动保存
+ */
+function performAutoSave() {
+  try {
+    if (editMode.value === 'text-editor') {
+      // 保存文本模式草稿
+      const draftData = {
+        fileContents: Object.fromEntries(fileContents.value),
+        currentFile: currentFile.value,
+        timestamp: Date.now()
+      };
+
+      saveDraft(skillId.value, 'text', draftData);
+      logInfo("[SkillEditor] 文本模式草稿自动保存", {
+        fileCount: fileContents.value.size
+      });
+    } else if (editMode.value === 'workflow' && workflowData.value) {
+      // 保存工作流模式草稿
+      const draftData = {
+        workflowData: workflowData.value,
+        timestamp: Date.now()
+      };
+
+      saveDraft(skillId.value, 'workflow', draftData);
+      logInfo("[SkillEditor] 工作流模式草稿自动保存", {
+        nodeCount: workflowData.value.nodes.length
+      });
+    }
+  } catch (error: any) {
+    logError("[SkillEditor] 自动保存失败", error);
   }
 }
 
@@ -647,6 +876,9 @@ function initializeFileContents() {
       });
     }
   }
+
+  // 4. 检测兼容性
+  updateCompatibilityStatus();
 }
 
 /**
@@ -885,6 +1117,11 @@ async function saveSkill() {
       });
 
       workflowModified.value = false;
+      
+      // 清除草稿
+      clearDraft(skillId.value, 'workflow');
+      logInfo("[SkillEditor] 保存成功，已清除工作流模式草稿");
+      
       ElMessage.success("技能保存成功");
     } else {
       // 文本编辑器模式：直接保存文件内容
@@ -934,6 +1171,10 @@ async function saveSkill() {
       fileContents.value.forEach((file) => {
         file.modified = false;
       });
+
+      // 清除草稿
+      clearDraft(skillId.value, 'text');
+      logInfo("[SkillEditor] 保存成功，已清除文本模式草稿");
 
       ElMessage.success("技能保存成功");
     }
@@ -985,6 +1226,9 @@ function initMonacoEditor() {
       if (fileContent) {
         fileContent.content = content;
         fileContent.modified = true;
+
+        // 触发自动保存
+        triggerAutoSave();
       }
     }
   });
@@ -999,14 +1243,142 @@ function isFileModified(filePath: string): boolean {
 }
 
 /**
+ * 状态快照接口
+ */
+interface StateSnapshot {
+  mode: "text-editor" | "workflow";
+  fileContents: Map<string, FileContent>;
+  workflowData: WorkflowData | null;
+  workflowModified: boolean;
+  workflowReady: boolean;
+  currentFile: string;
+}
+
+/**
+ * 创建当前状态快照
+ */
+function createStateSnapshot(): StateSnapshot {
+  logInfo("[SkillEditor] 创建状态快照", {
+    mode: editMode.value,
+    fileCount: fileContents.value.size,
+    hasWorkflow: !!workflowData.value,
+  });
+
+  // 深拷贝文件内容
+  const fileContentsClone = new Map<string, FileContent>();
+  fileContents.value.forEach((file, path) => {
+    fileContentsClone.set(path, {
+      path: file.path,
+      content: file.content,
+      modified: file.modified,
+    });
+  });
+
+  // 深拷贝工作流数据
+  const workflowDataClone = workflowData.value
+    ? JSON.parse(JSON.stringify(workflowData.value))
+    : null;
+
+  return {
+    mode: editMode.value,
+    fileContents: fileContentsClone,
+    workflowData: workflowDataClone,
+    workflowModified: workflowModified.value,
+    workflowReady: workflowReady.value,
+    currentFile: currentFile.value,
+  };
+}
+
+/**
+ * 恢复状态快照
+ */
+function restoreStateSnapshot(snapshot: StateSnapshot): void {
+  logInfo("[SkillEditor] 恢复状态快照", {
+    mode: snapshot.mode,
+    fileCount: snapshot.fileContents.size,
+    hasWorkflow: !!snapshot.workflowData,
+  });
+
+  // 恢复编辑模式
+  editMode.value = snapshot.mode;
+
+  // 恢复文件内容
+  fileContents.value = snapshot.fileContents;
+
+  // 恢复工作流数据
+  workflowData.value = snapshot.workflowData;
+  workflowModified.value = snapshot.workflowModified;
+  workflowReady.value = snapshot.workflowReady;
+
+  // 恢复当前文件
+  currentFile.value = snapshot.currentFile;
+
+  // 如果恢复到文本模式，需要更新编辑器内容
+  if (snapshot.mode === "text-editor" && currentFile.value) {
+    nextTick(() => {
+      openFile(currentFile.value);
+    });
+  }
+
+  // 如果恢复到工作流模式，需要强制刷新工作流组件
+  if (snapshot.mode === "workflow" && snapshot.workflowData) {
+    workflowKey.value = Date.now();
+  }
+
+  logInfo("[SkillEditor] 状态快照恢复完成");
+}
+
+/**
  * 切换编辑模式
  */
 async function switchMode(mode: "text-editor" | "workflow") {
   if (mode === editMode.value) return;
 
+  logInfo("[SkillEditor] 开始切换模式", {
+    from: editMode.value,
+    to: mode,
+  });
+
+  // 检查是否有未保存的更改
+  const hasTextModified = Array.from(fileContents.value.values()).some(
+    (f) => f.modified,
+  );
+  const hasWorkflowModified = workflowModified.value;
+  const hasUnsavedChanges = hasTextModified || hasWorkflowModified;
+
+  // 如果有未保存的更改，弹出确认对话框
+  if (hasUnsavedChanges) {
+    try {
+      const action = await showSwitchConfirmDialog();
+      
+      if (action === 'cancel') {
+        // 用户取消切换
+        logInfo("[SkillEditor] 用户取消切换");
+        return;
+      }
+      
+      if (action === 'save') {
+        // 保存并切换
+        logInfo("[SkillEditor] 保存并切换");
+        await saveSkill();
+      }
+      // action === 'discard' 时直接继续切换，不保存
+      logInfo("[SkillEditor] 放弃更改并切换");
+    } catch (error) {
+      // 用户关闭对话框或发生错误
+      logWarn("[SkillEditor] 切换确认对话框异常", { error });
+      return;
+    }
+  }
+
+  // 创建状态快照（在切换前保存当前状态）
+  const snapshot = createStateSnapshot();
+
   try {
     if (mode === "workflow") {
       // 从文本模式切换到工作流模式
+      logInfo("[SkillEditor] 切换到工作流模式");
+      
       // 先重置工作流状态
       workflowReady.value = false;
       workflowData.value = null;
@@ -1017,12 +1389,21 @@ async function switchMode(mode: "text-editor" | "workflow") {
       if (!workflowData.value) {
         throw new Error("工作流数据初始化失败");
       }
+
+      logInfo("[SkillEditor] 工作流数据初始化成功", {
+        nodeCount: workflowData.value.nodes.length,
+        edgeCount: workflowData.value.edges.length,
+      });
     } else {
       // 从工作流模式切换到文本模式
+      logInfo("[SkillEditor] 切换到文本模式");
+      
       await convertWorkflowToText();
 
       // 重置工作流状态
       workflowReady.value = false;
+
+      logInfo("[SkillEditor] 文本内容更新成功");
     }
 
     // 先更新 URL，避免 watch 触发时的时序问题
@@ -1040,11 +1421,219 @@ async function switchMode(mode: "text-editor" | "workflow") {
     // 再设置编辑模式
     editMode.value = mode;
 
+    logInfo("[SkillEditor] 模式切换成功", { mode });
     ElMessage.success(`已切换到${mode === "workflow" ? "工作流" : "文本"}模式`);
   } catch (error: any) {
-    ElMessage.error(`切换模式失败: ${error.message}`);
-    console.error("切换模式错误:", error);
+    // 切换失败，恢复快照
+    logError("[SkillEditor] 模式切换失败，恢复状态快照", {
+      error: error.message,
+      stack: error.stack,
+    });
+
+    try {
+      restoreStateSnapshot(snapshot);
+      
+      ElMessage.error({
+        message: `切换模式失败: ${error.message}`,
+        duration: 5000,
+        showClose: true,
+      });
+      
+      logInfo("[SkillEditor] 状态已恢复到切换前");
+    } catch (restoreError: any) {
+      // 恢复快照也失败了，记录严重错误
+      logError("[SkillEditor] 恢复状态快照失败", {
+        error: restoreError.message,
+        stack: restoreError.stack,
+      });
+      
+      ElMessage.error({
+        message: `切换失败且无法恢复状态，请刷新页面: ${error.message}`,
+        duration: 0,
+        showClose: true,
+      });
+    }
   }
+}
+
+/**
+ * 显示切换确认对话框
+ * @returns 'save' | 'discard' | 'cancel'
+ */
+function showSwitchConfirmDialog(): Promise<'save' | 'discard' | 'cancel'> {
+  return new Promise((resolve, reject) => {
+    ElMessageBox({
+      title: '有未保存的更改',
+      message: h('div', { class: 'switch-confirm-dialog' }, [
+        h('p', { class: 'dialog-message' }, '切换模式前，请选择如何处理当前更改：'),
+        h('div', { class: 'dialog-options' }, [
+          h('div', {
+            class: 'option-card option-primary',
+            onClick: () => {
+              ElMessageBox.close();
+              resolve('save');
+            }
+          }, [
+            h('div', { class: 'option-title' }, '保存并切换'),
+            h('div', { class: 'option-description' }, '保存当前内容，然后切换到目标模式'),
+            h('div', { class: 'option-arrow' }, '→')
+          ]),
+          h('div', {
+            class: 'option-card option-secondary',
+            onClick: () => {
+              ElMessageBox.close();
+              resolve('discard');
+            }
+          }, [
+            h('div', { class: 'option-title' }, '放弃更改'),
+            h('div', { class: 'option-description' }, '丢弃未保存的修改')
+          ])
+        ]),
+        h('div', { class: 'dialog-cancel' }, [
+          h('a', {
+            class: 'cancel-link',
+            onClick: () => {
+              ElMessageBox.close();
+              resolve('cancel');
+            }
+          }, '取消')
+        ])
+      ]),
+      showConfirmButton: false,
+      showCancelButton: false,
+      closeOnClickModal: false,
+      closeOnPressEscape: true,
+      customClass: 'switch-mode-confirm-dialog'
+    }).catch(() => {
+      // 用户按 ESC 或点击关闭按钮
+      resolve('cancel');
+    });
+  });
+}
+
+/**
+ * 显示无 workflow 时的选项面板
+ * @returns 'ai' | 'blank' | 'stay'
+ */
+function showNoWorkflowOptionsDialog(): Promise<'ai' | 'blank' | 'stay'> {
+  return new Promise((resolve) => {
+    ElMessageBox({
+      title: '此技能尚未定义工作流',
+      message: h('div', { class: 'no-workflow-options-dialog' }, [
+        h('p', { class: 'dialog-subtitle' }, '请选择如何开始：'),
+        h('div', { class: 'dialog-options' }, [
+          h('div', {
+            class: 'option-card option-recommended',
+            onClick: () => {
+              ElMessageBox.close();
+              resolve('ai');
+            }
+          }, [
+            h('div', { class: 'option-icon' }, '✦'),
+            h('div', { class: 'option-content' }, [
+              h('div', { class: 'option-title' }, 'AI 智能转换'),
+              h('div', { class: 'option-description' }, '让 AI 分析现有代码自动生成工作流'),
+              h('div', { class: 'option-time' }, '约 5-15 秒')
+            ]),
+            h('div', { class: 'option-arrow' }, '→'),
+            h('div', { class: 'option-badge' }, '推荐')
+          ]),
+          h('div', {
+            class: 'option-card option-normal',
+            onClick: () => {
+              ElMessageBox.close();
+              resolve('blank');
+            }
+          }, [
+            h('div', { class: 'option-icon' }, '⊞'),
+            h('div', { class: 'option-content' }, [
+              h('div', { class: 'option-title' }, '创建空白工作流'),
+              h('div', { class: 'option-description' }, '从 Input → Output 最小模板开始')
+            ])
+          ])
+        ]),
+        h('div', { class: 'dialog-cancel' }, [
+          h('a', {
+            class: 'cancel-link',
+            onClick: () => {
+              ElMessageBox.close();
+              resolve('stay');
+            }
+          }, '留在文本模式')
+        ])
+      ]),
+      showConfirmButton: false,
+      showCancelButton: false,
+      closeOnClickModal: false,
+      closeOnPressEscape: true,
+      customClass: 'no-workflow-options-dialog'
+    }).catch(() => {
+      // 用户按 ESC 或点击关闭按钮
+      resolve('stay');
+    });
+  });
+}
+
+/**
+ * 创建空白工作流
+ */
+function createBlankWorkflow() {
+  logInfo("[SkillEditor] 创建空白工作流");
+
+  workflowData.value = {
+    nodes: [
+      {
+        id: "node_input",
+        type: "input",
+        position: { x: 100, y: 100 },
+        data: {
+          label: "输入",
+          config: { parameters: [] },
+          outputs: [
+            { id: "out", name: "输出", type: "object", required: true },
+          ],
+        },
+      },
+      {
+        id: "node_output",
+        type: "output",
+        position: { x: 100, y: 300 },
+        data: {
+          label: "输出",
+          config: { returnType: "object", returnDescription: "" },
+          inputs: [{ id: "in", name: "输入", type: "any", required: true }],
+        },
+      },
+    ],
+    edges: [
+      {
+        id: "edge_1",
+        source: "node_input",
+        target: "node_output",
+        sourceHandle: "out",
+        targetHandle: "in",
+        type: "default",
+      },
+    ],
+    metadata: {
+      version: "1.0",
+      description: skillDetail.value?.metadata.description || "",
+    },
+  };
+
+  logInfo("[SkillEditor] 空白工作流创建完成", {
+    nodesCount: 2,
+    edgesCount: 1,
+  });
+
+  // 设置工作流就绪状态并更新 key 以强制重新挂载组件
+  workflowReady.value = true;
+  workflowKey.value = Date.now();
+
+  logInfo("[SkillEditor] 工作流就绪状态已设置", {
+    workflowReady: workflowReady.value,
+    workflowKey: workflowKey.value,
+  });
 }
 
 /**
@@ -1067,9 +1656,64 @@ async function convertTextToWorkflow() {
     throw new Error("缺少 SKILL.md 文件");
   }
 
+  // 解析 SKILL.md 获取 frontmatter
+  const { metadata } = parseSkillMd(skillMdContent.content);
+  
+  // 检测是否已有 workflow 定义
+  const parseResult = parseWorkflowDSL(metadata);
+  const hasWorkflow = parseResult.success && parseResult.data;
+
+  logInfo("[SkillEditor] 检测 workflow 定义", {
+    hasWorkflow,
+    parseSuccess: parseResult.success,
+  });
+
+  // 如果没有 workflow 定义，显示选项面板
+  if (!hasWorkflow) {
+    logInfo("[SkillEditor] 没有 workflow 定义，显示选项面板");
+    
+    const userChoice = await showNoWorkflowOptionsDialog();
+    
+    logInfo("[SkillEditor] 用户选择", { choice: userChoice });
+    
+    if (userChoice === 'stay') {
+      // 用户选择留在文本模式
+      logInfo("[SkillEditor] 用户选择留在文本模式");
+      throw new Error("用户取消切换到工作流模式");
+    }
+    
+    if (userChoice === 'blank') {
+      // 创建空白工作流
+      logInfo("[SkillEditor] 创建空白工作流");
+      createBlankWorkflow();
+      return;
+    }
+    
+    if (userChoice === 'ai') {
+      // AI 智能转换
+      logInfo("[SkillEditor] 开始 AI 智能转换");
+      // TODO: 实现 AI 转换功能（任务 12、13）
+      ElMessage.info("AI 智能转换功能即将推出，当前将创建空白工作流");
+      createBlankWorkflow();
+      return;
+    }
+  }
+
+  // 如果已有 workflow 定义，直接使用
+  if (hasWorkflow && parseResult.data) {
+    logInfo("[SkillEditor] 使用现有 workflow 定义");
+    // TODO: 将 DSL 转换为 WorkflowData
+    // 当前先创建空白工作流
+    createBlankWorkflow();
+    return;
+  }
+
   // 如果没有脚本内容或脚本内容很简单，创建一个空的工作流
   if (!scriptContent || scriptContent.content.trim().length < 50) {
     logInfo("[SkillEditor] 创建空工作流（脚本内容不足）");
+    createBlankWorkflow();
+    return;
+  }
 
     workflowData.value = {
       nodes: [
@@ -1327,6 +1971,50 @@ async function convertTextToWorkflow() {
 }
 
 /**
+ * 更新兼容性状态
+ */
+function updateCompatibilityStatus() {
+  const skillMdContent = fileContents.value.get("SKILL.md");
+  const scriptContent = fileContents.value.get("scripts/process.ts");
+
+  if (!skillMdContent) {
+    compatibilityResult.value = null;
+    return;
+  }
+
+  // 解析 SKILL.md 获取 frontmatter
+  const { metadata } = parseSkillMd(skillMdContent.content);
+
+  // 检测兼容性
+  compatibilityResult.value = detectCompatibility(
+    metadata,
+    scriptContent?.content
+  );
+
+  logInfo("[SkillEditor] 兼容性检测完成", {
+    status: compatibilityResult.value.status,
+    reasonsCount: compatibilityResult.value.reasons?.length || 0,
+  });
+}
+
+/**
+ * 一键转换为工作流格式
+ */
+async function convertToWorkflow() {
+  try {
+    logInfo("[SkillEditor] 开始一键转换为工作流");
+
+    // 切换到工作流模式
+    await switchMode("workflow");
+
+    ElMessage.success("已转换为工作流格式");
+  } catch (error: any) {
+    logError("[SkillEditor] 转换失败", error);
+    ElMessage.error(`转换失败: ${error.message}`);
+  }
+}
+
+/**
  * 日志工具函数
  */
 function logInfo(message: string, data?: any) {
@@ -1396,6 +2084,9 @@ function handleWorkflowSave(workflow: WorkflowData) {
   // 更新工作流数据
   workflowData.value = workflow;
   workflowModified.value = true;
+
+  // 触发自动保存
+  triggerAutoSave();
 
   // 执行保存
   saveSkill();
@@ -1577,6 +2268,9 @@ function goBack() {
  * 组件挂载
  */
 onMounted(async () => {
+  // 清理过期草稿
+  cleanupExpiredDrafts();
+  
   // 加载技能详情
   await loadSkillDetail();
 
@@ -1606,6 +2300,8 @@ watch(editMode, async (newMode, oldMode) => {
     }
     // 打开 SKILL.md
     openFile("SKILL.md");
+    // 更新兼容性状态
+    updateCompatibilityStatus();
   } else if (newMode === "workflow" && oldMode === "text-editor") {
     // 从文本模式切换到工作流，销毁 Monaco 编辑器
     if (editorInstance) {
@@ -1616,9 +2312,43 @@ watch(editMode, async (newMode, oldMode) => {
 });
 
 /**
+ * 监听当前文件变化，更新兼容性状态
+ */
+watch(currentFile, () => {
+  if (currentFile.value === "SKILL.md" || currentFile.value === "scripts/process.ts") {
+    // 延迟更新，等待内容加载完成
+    setTimeout(() => {
+      updateCompatibilityStatus();
+    }, 100);
+  }
+});
+
+/**
+ * 监听工作流数据变化，触发自动保存
+ */
+watch(
+  () => workflowData.value,
+  (newData, oldData) => {
+    // 只有在工作流模式下且数据确实变化时才触发自动保存
+    if (editMode.value === 'workflow' && newData && oldData) {
+      logInfo("[SkillEditor] 工作流数据变化，触发自动保存");
+      triggerAutoSave();
+    }
+  },
+  { deep: true }
+);
+
+/**
  * 组件卸载
  */
 onUnmounted(() => {
+  // 清除自动保存定时器
+  if (autoSaveTimer) {
+    clearTimeout(autoSaveTimer);
+    autoSaveTimer = null;
+  }
+
+  // 销毁编辑器实例
   if (editorInstance) {
     editorInstance.dispose();
   }
@@ -1886,6 +2616,93 @@ onUnmounted(() => {
   min-height: 0; /* 确保 flex 子元素正确收缩 */
 }
 
+/* 兼容性状态栏 */
+.compatibility-status-bar {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 0.75rem 1rem;
+  background: #2d2d2d;
+  border-bottom: 1px solid #3d3d3d;
+  flex-shrink: 0;
+}
+
+.status-left {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+}
+
+.status-right {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+}
+
+.btn-convert {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0.5rem 1rem;
+  background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+  border: none;
+  border-radius: 6px;
+  color: white;
+  font-size: 0.875rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition: all 0.2s;
+  box-shadow: 0 2px 4px rgba(102, 126, 234, 0.3);
+}
+
+.btn-convert:hover {
+  transform: translateY(-1px);
+  box-shadow: 0 4px 8px rgba(102, 126, 234, 0.4);
+}
+
+.btn-convert:active {
+  transform: translateY(0);
+}
+
+.manual-reasons {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.reasons-label {
+  font-size: 0.875rem;
+  color: #adb5bd;
+}
+
+.reasons-list {
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+}
+
+.reason-item {
+  display: flex;
+  gap: 0.5rem;
+  padding: 0.5rem;
+  background: #f8f9fa;
+  border-radius: 4px;
+  border-left: 3px solid #6c757d;
+}
+
+.reason-index {
+  flex-shrink: 0;
+  font-weight: 600;
+  color: #6c757d;
+}
+
+.reason-text {
+  flex: 1;
+  font-size: 0.875rem;
+  color: #495057;
+  line-height: 1.5;
+}
+
 .editor-empty {
   flex: 1;
   display: flex;
@@ -1935,39 +2752,42 @@ onUnmounted(() => {
   overflow: hidden; /* 移除外层滚动条 */
 }
 
-/* 模式切换器 */
+/* 模式切换器 - 药丸按钮组样式 */
 .mode-switcher {
   display: flex;
-  gap: 0.5rem;
+  gap: 0;
   margin-left: 2rem;
   padding: 0.25rem;
-  background: #3d3d3d;
-  border-radius: 8px;
+  background: #2a2a2a;
+  border-radius: 20px;
+  border: 1px solid #404040;
 }
 
 .mode-btn {
   display: flex;
   align-items: center;
   gap: 0.5rem;
-  padding: 0.5rem 1rem;
+  padding: 0.5rem 1.25rem;
   background: transparent;
   border: none;
-  border-radius: 6px;
+  border-radius: 16px;
   color: #adb5bd;
   font-size: 0.875rem;
-  font-weight: 600;
+  font-weight: 500;
   cursor: pointer;
-  transition: all 0.2s;
+  transition: all 0.2s ease-in-out;
+  white-space: nowrap;
 }
 
-.mode-btn:hover {
-  background: #4d4d4d;
-  color: #f8f9fa;
+.mode-btn:hover:not(.active) {
+  background: rgba(255, 255, 255, 0.05);
+  color: #e0e0e0;
 }
 
 .mode-btn.active {
   background: #3b82f6;
   color: white;
+  box-shadow: 0 2px 8px rgba(59, 130, 246, 0.3);
 }
 
 /* 工作流容器 */
@@ -2294,4 +3114,211 @@ onUnmounted(() => {
 .markdown-preview input[type="checkbox"] {
   margin-right: 0.5rem;
 }
+
+/* 切换模式确认对话框样式 */
+:deep(.switch-mode-confirm-dialog) {
+  border-radius: 12px;
+  padding: 0;
+}
+
+:deep(.switch-mode-confirm-dialog .el-message-box__header) {
+  padding: 24px 24px 16px;
+  border-bottom: 1px solid #e5e7eb;
+}
+
+:deep(.switch-mode-confirm-dialog .el-message-box__title) {
+  font-size: 18px;
+  font-weight: 600;
+  color: #1f2937;
+}
+
+:deep(.switch-mode-confirm-dialog .el-message-box__content) {
+  padding: 0 24px 24px;
+}
+
+.switch-confirm-dialog {
+  width: 100%;
+}
+
+.dialog-message {
+  margin: 0 0 20px 0;
+  font-size: 14px;
+  color: #6b7280;
+  line-height: 1.5;
+}
+
+.dialog-options {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  margin-bottom: 16px;
+}
+
+.option-card {
+  position: relative;
+  padding: 16px 20px;
+  border-radius: 8px;
+  cursor: pointer;
+  transition: all 0.2s ease;
+  border: 2px solid transparent;
+}
+
+.option-card:hover {
+  transform: translateY(-2px);
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.1);
+}
+
+.option-primary {
+  background: linear-gradient(135deg, #3b82f6 0%, #2563eb 100%);
+  color: white;
+  border-color: #3b82f6;
+}
+
+.option-primary:hover {
+  background: linear-gradient(135deg, #2563eb 0%, #1d4ed8 100%);
+  box-shadow: 0 4px 16px rgba(59, 130, 246, 0.3);
+}
+
+.option-secondary {
+  background: #f3f4f6;
+  color: #374151;
+  border-color: #e5e7eb;
+}
+
+.option-secondary:hover {
+  background: #e5e7eb;
+  border-color: #d1d5db;
+}
+
+.option-title {
+  font-size: 16px;
+  font-weight: 600;
+  margin-bottom: 4px;
+}
+
+.option-description {
+  font-size: 13px;
+  opacity: 0.85;
+  line-height: 1.4;
+}
+
+.option-arrow {
+  position: absolute;
+  right: 20px;
+  top: 50%;
+  transform: translateY(-50%);
+  font-size: 20px;
+  font-weight: 300;
+}
+
+.dialog-cancel {
+  text-align: center;
+  padding-top: 8px;
+}
+
+.cancel-link {
+  color: #6b7280;
+  font-size: 14px;
+  cursor: pointer;
+  text-decoration: none;
+  transition: color 0.2s ease;
+}
+
+.cancel-link:hover {
+  color: #374151;
+  text-decoration: underline;
+}
 </style>
+
+/* 无 workflow 选项对话框样式 */
+:deep(.no-workflow-options-dialog) {
+  border-radius: 12px;
+  padding: 0;
+}
+
+:deep(.no-workflow-options-dialog .el-message-box__header) {
+  padding: 24px 24px 16px;
+  border-bottom: 1px solid #e5e7eb;
+}
+
+:deep(.no-workflow-options-dialog .el-message-box__title) {
+  font-size: 18px;
+  font-weight: 600;
+  color: #1f2937;
+}
+
+:deep(.no-workflow-options-dialog .el-message-box__content) {
+  padding: 0 24px 24px;
+}
+
+.no-workflow-options-dialog {
+  width: 100%;
+}
+
+.dialog-subtitle {
+  margin: 0 0 20px 0;
+  font-size: 14px;
+  color: #6b7280;
+  line-height: 1.5;
+}
+
+.option-recommended {
+  position: relative;
+  background: linear-gradient(135deg, #8b5cf6 0%, #7c3aed 100%);
+  color: white;
+  border-color: #8b5cf6;
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  padding: 20px;
+}
+
+.option-recommended:hover {
+  background: linear-gradient(135deg, #7c3aed 0%, #6d28d9 100%);
+  box-shadow: 0 4px 20px rgba(139, 92, 246, 0.4);
+}
+
+.option-recommended .option-badge {
+  position: absolute;
+  top: 12px;
+  right: 12px;
+  background: rgba(255, 255, 255, 0.25);
+  color: white;
+  padding: 4px 12px;
+  border-radius: 12px;
+  font-size: 11px;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.5px;
+}
+
+.option-normal {
+  background: #f3f4f6;
+  color: #374151;
+  border-color: #e5e7eb;
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  padding: 20px;
+}
+
+.option-normal:hover {
+  background: #e5e7eb;
+  border-color: #d1d5db;
+}
+
+.option-icon {
+  font-size: 32px;
+  line-height: 1;
+  flex-shrink: 0;
+}
+
+.option-content {
+  flex: 1;
+}
+
+.option-time {
+  font-size: 12px;
+  opacity: 0.75;
+  margin-top: 4px;
+}

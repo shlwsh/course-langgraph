@@ -319,6 +319,8 @@ import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue';
 import MonacoEditor from './MonacoEditor.vue';
 import WorkflowDesigner from './WorkflowDesigner.vue';
 import SkillValidator from './SkillValidator.vue';
+import WorkflowConvertDialog from './WorkflowConvertDialog.vue';
+import WorkflowConvertResultPanel from './WorkflowConvertResultPanel.vue';
 import { validateSkill } from '../api/skills';
 import { workflowToCode, codeToWorkflow } from '../utils/workflow-converter';
 import { registerWorkflowCompletionProvider } from '../utils/workflow-completion-provider';

@@ -1487,4 +1487,154 @@ skills.post("/validate-workflow", async (c) => {
   }
 });
 
+/**
+ * POST /skills/:id/convert-to-workflow - 将技能转换为工作流 DSL（SSE 流式）
+ * 
+ * 请求体：
+ * - language: 语言（zh/en，可选，默认 zh）
+ * 
+ * SSE 事件：
+ * - progress: 进度更新 { step: string, progress: number }
+ * - result: 转换结果 { workflow: string, unsupportedPatterns: string[] }
+ * - error: 错误信息 { error: string }
+ * - done: 完成标记
+ */
+skills.post("/:id/convert-to-workflow", async (c) => {
+  const skillId = c.req.param("id");
+  
+  try {
+    const body = await c.req.json();
+    const language = body.language || 'zh';
+    
+    logger.info("开始转换技能为工作流 DSL", { skillId, language });
+    
+    // 加载技能
+    const skill = await loadFullSkill(skillId);
+    if (!skill) {
+      return c.json(
+        {
+          status: "error",
+          message: "技能不存在",
+        },
+        404
+      );
+    }
+    
+    // 设置 SSE 响应头
+    c.header("Content-Type", "text/event-stream");
+    c.header("Cache-Control", "no-cache");
+    c.header("Connection", "keep-alive");
+    
+    const stream = new ReadableStream({
+      async start(controller) {
+        const encoder = new TextEncoder();
+        
+        // 发送 SSE 事件的辅助函数
+        const sendEvent = (event: string, data: any) => {
+          const message = `event: ${event}\ndata: ${JSON.stringify(data)}\n\n`;
+          controller.enqueue(encoder.encode(message));
+        };
+        
+        try {
+          // 步骤 1: 分析技能
+          sendEvent("progress", { step: "分析技能", progress: 20 });
+          await new Promise(resolve => setTimeout(resolve, 100));
+          
+          // 检测不支持的模式
+          const { detectUnsupportedPatterns } = await import("../skills/workflow-prompt");
+          const unsupportedPatterns = detectUnsupportedPatterns(skill.script);
+          
+          // 步骤 2: 识别逻辑
+          sendEvent("progress", { step: "识别逻辑", progress: 40 });
+          await new Promise(resolve => setTimeout(resolve, 100));
+          
+          // 步骤 3: 生成节点
+          sendEvent("progress", { step: "生成节点", progress: 60 });
+          
+          // 调用 LLM 进行转换
+          const { generateConversionPrompt, extractYAMLFromResponse } = await import("../skills/workflow-prompt");
+          const prompt = generateConversionPrompt(skill.metadata, skill.script, language as 'zh' | 'en');
+          
+          // 调用 DashScope LLM
+          const dashscopeApiKey = process.env.DASHSCOPE_API_KEY;
+          const dashscopeBaseUrl = process.env.DASHSCOPE_BASE_URL || "https://dashscope.aliyuncs.com/compatible-mode/v1";
+          const dashscopeModel = process.env.DASHSCOPE_MODEL || "deepseek-v3";
+          
+          if (!dashscopeApiKey) {
+            throw new Error("DASHSCOPE_API_KEY 未配置");
+          }
+          
+          const response = await fetch(`${dashscopeBaseUrl}/chat/completions`, {
+            method: "POST",
+            headers: {
+              "Content-Type": "application/json",
+              "Authorization": `Bearer ${dashscopeApiKey}`,
+            },
+            body: JSON.stringify({
+              model: dashscopeModel,
+              messages: [
+                { role: "user", content: prompt }
+              ],
+              temperature: 0.3,
+              max_tokens: 4000,
+            }),
+            signal: AbortSignal.timeout(15000), // 15秒超时
+          });
+          
+          if (!response.ok) {
+            throw new Error(`LLM 调用失败: ${response.statusText}`);
+          }
+          
+          const result = await response.json();
+          const workflowYAML = extractYAMLFromResponse(result.choices[0].message.content);
+          
+          // 步骤 4: 构建连接
+          sendEvent("progress", { step: "构建连接", progress: 80 });
+          await new Promise(resolve => setTimeout(resolve, 100));
+          
+          // 步骤 5: 验证
+          sendEvent("progress", { step: "验证", progress: 90 });
+          await new Promise(resolve => setTimeout(resolve, 100));
+          
+          // 发送结果
+          sendEvent("result", {
+            workflow: workflowYAML,
+            unsupportedPatterns,
+          });
+          
+          sendEvent("progress", { step: "完成", progress: 100 });
+          sendEvent("done", {});
+          
+          logger.info("技能转换完成", { skillId, hasUnsupportedPatterns: unsupportedPatterns.length > 0 });
+          
+        } catch (error: any) {
+          logger.error("技能转换失败", { skillId, error: error.message });
+          sendEvent("error", { error: error.message });
+        } finally {
+          controller.close();
+        }
+      },
+    });
+    
+    return new Response(stream, {
+      headers: {
+        "Content-Type": "text/event-stream",
+        "Cache-Control": "no-cache",
+        "Connection": "keep-alive",
+      },
+    });
+    
+  } catch (error: any) {
+    logger.error("转换端点错误", { skillId, error: error.message });
+    return c.json(
+      {
+        status: "error",
+        message: "转换失败",
+        error: error.message,
+      },
+      500
+    );
+  }
+});
+
 export { skills };
