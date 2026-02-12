@@ -368,9 +368,52 @@ skills.get("/:id", async (c) => {
       }
     }
 
+    // 检查并读取工作流文件
+    let workflowFile:
+      | { name: string; path: string; content: string; exists: boolean }
+      | undefined;
+
+    // 从 metadata 中检查 workflowFile 引用
+    const workflowFileMatch = skill.metadata.workflowFile;
+    if (workflowFileMatch) {
+      const workflowFileName =
+        typeof workflowFileMatch === "string"
+          ? workflowFileMatch
+          : "workflow.wf";
+      const workflowFilePath = path.join(skill.path, workflowFileName);
+
+      if (fs.existsSync(workflowFilePath)) {
+        try {
+          const workflowContent = fs.readFileSync(workflowFilePath, "utf-8");
+          workflowFile = {
+            name: workflowFileName,
+            path: workflowFileName,
+            content: workflowContent,
+            exists: true,
+          };
+          logger.debug("工作流文件加载成功", {
+            skillId: skill.id,
+            workflowFile: workflowFileName,
+          });
+        } catch (error: any) {
+          logger.warn("读取工作流文件失败", {
+            skillId: skill.id,
+            workflowFile: workflowFileName,
+            error: error.message,
+          });
+        }
+      } else {
+        logger.warn("工作流文件不存在", {
+          skillId: skill.id,
+          workflowFile: workflowFileName,
+        });
+      }
+    }
+
     logger.debug("文件加载完成", {
       scriptFilesCount: scriptFiles.length,
       exampleFilesCount: exampleFiles.length,
+      hasWorkflowFile: !!workflowFile,
     });
 
     return c.json({
@@ -383,6 +426,7 @@ skills.get("/:id", async (c) => {
         scriptPath: skill.scriptPath,
         scriptFiles,
         exampleFiles,
+        workflowFile,
         // 保留旧的 examples 字段以兼容
         examples: exampleFiles.map((f) => f.name),
         hasExamples: exampleFiles.length > 0,
@@ -662,7 +706,13 @@ skills.put("/:id", async (c) => {
   try {
     const skillId = c.req.param("id");
     const body = await c.req.json();
-    const { metadata: metadataStr, content, script, files } = body;
+    const {
+      metadata: metadataStr,
+      content,
+      script,
+      files,
+      workflowFile,
+    } = body;
 
     logger.info("开始更新技能信息", {
       skillId,
@@ -670,6 +720,7 @@ skills.put("/:id", async (c) => {
       hasContent: !!content,
       hasScript: !!script,
       filesCount: files?.length || 0,
+      hasWorkflowFile: !!workflowFile,
     });
 
     // 1. 验证技能是否存在
@@ -770,7 +821,88 @@ skills.put("/:id", async (c) => {
         }
       }
 
-      // 7. 解析更新后的元数据
+      // 7. 处理工作流文件
+      if (workflowFile) {
+        const { action, content: wfContent, filename } = workflowFile;
+        const workflowFileName = filename || "workflow.wf";
+        const workflowFilePath = path.join(skillPath, workflowFileName);
+
+        logger.debug("处理工作流文件", {
+          action,
+          filename: workflowFileName,
+        });
+
+        // 验证文件名格式
+        if (!workflowFileName.endsWith(".wf")) {
+          throw new Error("工作流文件必须以 .wf 结尾");
+        }
+
+        // 验证文件大小（< 1MB）
+        if (wfContent && wfContent.length > 1024 * 1024) {
+          throw new Error("工作流文件大小不能超过 1MB");
+        }
+
+        // 备份工作流文件
+        if (fs.existsSync(workflowFilePath)) {
+          backups.set(
+            workflowFilePath,
+            fs.readFileSync(workflowFilePath, "utf-8"),
+          );
+        }
+
+        if (action === "create" || action === "update") {
+          fs.writeFileSync(workflowFilePath, wfContent, "utf-8");
+          logger.info("工作流文件已保存", {
+            skillId,
+            workflowFile: workflowFileName,
+            action,
+          });
+
+          // 如果是创建操作，需要在 SKILL.md 的 metadata 中添加 workflowFile 引用
+          if (action === "create" && metadataStr) {
+            // 检查 metadata 中是否已有 workflowFile 引用
+            if (!metadataStr.includes("workflowFile:")) {
+              metadataStr =
+                metadataStr.trim() + `\nworkflowFile: ${workflowFileName}`;
+
+              // 重新生成 SKILL.md 内容
+              const updatedSkillMd = `---\n${metadataStr}\n---\n\n${contentStr}`;
+              fs.writeFileSync(skillMdPath, updatedSkillMd, "utf-8");
+
+              logger.info("已在 SKILL.md 中添加 workflowFile 引用", {
+                skillId,
+                workflowFile: workflowFileName,
+              });
+            }
+          }
+        } else if (action === "delete") {
+          if (fs.existsSync(workflowFilePath)) {
+            fs.unlinkSync(workflowFilePath);
+            logger.info("工作流文件已删除", {
+              skillId,
+              workflowFile: workflowFileName,
+            });
+
+            // 从 SKILL.md 的 metadata 中移除 workflowFile 引用
+            if (metadataStr && metadataStr.includes("workflowFile:")) {
+              metadataStr = metadataStr
+                .split("\n")
+                .filter((line) => !line.trim().startsWith("workflowFile:"))
+                .join("\n");
+
+              // 重新生成 SKILL.md 内容
+              const updatedSkillMd = `---\n${metadataStr}\n---\n\n${contentStr}`;
+              fs.writeFileSync(skillMdPath, updatedSkillMd, "utf-8");
+
+              logger.info("已从 SKILL.md 中移除 workflowFile 引用", {
+                skillId,
+              });
+            }
+          }
+        }
+      }
+
+      // 8. 解析更新后的元数据
       let parsedMetadata: any = {};
       if (metadataStr) {
         const lines = metadataStr.split("\n");
@@ -787,7 +919,7 @@ skills.put("/:id", async (c) => {
         }
       }
 
-      // 8. 更新数据库缓存
+      // 9. 更新数据库缓存
       await skillCache.updateSkill({
         id: skillId,
         name: parsedMetadata.name || existingSkill.name,
@@ -798,7 +930,7 @@ skills.put("/:id", async (c) => {
 
       logger.info("技能更新成功", {
         skillId,
-        filesUpdated: (files?.length || 0) + 2, // SKILL.md + process.ts + 其他文件
+        filesUpdated: (files?.length || 0) + 2 + (workflowFile ? 1 : 0), // SKILL.md + process.ts + 其他文件 + 工作流文件
       });
 
       return c.json({
@@ -806,7 +938,7 @@ skills.put("/:id", async (c) => {
         message: "技能更新成功",
       });
     } catch (error: any) {
-      // 9. 回滚文件系统
+      // 10. 回滚文件系统
       logger.error("更新失败，开始回滚", { error: error.message });
 
       try {
@@ -1350,12 +1482,12 @@ skills.post("/import/stats", async (c) => {
 
 /**
  * POST /skills/validate-workflow - 校验工作流 DSL 格式
- * 
+ *
  * 请求体：
  * {
  *   "yaml": "YAML 格式的 workflow 定义"
  * }
- * 
+ *
  * 响应：
  * {
  *   "status": "success",
@@ -1371,41 +1503,43 @@ skills.post("/validate-workflow", async (c) => {
     const body = await c.req.json();
     const { yaml: yamlContent } = body;
 
-    if (!yamlContent || typeof yamlContent !== 'string') {
+    if (!yamlContent || typeof yamlContent !== "string") {
       logger.warn("校验工作流失败：缺少 yaml 参数");
       return c.json(
         {
           status: "error",
-          message: "缺少必需参数: yaml"
+          message: "缺少必需参数: yaml",
         },
-        400
+        400,
       );
     }
 
-    logger.info("开始校验工作流 DSL", { 
-      contentLength: yamlContent.length 
+    logger.info("开始校验工作流 DSL", {
+      contentLength: yamlContent.length,
     });
 
     // 这里需要导入前端的校验逻辑
     // 由于后端是 Bun 环境，我们需要创建一个简化的后端校验版本
     // 或者复用前端的校验逻辑（如果可以在 Node/Bun 环境运行）
-    
+
     // 简单的 YAML 语法校验
     let parsed: any;
     try {
       // 移除 frontmatter 标记
       let content = yamlContent.trim();
-      if (content.startsWith('---')) {
+      if (content.startsWith("---")) {
         content = content.substring(3);
       }
-      if (content.endsWith('---')) {
+      if (content.endsWith("---")) {
         content = content.substring(0, content.length - 3);
       }
 
       // 使用现有的 parser 解析
-      const lines = content.split('\n');
+      const lines = content.split("\n");
       // 简单验证：检查是否包含 workflow 字段
-      const hasWorkflow = lines.some(line => line.trim().startsWith('workflow:'));
+      const hasWorkflow = lines.some((line) =>
+        line.trim().startsWith("workflow:"),
+      );
 
       if (!hasWorkflow) {
         logger.info("校验完成：未找到 workflow 定义");
@@ -1414,11 +1548,13 @@ skills.post("/validate-workflow", async (c) => {
           data: {
             valid: true,
             errors: [],
-            warnings: [{
-              type: "info",
-              message: "未找到 workflow 定义"
-            }]
-          }
+            warnings: [
+              {
+                type: "info",
+                message: "未找到 workflow 定义",
+              },
+            ],
+          },
         });
       }
 
@@ -1427,27 +1563,29 @@ skills.post("/validate-workflow", async (c) => {
       const warnings: any[] = [];
 
       // 检查必需字段
-      const hasName = lines.some(line => line.trim().startsWith('name:'));
-      const hasDescription = lines.some(line => line.trim().startsWith('description:'));
+      const hasName = lines.some((line) => line.trim().startsWith("name:"));
+      const hasDescription = lines.some((line) =>
+        line.trim().startsWith("description:"),
+      );
 
       if (!hasName) {
         errors.push({
           type: "structure",
-          message: "缺少必填字段: name"
+          message: "缺少必填字段: name",
         });
       }
 
       if (!hasDescription) {
         errors.push({
           type: "structure",
-          message: "缺少必填字段: description"
+          message: "缺少必填字段: description",
         });
       }
 
-      logger.info("校验完成", { 
+      logger.info("校验完成", {
         valid: errors.length === 0,
         errorCount: errors.length,
-        warningCount: warnings.length
+        warningCount: warnings.length,
       });
 
       return c.json({
@@ -1455,44 +1593,44 @@ skills.post("/validate-workflow", async (c) => {
         data: {
           valid: errors.length === 0,
           errors,
-          warnings
-        }
+          warnings,
+        },
       });
-
     } catch (yamlError: any) {
       logger.error("YAML 解析失败", { error: yamlError.message });
       return c.json({
         status: "success",
         data: {
           valid: false,
-          errors: [{
-            type: "syntax",
-            message: `YAML 语法错误: ${yamlError.message}`
-          }],
-          warnings: []
-        }
+          errors: [
+            {
+              type: "syntax",
+              message: `YAML 语法错误: ${yamlError.message}`,
+            },
+          ],
+          warnings: [],
+        },
       });
     }
-
   } catch (error: any) {
     logger.error("校验工作流失败", { error: error.message });
     return c.json(
       {
         status: "error",
         message: "校验失败",
-        error: error.message
+        error: error.message,
       },
-      500
+      500,
     );
   }
 });
 
 /**
  * POST /skills/:id/convert-to-workflow - 将技能转换为工作流 DSL（SSE 流式）
- * 
+ *
  * 请求体：
  * - language: 语言（zh/en，可选，默认 zh）
- * 
+ *
  * SSE 事件：
  * - progress: 进度更新 { step: string, progress: number }
  * - result: 转换结果 { workflow: string, unsupportedPatterns: string[] }
@@ -1501,13 +1639,13 @@ skills.post("/validate-workflow", async (c) => {
  */
 skills.post("/:id/convert-to-workflow", async (c) => {
   const skillId = c.req.param("id");
-  
+
   try {
     const body = await c.req.json();
-    const language = body.language || 'zh';
-    
+    const language = body.language || "zh";
+
     logger.info("开始转换技能为工作流 DSL", { skillId, language });
-    
+
     // 加载技能
     const skill = await loadFullSkill(skillId);
     if (!skill) {
@@ -1516,97 +1654,78 @@ skills.post("/:id/convert-to-workflow", async (c) => {
           status: "error",
           message: "技能不存在",
         },
-        404
+        404,
       );
     }
-    
+
     // 设置 SSE 响应头
     c.header("Content-Type", "text/event-stream");
     c.header("Cache-Control", "no-cache");
     c.header("Connection", "keep-alive");
-    
+
     const stream = new ReadableStream({
       async start(controller) {
         const encoder = new TextEncoder();
-        
+
         // 发送 SSE 事件的辅助函数
         const sendEvent = (event: string, data: any) => {
           const message = `event: ${event}\ndata: ${JSON.stringify(data)}\n\n`;
           controller.enqueue(encoder.encode(message));
         };
-        
+
         try {
-          // 步骤 1: 分析技能
-          sendEvent("progress", { step: "分析技能", progress: 20 });
-          await new Promise(resolve => setTimeout(resolve, 100));
-          
-          // 检测不支持的模式
-          const { detectUnsupportedPatterns } = await import("../skills/workflow-prompt");
-          const unsupportedPatterns = detectUnsupportedPatterns(skill.script);
-          
-          // 步骤 2: 识别逻辑
-          sendEvent("progress", { step: "识别逻辑", progress: 40 });
-          await new Promise(resolve => setTimeout(resolve, 100));
-          
-          // 步骤 3: 生成节点
-          sendEvent("progress", { step: "生成节点", progress: 60 });
-          
-          // 调用 LLM 进行转换
-          const { generateConversionPrompt, extractYAMLFromResponse } = await import("../skills/workflow-prompt");
-          const prompt = generateConversionPrompt(skill.metadata, skill.script, language as 'zh' | 'en');
-          
-          // 调用 DashScope LLM
-          const dashscopeApiKey = process.env.DASHSCOPE_API_KEY;
-          const dashscopeBaseUrl = process.env.DASHSCOPE_BASE_URL || "https://dashscope.aliyuncs.com/compatible-mode/v1";
-          const dashscopeModel = process.env.DASHSCOPE_MODEL || "deepseek-v3";
-          
-          if (!dashscopeApiKey) {
-            throw new Error("DASHSCOPE_API_KEY 未配置");
+          // 步骤 1: 加载转换器 Skill
+          sendEvent("progress", { step: "初始化转换器", progress: 10 });
+
+          const converterSkill = await loadFullSkill(
+            "skill-to-workflow-converter",
+          );
+          if (!converterSkill) {
+            throw new Error("转换器 Skill 不存在");
           }
-          
-          const response = await fetch(`${dashscopeBaseUrl}/chat/completions`, {
-            method: "POST",
-            headers: {
-              "Content-Type": "application/json",
-              "Authorization": `Bearer ${dashscopeApiKey}`,
-            },
-            body: JSON.stringify({
-              model: dashscopeModel,
-              messages: [
-                { role: "user", content: prompt }
-              ],
-              temperature: 0.3,
-              max_tokens: 4000,
-            }),
-            signal: AbortSignal.timeout(15000), // 15秒超时
+
+          // 步骤 2: 准备输入数据
+          sendEvent("progress", { step: "准备数据", progress: 20 });
+          await new Promise((resolve) => setTimeout(resolve, 100));
+
+          // 步骤 3: 调用转换器 Skill
+          sendEvent("progress", { step: "AI 智能分析", progress: 40 });
+
+          const executionResult = await executeSkill(converterSkill, {
+            skillId: skillId,
+            skillMetadata: skill.metadata,
+            skillScript: skill.script,
+            language: language,
           });
-          
-          if (!response.ok) {
-            throw new Error(`LLM 调用失败: ${response.statusText}`);
+
+          if (!executionResult.success) {
+            throw new Error(executionResult.error || "转换失败");
           }
-          
-          const result = await response.json();
-          const workflowYAML = extractYAMLFromResponse(result.choices[0].message.content);
-          
-          // 步骤 4: 构建连接
-          sendEvent("progress", { step: "构建连接", progress: 80 });
-          await new Promise(resolve => setTimeout(resolve, 100));
-          
-          // 步骤 5: 验证
-          sendEvent("progress", { step: "验证", progress: 90 });
-          await new Promise(resolve => setTimeout(resolve, 100));
-          
+
+          const convertResult = executionResult.output;
+
+          // 步骤 4: 验证结果
+          sendEvent("progress", { step: "验证工作流", progress: 80 });
+          await new Promise((resolve) => setTimeout(resolve, 100));
+
+          // 步骤 5: 完成
+          sendEvent("progress", { step: "完成", progress: 100 });
+
           // 发送结果
           sendEvent("result", {
-            workflow: workflowYAML,
-            unsupportedPatterns,
+            workflow: convertResult.workflow,
+            unsupportedPatterns: convertResult.unsupportedPatterns,
+            confidence: convertResult.confidence,
+            suggestions: convertResult.suggestions,
           });
-          
-          sendEvent("progress", { step: "完成", progress: 100 });
+
           sendEvent("done", {});
-          
-          logger.info("技能转换完成", { skillId, hasUnsupportedPatterns: unsupportedPatterns.length > 0 });
-          
+
+          logger.info("技能转换完成", {
+            skillId,
+            confidence: convertResult.confidence,
+            unsupportedCount: convertResult.unsupportedPatterns.length,
+          });
         } catch (error: any) {
           logger.error("技能转换失败", { skillId, error: error.message });
           sendEvent("error", { error: error.message });
@@ -1615,15 +1734,14 @@ skills.post("/:id/convert-to-workflow", async (c) => {
         }
       },
     });
-    
+
     return new Response(stream, {
       headers: {
         "Content-Type": "text/event-stream",
         "Cache-Control": "no-cache",
-        "Connection": "keep-alive",
+        Connection: "keep-alive",
       },
     });
-    
   } catch (error: any) {
     logger.error("转换端点错误", { skillId, error: error.message });
     return c.json(
@@ -1632,7 +1750,7 @@ skills.post("/:id/convert-to-workflow", async (c) => {
         message: "转换失败",
         error: error.message,
       },
-      500
+      500,
     );
   }
 });

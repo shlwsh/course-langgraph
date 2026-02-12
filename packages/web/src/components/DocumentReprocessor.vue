@@ -28,7 +28,12 @@
                 <div class="info-name">{{ document?.originalFilename }}</div>
                 <div class="info-meta">
                   <span>{{ formatSize(document?.fileSize || 0) }}</span>
-                  <span :class="['status-badge', `status-${document?.processingStatus}`]">
+                  <span
+                    :class="[
+                      'status-badge',
+                      `status-${document?.processingStatus}`,
+                    ]"
+                  >
                     {{ getStatusText(document?.processingStatus) }}
                   </span>
                 </div>
@@ -37,7 +42,7 @@
 
             <!-- 失败原因 -->
             <div v-if="document?.processingError" class="error-info">
-              <AlertCircle :size="18} />
+              <AlertCircle :size="18" />
               <div class="error-content">
                 <div class="error-title">处理失败原因:</div>
                 <div class="error-message">{{ document.processingError }}</div>
@@ -81,17 +86,17 @@
 
             <!-- 警告信息 -->
             <div v-if="options.forceReprocess" class="warning-info">
-              <AlertTriangle :size="18} />
+              <AlertTriangle :size="18" />
               <div class="warning-content">
-                <strong>警告:</strong> 强制重新处理将删除所有现有数据，包括分片、向量嵌入和 PageIndex 条目。
+                <strong>警告:</strong>
+                强制重新处理将删除所有现有数据，包括分片、向量嵌入和 PageIndex
+                条目。
               </div>
             </div>
           </div>
 
           <div class="dialog-footer">
-            <button @click="closeDialog" class="btn-cancel">
-              取消
-            </button>
+            <button @click="closeDialog" class="btn-cancel">取消</button>
             <button
               @click="startReprocess"
               :disabled="reprocessing"
@@ -99,7 +104,7 @@
             >
               <Loader v-if="reprocessing" :size="16" class="spinner" />
               <RefreshCw v-else :size="16" />
-              {{ reprocessing ? '处理中...' : '开始处理' }}
+              {{ reprocessing ? "处理中..." : "开始处理" }}
             </button>
           </div>
         </div>
@@ -112,7 +117,7 @@
         <div class="progress-header">
           <h4>处理进度</h4>
           <button @click="closeProgress" class="btn-close-progress">
-            <X :size="16} />
+            <X :size="16" />
           </button>
         </div>
         <DocumentProgressMonitor :document-id="documentId" />
@@ -122,134 +127,152 @@
 </template>
 
 <script setup lang="ts">
-import { ref, computed, onMounted } from 'vue'
-import { RefreshCw, X, FileText, AlertCircle, AlertTriangle, Loader, Upload, FileCode, Grid, Zap, BookOpen, CheckCircle } from 'lucide-vue-next'
-import DocumentProgressMonitor from './DocumentProgressMonitor.vue'
-import { API_BASE } from '../config/api'
+import {
+    AlertCircle,
+    AlertTriangle,
+    BookOpen,
+    CheckCircle,
+    FileCode,
+    FileText,
+    Grid,
+    Loader,
+    RefreshCw,
+    Upload,
+    X,
+    Zap,
+} from "lucide-vue-next";
+import { computed, onMounted, ref } from "vue";
+import { API_BASE } from "../config/api";
+import DocumentProgressMonitor from "./DocumentProgressMonitor.vue";
 
 interface Props {
-  documentId: string
+  documentId: string;
 }
 
-const props = defineProps<Props>()
+const props = defineProps<Props>();
 const emit = defineEmits<{
-  (e: 'reprocess-started'): void
-  (e: 'reprocess-complete'): void
-}>()
+  (e: "reprocess-started"): void;
+  (e: "reprocess-complete"): void;
+}>();
 
-const document = ref<any>(null)
-const showDialog = ref(false)
-const showProgress = ref(false)
-const reprocessing = ref(false)
+const document = ref<any>(null);
+const showDialog = ref(false);
+const showProgress = ref(false);
+const reprocessing = ref(false);
 
 const options = ref({
   skipSuccessful: true,
   forceReprocess: false,
-  clearCache: false
-})
+  clearCache: false,
+});
 
 const processingSteps = computed(() => {
   const steps = [
-    { name: 'OCR 文本提取', icon: Upload, skip: false },
-    { name: 'LLM 结构化处理', icon: FileCode, skip: false },
-    { name: '语义分片', icon: Grid, skip: false },
-    { name: '向量嵌入', icon: Zap, skip: false },
-    { name: 'PageIndex 构建', icon: BookOpen, skip: false },
-    { name: '自动验证', icon: CheckCircle, skip: false }
-  ]
+    { name: "OCR 文本提取", icon: Upload, skip: false },
+    { name: "LLM 结构化处理", icon: FileCode, skip: false },
+    { name: "语义分片", icon: Grid, skip: false },
+    { name: "向量嵌入", icon: Zap, skip: false },
+    { name: "PageIndex 构建", icon: BookOpen, skip: false },
+    { name: "自动验证", icon: CheckCircle, skip: false },
+  ];
 
   if (options.value.skipSuccessful && !options.value.forceReprocess) {
     // 根据文档状态判断哪些步骤可以跳过
     // 这里简化处理，实际应该根据文档的处理历史判断
-    return steps
+    return steps;
   }
 
-  return steps
-})
+  return steps;
+});
 
 const canReprocess = computed(() => {
-  return document.value &&
-         (document.value.processingStatus === 'failed' ||
-          document.value.processingStatus === 'completed')
-})
+  return (
+    document.value &&
+    (document.value.processingStatus === "failed" ||
+      document.value.processingStatus === "completed")
+  );
+});
 
 onMounted(async () => {
-  await loadDocument()
-})
+  await loadDocument();
+});
 
 async function loadDocument() {
   try {
-    const response = await fetch(`${API_BASE}/documents/${props.documentId}`)
-    const data = await response.json()
+    const response = await fetch(`${API_BASE}/documents/${props.documentId}`);
+    const data = await response.json();
     if (data.success) {
-      document.value = data.data
+      document.value = data.data;
     }
   } catch (error) {
-    console.error('加载文档失败:', error)
+    console.error("加载文档失败:", error);
   }
 }
 
 function closeDialog() {
-  showDialog.value = false
+  showDialog.value = false;
 }
 
 function closeProgress() {
-  showProgress.value = false
+  showProgress.value = false;
 }
 
 async function startReprocess() {
-  if (!confirm('确定要重新处理这个文档吗？')) return
+  if (!confirm("确定要重新处理这个文档吗？")) return;
 
-  reprocessing.value = true
+  reprocessing.value = true;
 
   try {
-    const response = await fetch(`${API_BASE}/documents/${props.documentId}/reprocess`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        skipSuccessful: options.value.skipSuccessful,
-        forceReprocess: options.value.forceReprocess,
-        clearCache: options.value.clearCache
-      })
-    })
+    const response = await fetch(
+      `${API_BASE}/documents/${props.documentId}/reprocess`,
+      {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          skipSuccessful: options.value.skipSuccessful,
+          forceReprocess: options.value.forceReprocess,
+          clearCache: options.value.clearCache,
+        }),
+      },
+    );
 
-    const data = await response.json()
+    const data = await response.json();
 
     if (data.success) {
-      emit('reprocess-started')
-      closeDialog()
-      showProgress.value = true
+      emit("reprocess-started");
+      closeDialog();
+      showProgress.value = true;
 
       // 监听处理完成事件
       setTimeout(() => {
-        emit('reprocess-complete')
-      }, 1000)
+        emit("reprocess-complete");
+      }, 1000);
     } else {
-      alert('重新处理失败: ' + data.error)
+      alert("重新处理失败: " + data.error);
     }
   } catch (error: any) {
-    alert('重新处理失败: ' + error.message)
+    alert("重新处理失败: " + error.message);
   } finally {
-    reprocessing.value = false
+    reprocessing.value = false;
   }
 }
 
 function getStatusText(status: string): string {
   const texts: Record<string, string> = {
-    pending: '待处理',
-    processing: '处理中',
-    completed: '已完成',
-    failed: '失败'
-  }
-  return texts[status] || status
+    pending: "待处理",
+    processing: "处理中",
+    completed: "已完成",
+    failed: "失败",
+  };
+  return texts[status] || status;
 }
 
 function formatSize(bytes: number): string {
-  if (bytes === 0) return '0 B'
-  const k = 1024
-  const sizes = ['B', 'KB', 'MB', 'GB']
-  const i = Math.floor(Math.log(bytes) / Math.log(k))
-  return Math.round((bytes / Math.pow(k, i)) * 100) / 100 + ' ' + sizes[i]
+  if (bytes === 0) return "0 B";
+  const k = 1024;
+  const sizes = ["B", "KB", "MB", "GB"];
+  const i = Math.floor(Math.log(bytes) / Math.log(k));
+  return Math.round((bytes / Math.pow(k, i)) * 100) / 100 + " " + sizes[i];
 }
 </script>
 
@@ -571,7 +594,9 @@ function formatSize(bytes: number): string {
 }
 
 @keyframes spin {
-  to { transform: rotate(360deg); }
+  to {
+    transform: rotate(360deg);
+  }
 }
 
 .progress-panel {

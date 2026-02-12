@@ -21,15 +21,24 @@
             <div class="export-options">
               <h4>包含内容</h4>
               <label class="option-item">
-                <input type="checkbox" v-model="exportOptions.includeStatistics" />
+                <input
+                  type="checkbox"
+                  v-model="exportOptions.includeStatistics"
+                />
                 <span>文档处理统计</span>
               </label>
               <label class="option-item">
-                <input type="checkbox" v-model="exportOptions.includeValidationResults" />
+                <input
+                  type="checkbox"
+                  v-model="exportOptions.includeValidationResults"
+                />
                 <span>验证结果详情</span>
               </label>
               <label class="option-item">
-                <input type="checkbox" v-model="exportOptions.includeSearchTests" />
+                <input
+                  type="checkbox"
+                  v-model="exportOptions.includeSearchTests"
+                />
                 <span>检索测试结果</span>
               </label>
               <label class="option-item">
@@ -45,7 +54,10 @@
                 <button
                   v-for="format in formats"
                   :key="format.value"
-                  :class="['format-btn', { active: selectedFormat === format.value }]"
+                  :class="[
+                    'format-btn',
+                    { active: selectedFormat === format.value },
+                  ]"
                   @click="selectedFormat = format.value"
                 >
                   <component :is="format.icon" :size="16" />
@@ -65,13 +77,17 @@
 
           <div class="dialog-footer">
             <button @click="generatePreview" class="btn-preview">
-              <Eye :size="16} />
+              <Eye :size="16" />
               预览
             </button>
-            <button @click="exportReport" :disabled="exporting" class="btn-confirm">
+            <button
+              @click="exportReport"
+              :disabled="exporting"
+              class="btn-confirm"
+            >
               <Loader v-if="exporting" :size="16" class="spinner" />
               <Download v-else :size="16" />
-              {{ exporting ? '导出中...' : '导出' }}
+              {{ exporting ? "导出中..." : "导出" }}
             </button>
           </div>
         </div>
@@ -81,47 +97,47 @@
 </template>
 
 <script setup lang="ts">
-import { ref } from 'vue'
-import { Download, X, Eye, Loader, FileJson, FileText } from 'lucide-vue-next'
-import { API_BASE } from '../config/api'
+import { Download, Eye, FileJson, FileText, Loader, X } from "lucide-vue-next";
+import { ref } from "vue";
+import { API_BASE } from "../config/api";
 
 interface Props {
-  documentId: string
-  validationReport?: any
-  searchTests?: any[]
+  documentId: string;
+  validationReport?: any;
+  searchTests?: any[];
 }
 
-const props = defineProps<Props>()
+const props = defineProps<Props>();
 
-const showDialog = ref(false)
-const exporting = ref(false)
-const selectedFormat = ref<'json' | 'markdown'>('json')
-const previewData = ref('')
+const showDialog = ref(false);
+const exporting = ref(false);
+const selectedFormat = ref<"json" | "markdown">("json");
+const previewData = ref("");
 
 const exportOptions = ref({
   includeStatistics: true,
   includeValidationResults: true,
   includeSearchTests: false,
-  includeChunks: false
-})
+  includeChunks: false,
+});
 
 const formats = [
-  { value: 'json', label: 'JSON', icon: FileJson },
-  { value: 'markdown', label: 'Markdown', icon: FileText }
-]
+  { value: "json", label: "JSON", icon: FileJson },
+  { value: "markdown", label: "Markdown", icon: FileText },
+];
 
 function closeDialog() {
-  showDialog.value = false
-  previewData.value = ''
+  showDialog.value = false;
+  previewData.value = "";
 }
 
 async function generatePreview() {
-  const data = await collectExportData()
-  
-  if (selectedFormat.value === 'json') {
-    previewData.value = JSON.stringify(data, null, 2)
+  const data = await collectExportData();
+
+  if (selectedFormat.value === "json") {
+    previewData.value = JSON.stringify(data, null, 2);
   } else {
-    previewData.value = generateMarkdown(data)
+    previewData.value = generateMarkdown(data);
   }
 }
 
@@ -129,14 +145,14 @@ async function collectExportData() {
   const data: any = {
     documentId: props.documentId,
     exportTime: new Date().toISOString(),
-    exportOptions: { ...exportOptions.value }
-  }
+    exportOptions: { ...exportOptions.value },
+  };
 
   // 文档统计
   if (exportOptions.value.includeStatistics) {
     try {
-      const response = await fetch(`${API_BASE}/documents/${props.documentId}`)
-      const result = await response.json()
+      const response = await fetch(`${API_BASE}/documents/${props.documentId}`);
+      const result = await response.json();
       if (result.success) {
         data.statistics = {
           filename: result.data.originalFilename,
@@ -146,115 +162,119 @@ async function collectExportData() {
           chunkCount: result.data.chunkCount,
           embeddingCount: result.data.embeddingCount,
           createdAt: result.data.createdAt,
-          processedAt: result.data.processedAt
-        }
+          processedAt: result.data.processedAt,
+        };
       }
     } catch (error) {
-      console.error('获取统计信息失败:', error)
+      console.error("获取统计信息失败:", error);
     }
   }
 
   // 验证结果
   if (exportOptions.value.includeValidationResults && props.validationReport) {
-    data.validationResults = props.validationReport
+    data.validationResults = props.validationReport;
   }
 
   // 检索测试
   if (exportOptions.value.includeSearchTests && props.searchTests) {
-    data.searchTests = props.searchTests
+    data.searchTests = props.searchTests;
   }
 
   // 分片信息
   if (exportOptions.value.includeChunks) {
     try {
-      const response = await fetch(`${API_BASE}/documents/${props.documentId}/chunks`)
-      const result = await response.json()
+      const response = await fetch(
+        `${API_BASE}/documents/${props.documentId}/chunks`,
+      );
+      const result = await response.json();
       if (result.success) {
-        data.chunks = result.data.chunks
+        data.chunks = result.data.chunks;
       }
     } catch (error) {
-      console.error('获取分片信息失败:', error)
+      console.error("获取分片信息失败:", error);
     }
   }
 
-  return data
+  return data;
 }
 
 function generateMarkdown(data: any): string {
-  let md = `# 验证报告\n\n`
-  md += `**文档ID**: ${data.documentId}\n`
-  md += `**导出时间**: ${new Date(data.exportTime).toLocaleString('zh-CN')}\n\n`
+  let md = `# 验证报告\n\n`;
+  md += `**文档ID**: ${data.documentId}\n`;
+  md += `**导出时间**: ${new Date(data.exportTime).toLocaleString("zh-CN")}\n\n`;
 
   if (data.statistics) {
-    md += `## 文档统计\n\n`
-    md += `- **文件名**: ${data.statistics.filename}\n`
-    md += `- **文件大小**: ${formatSize(data.statistics.fileSize)}\n`
-    md += `- **文件类型**: ${data.statistics.fileType}\n`
-    md += `- **处理状态**: ${data.statistics.processingStatus}\n`
-    md += `- **分片数量**: ${data.statistics.chunkCount || 0}\n`
-    md += `- **向量数量**: ${data.statistics.embeddingCount || 0}\n\n`
+    md += `## 文档统计\n\n`;
+    md += `- **文件名**: ${data.statistics.filename}\n`;
+    md += `- **文件大小**: ${formatSize(data.statistics.fileSize)}\n`;
+    md += `- **文件类型**: ${data.statistics.fileType}\n`;
+    md += `- **处理状态**: ${data.statistics.processingStatus}\n`;
+    md += `- **分片数量**: ${data.statistics.chunkCount || 0}\n`;
+    md += `- **向量数量**: ${data.statistics.embeddingCount || 0}\n\n`;
   }
 
   if (data.validationResults) {
-    md += `## 验证结果\n\n`
-    md += `**状态**: ${data.validationResults.status === 'passed' ? '通过' : '失败'}\n`
-    md += `**得分**: ${data.validationResults.score}/${data.validationResults.total}\n\n`
-    
+    md += `## 验证结果\n\n`;
+    md += `**状态**: ${data.validationResults.status === "passed" ? "通过" : "失败"}\n`;
+    md += `**得分**: ${data.validationResults.score}/${data.validationResults.total}\n\n`;
+
     if (data.validationResults.checks) {
-      md += `### 验证项\n\n`
+      md += `### 验证项\n\n`;
       for (const check of data.validationResults.checks) {
-        md += `- **${check.name}**: ${check.status === 'passed' ? '✓' : '✗'} ${check.description}\n`
+        md += `- **${check.name}**: ${check.status === "passed" ? "✓" : "✗"} ${check.description}\n`;
       }
-      md += `\n`
+      md += `\n`;
     }
   }
 
   if (data.searchTests && data.searchTests.length > 0) {
-    md += `## 检索测试\n\n`
+    md += `## 检索测试\n\n`;
     for (const test of data.searchTests) {
-      md += `### 查询: ${test.query}\n\n`
-      md += `- **响应时间**: ${test.responseTime}ms\n`
-      md += `- **结果数量**: ${test.resultCount}\n\n`
+      md += `### 查询: ${test.query}\n\n`;
+      md += `- **响应时间**: ${test.responseTime}ms\n`;
+      md += `- **结果数量**: ${test.resultCount}\n\n`;
     }
   }
 
-  return md
+  return md;
 }
 
 async function exportReport() {
-  exporting.value = true
+  exporting.value = true;
 
   try {
-    const data = await collectExportData()
-    const content = selectedFormat.value === 'json'
-      ? JSON.stringify(data, null, 2)
-      : generateMarkdown(data)
+    const data = await collectExportData();
+    const content =
+      selectedFormat.value === "json"
+        ? JSON.stringify(data, null, 2)
+        : generateMarkdown(data);
 
     const blob = new Blob([content], {
-      type: selectedFormat.value === 'json' ? 'application/json' : 'text/markdown'
-    })
+      type:
+        selectedFormat.value === "json" ? "application/json" : "text/markdown",
+    });
 
-    const url = URL.createObjectURL(blob)
-    const link = document.createElement('a')
-    link.href = url
-    link.download = `validation-report-${props.documentId}.${selectedFormat.value === 'json' ? 'json' : 'md'}`
-    link.click()
-    URL.revokeObjectURL(url)
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement("a");
+    link.href = url;
+    link.download = `validation-report-${props.documentId}.${selectedFormat.value === "json" ? "json" : "md"}`;
+    link.click();
+    URL.revokeObjectURL(url);
 
-    closeDialog()
+    closeDialog();
   } catch (error: any) {
-    alert('导出失败: ' + error.message)
+    alert("导出失败: " + error.message);
   } finally {
-    exporting.value = false
+    exporting.value = false;
   }
 }
 
 function formatSize(bytes: number): string {
-  if (bytes === 0) return '0 B'
-  const k = 1024
-  const sizes = ['B', 'KB', 'MB', 'GB']
-  const i = Math.floor(Math.log(bytes) / Math.log(k))
-  return Math.round((bytes / Math.pow(k, i)) * 100) / 100 + ' ' + sizes[i]
+  if (bytes === 0) return "0 B";
+  const k = 1024;
+  const sizes = ["B", "KB", "MB", "GB"];
+  const i = Math.floor(Math.log(bytes) / Math.log(k));
+  return Math.round((bytes / Math.pow(k, i)) * 100) / 100 + " " + sizes[i];
 }
 </script>
 
@@ -418,7 +438,7 @@ function formatSize(bytes: number): string {
 
 .preview-content pre {
   margin: 0;
-  font-family: 'Courier New', monospace;
+  font-family: "Courier New", monospace;
   font-size: 0.75rem;
   line-height: 1.5;
   color: var(--text-primary);
@@ -477,7 +497,9 @@ function formatSize(bytes: number): string {
 }
 
 @keyframes spin {
-  to { transform: rotate(360deg); }
+  to {
+    transform: rotate(360deg);
+  }
 }
 
 .dialog-fade-enter-active,

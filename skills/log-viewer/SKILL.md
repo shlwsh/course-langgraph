@@ -1,8 +1,8 @@
 ---
-name: "日志查看器"
-description: "读取并返回项目日志文件的最后N条记录"
-version: "1.0.0"
-author: "Agent System"
+name: 日志查看器
+description: 读取并返回项目日志文件的最后N条记录
+version: 1.0.0
+author: Agent Sys
 ---
 
 ## 功能说明

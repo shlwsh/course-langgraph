@@ -11,10 +11,14 @@
           class="test-input"
           @keyup.enter="runTest"
         />
-        <button @click="runTest" :disabled="!testQuery || testing" class="btn-test">
+        <button
+          @click="runTest"
+          :disabled="!testQuery || testing"
+          class="btn-test"
+        >
           <Search v-if="!testing" :size="16" />
           <Loader v-else :size="16" class="spinner" />
-          {{ testing ? '测试中...' : '开始测试' }}
+          {{ testing ? "测试中..." : "开始测试" }}
         </button>
       </div>
 
@@ -41,7 +45,7 @@
         <h4>测试结果</h4>
         <div class="results-stats">
           <span class="stat-item">
-            <Clock :size="14} />
+            <Clock :size="14" />
             响应时间: <strong>{{ lastResponseTime }}ms</strong>
           </span>
           <span class="stat-item">
@@ -64,14 +68,21 @@
         >
           <div class="result-rank">
             <span class="rank-number">#{{ index + 1 }}</span>
-            <span class="rank-score">{{ (result.score * 100).toFixed(1) }}%</span>
+            <span class="rank-score"
+              >{{ (result.score * 100).toFixed(1) }}%</span
+            >
           </div>
 
           <div class="result-content">
             <div class="result-meta">
-              <FileText :size="14} />
-              <span class="filename">{{ result.metadata?.filename || '未知文件' }}</span>
-              <span v-if="result.metadata?.chunkIndex !== undefined" class="chunk-index">
+              <FileText :size="14" />
+              <span class="filename">{{
+                result.metadata?.filename || "未知文件"
+              }}</span>
+              <span
+                v-if="result.metadata?.chunkIndex !== undefined"
+                class="chunk-index"
+              >
                 块 #{{ result.metadata.chunkIndex }}
               </span>
             </div>
@@ -79,7 +90,10 @@
             <div class="result-text">{{ result.content }}</div>
 
             <!-- 页面引用 -->
-            <div v-if="result.metadata?.pageReferences?.length" class="result-pages">
+            <div
+              v-if="result.metadata?.pageReferences?.length"
+              class="result-pages"
+            >
               <span class="pages-label">页面引用:</span>
               <span
                 v-for="page in result.metadata.pageReferences"
@@ -91,38 +105,78 @@
             </div>
 
             <!-- 得分分解 -->
-            <div v-if="options.showScoreBreakdown && result.metadata?.relevanceFactors" class="score-breakdown">
+            <div
+              v-if="
+                options.showScoreBreakdown && result.metadata?.relevanceFactors
+              "
+              class="score-breakdown"
+            >
               <div class="breakdown-title">得分构成:</div>
               <div class="breakdown-items">
-                <div v-if="result.metadata.relevanceFactors.vectorScore !== undefined" class="breakdown-item">
+                <div
+                  v-if="
+                    result.metadata.relevanceFactors.vectorScore !== undefined
+                  "
+                  class="breakdown-item"
+                >
                   <span class="breakdown-label">向量:</span>
                   <div class="breakdown-bar">
                     <div
                       class="breakdown-fill vector"
-                      :style="{ width: (result.metadata.relevanceFactors.vectorScore * 100) + '%' }"
+                      :style="{
+                        width:
+                          result.metadata.relevanceFactors.vectorScore * 100 +
+                          '%',
+                      }"
                     ></div>
                   </div>
-                  <span class="breakdown-value">{{ result.metadata.relevanceFactors.vectorScore.toFixed(3) }}</span>
+                  <span class="breakdown-value">{{
+                    result.metadata.relevanceFactors.vectorScore.toFixed(3)
+                  }}</span>
                 </div>
-                <div v-if="result.metadata.relevanceFactors.keywordScore !== undefined" class="breakdown-item">
+                <div
+                  v-if="
+                    result.metadata.relevanceFactors.keywordScore !== undefined
+                  "
+                  class="breakdown-item"
+                >
                   <span class="breakdown-label">关键词:</span>
                   <div class="breakdown-bar">
                     <div
                       class="breakdown-fill keyword"
-                      :style="{ width: (result.metadata.relevanceFactors.keywordScore * 100) + '%' }"
+                      :style="{
+                        width:
+                          result.metadata.relevanceFactors.keywordScore * 100 +
+                          '%',
+                      }"
                     ></div>
                   </div>
-                  <span class="breakdown-value">{{ result.metadata.relevanceFactors.keywordScore.toFixed(3) }}</span>
+                  <span class="breakdown-value">{{
+                    result.metadata.relevanceFactors.keywordScore.toFixed(3)
+                  }}</span>
                 </div>
-                <div v-if="result.metadata.relevanceFactors.pageIndexScore !== undefined" class="breakdown-item">
+                <div
+                  v-if="
+                    result.metadata.relevanceFactors.pageIndexScore !==
+                    undefined
+                  "
+                  class="breakdown-item"
+                >
                   <span class="breakdown-label">PageIndex:</span>
                   <div class="breakdown-bar">
                     <div
                       class="breakdown-fill pageindex"
-                      :style="{ width: (result.metadata.relevanceFactors.pageIndexScore * 100) + '%' }"
+                      :style="{
+                        width:
+                          result.metadata.relevanceFactors.pageIndexScore *
+                            100 +
+                          '%',
+                      }"
                     ></div>
                   </div>
-                  <span class="breakdown-value">{{ result.metadata.relevanceFactors.pageIndexScore.toFixed(3) }}</span>
+                  <span class="breakdown-value">{{
+                    result.metadata.relevanceFactors.pageIndexScore.toFixed(3)
+                  }}</span>
                 </div>
               </div>
             </div>
@@ -136,7 +190,7 @@
       <div class="history-header">
         <h4>测试历史</h4>
         <button @click="clearHistory" class="btn-clear">
-          <Trash2 :size="14} />
+          <Trash2 :size="14" />
           清空
         </button>
       </div>
@@ -160,85 +214,92 @@
 </template>
 
 <script setup lang="ts">
-import { ref, computed } from 'vue'
-import { Search, Loader, Clock, FileText, TrendingUp, Trash2 } from 'lucide-vue-next'
-import { API_BASE } from '../config/api'
+import {
+    Clock,
+    FileText,
+    Loader,
+    Search,
+    Trash2,
+    TrendingUp,
+} from "lucide-vue-next";
+import { computed, ref } from "vue";
+import { API_BASE } from "../config/api";
 
 interface SearchResult {
-  chunkId: string
-  documentId: string
-  content: string
-  score: number
+  chunkId: string;
+  documentId: string;
+  content: string;
+  score: number;
   metadata?: {
-    filename?: string
-    chunkIndex?: number
-    pageReferences?: number[]
+    filename?: string;
+    chunkIndex?: number;
+    pageReferences?: number[];
     relevanceFactors?: {
-      vectorScore?: number
-      keywordScore?: number
-      pageIndexScore?: number
-    }
-  }
+      vectorScore?: number;
+      keywordScore?: number;
+      pageIndexScore?: number;
+    };
+  };
 }
 
 interface TestRecord {
-  query: string
-  results: SearchResult[]
-  responseTime: number
-  resultCount: number
-  timestamp: string
+  query: string;
+  results: SearchResult[];
+  responseTime: number;
+  resultCount: number;
+  timestamp: string;
 }
 
 interface Props {
-  datasetIds?: string[]
+  datasetIds?: string[];
 }
 
-const props = defineProps<Props>()
+const props = defineProps<Props>();
 
-const testQuery = ref('')
-const testing = ref(false)
-const testResults = ref<SearchResult[]>([])
-const lastResponseTime = ref(0)
-const testHistory = ref<TestRecord[]>([])
+const testQuery = ref("");
+const testing = ref(false);
+const testResults = ref<SearchResult[]>([]);
+const lastResponseTime = ref(0);
+const testHistory = ref<TestRecord[]>([]);
 
 const options = ref({
   includeMetadata: true,
   showScoreBreakdown: true,
-  measureTime: true
-})
+  measureTime: true,
+});
 
 const averageScore = computed(() => {
-  if (testResults.value.length === 0) return 0
-  const sum = testResults.value.reduce((acc, r) => acc + r.score, 0)
-  return sum / testResults.value.length
-})
+  if (testResults.value.length === 0) return 0;
+  const sum = testResults.value.reduce((acc, r) => acc + r.score, 0);
+  return sum / testResults.value.length;
+});
 
 async function runTest() {
-  if (!testQuery.value || testing.value) return
+  if (!testQuery.value || testing.value) return;
 
-  testing.value = true
-  const startTime = Date.now()
+  testing.value = true;
+  const startTime = Date.now();
 
   try {
     const response = await fetch(`${API_BASE}/search`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
       body: JSON.stringify({
         query: testQuery.value,
         datasetIds: props.datasetIds || [],
         options: {
-          searchMode: 'hybrid',
+          searchMode: "hybrid",
           limit: 20,
-          includeMetadata: options.value.includeMetadata
-        }
-      })
-    })
+          includeMetadata: options.value.includeMetadata,
+        },
+      }),
+    });
 
-    const data = await response.json()
+    const data = await response.json();
 
     if (data.success) {
-      testResults.value = data.data.results || []
-      lastResponseTime.value = Date.now() - startTime
+      testResults.value = data.data.results || [];
+      lastResponseTime.value = Date.now() - startTime;
 
       // 添加到历史记录
       testHistory.value.unshift({
@@ -246,41 +307,41 @@ async function runTest() {
         results: testResults.value,
         responseTime: lastResponseTime.value,
         resultCount: testResults.value.length,
-        timestamp: new Date().toISOString()
-      })
+        timestamp: new Date().toISOString(),
+      });
 
       // 限制历史记录数量
       if (testHistory.value.length > 10) {
-        testHistory.value = testHistory.value.slice(0, 10)
+        testHistory.value = testHistory.value.slice(0, 10);
       }
     } else {
-      alert('测试失败: ' + data.error)
+      alert("测试失败: " + data.error);
     }
   } catch (error: any) {
-    alert('测试失败: ' + error.message)
+    alert("测试失败: " + error.message);
   } finally {
-    testing.value = false
+    testing.value = false;
   }
 }
 
 function loadHistoryRecord(record: TestRecord) {
-  testQuery.value = record.query
-  testResults.value = record.results
-  lastResponseTime.value = record.responseTime
+  testQuery.value = record.query;
+  testResults.value = record.results;
+  lastResponseTime.value = record.responseTime;
 }
 
 function clearHistory() {
-  if (confirm('确定要清空测试历史吗？')) {
-    testHistory.value = []
+  if (confirm("确定要清空测试历史吗？")) {
+    testHistory.value = [];
   }
 }
 
 function formatTime(timestamp: string): string {
-  const date = new Date(timestamp)
-  return date.toLocaleTimeString('zh-CN', {
-    hour: '2-digit',
-    minute: '2-digit'
-  })
+  const date = new Date(timestamp);
+  return date.toLocaleTimeString("zh-CN", {
+    hour: "2-digit",
+    minute: "2-digit",
+  });
 }
 </script>
 
@@ -356,7 +417,9 @@ function formatTime(timestamp: string): string {
 }
 
 @keyframes spin {
-  to { transform: rotate(360deg); }
+  to {
+    transform: rotate(360deg);
+  }
 }
 
 .test-options {

@@ -60,7 +60,11 @@
               <AlertCircle :size="32" />
               <p>Markdown 文件未生成</p>
             </div>
-            <div v-else class="markdown-display" v-html="renderMarkdown(markdownContent)"></div>
+            <div
+              v-else
+              class="markdown-display"
+              v-html="renderMarkdown(markdownContent)"
+            ></div>
           </div>
         </div>
       </div>
@@ -91,17 +95,24 @@
             <div class="chunk-header">
               <span class="chunk-index">#{{ index + 1 }}</span>
               <span v-if="chunk.pageReferences?.length" class="chunk-pages">
-                <FileText :size="12} />
-                页面: {{ chunk.pageReferences.join(', ') }}
+                <FileText :size="12" />
+                页面: {{ chunk.pageReferences.join(", ") }}
               </span>
               <span v-if="chunk.metadata?.chunkType" class="chunk-type">
                 {{ getTypeText(chunk.metadata.chunkType) }}
               </span>
             </div>
-            <div class="chunk-content" v-html="highlightPageReferences(chunk.content)"></div>
+            <div
+              class="chunk-content"
+              v-html="highlightPageReferences(chunk.content)"
+            ></div>
             <div v-if="chunk.metadata?.semanticTags?.length" class="chunk-tags">
               <Tag :size="12" />
-              <span v-for="tag in chunk.metadata.semanticTags" :key="tag" class="tag-item">
+              <span
+                v-for="tag in chunk.metadata.semanticTags"
+                :key="tag"
+                class="tag-item"
+              >
                 {{ tag }}
               </span>
             </div>
@@ -130,119 +141,136 @@
 </template>
 
 <script setup lang="ts">
-import { ref, computed, onMounted } from 'vue'
-import { FileText, FileCode, Grid, Code, Download, Copy, Loader, AlertCircle, Tag } from 'lucide-vue-next'
-import { marked } from 'marked'
-import { API_BASE } from '../config/api'
+import {
+    AlertCircle,
+    Code,
+    Copy,
+    Download,
+    FileCode,
+    FileText,
+    Grid,
+    Loader,
+    Tag,
+} from "lucide-vue-next";
+import { marked } from "marked";
+import { computed, onMounted, ref } from "vue";
+import { API_BASE } from "../config/api";
 
 interface Props {
-  documentId: string
+  documentId: string;
 }
 
-const props = defineProps<Props>()
+const props = defineProps<Props>();
 
-const document = ref<any>(null)
-const originalContent = ref('')
-const markdownContent = ref('')
-const chunks = ref<any[]>([])
-const loading = ref(true)
-const currentView = ref<'split' | 'chunks' | 'source'>('split')
-const chunkSearch = ref('')
+const document = ref<any>(null);
+const originalContent = ref("");
+const markdownContent = ref("");
+const chunks = ref<any[]>([]);
+const loading = ref(true);
+const currentView = ref<"split" | "chunks" | "source">("split");
+const chunkSearch = ref("");
 
 const viewModes = [
-  { value: 'split', label: '并排对比', icon: FileText },
-  { value: 'chunks', label: '分片列表', icon: Grid },
-  { value: 'source', label: 'Markdown 源码', icon: Code }
-]
+  { value: "split", label: "并排对比", icon: FileText },
+  { value: "chunks", label: "分片列表", icon: Grid },
+  { value: "source", label: "Markdown 源码", icon: Code },
+];
 
 const filteredChunks = computed(() => {
-  if (!chunkSearch.value) return chunks.value
-  const search = chunkSearch.value.toLowerCase()
-  return chunks.value.filter(chunk =>
-    chunk.content.toLowerCase().includes(search)
-  )
-})
+  if (!chunkSearch.value) return chunks.value;
+  const search = chunkSearch.value.toLowerCase();
+  return chunks.value.filter((chunk) =>
+    chunk.content.toLowerCase().includes(search),
+  );
+});
 
 onMounted(async () => {
-  await loadDocument()
-  await loadMarkdown()
-  await loadChunks()
-  loading.value = false
-})
+  await loadDocument();
+  await loadMarkdown();
+  await loadChunks();
+  loading.value = false;
+});
 
 async function loadDocument() {
   try {
-    const response = await fetch(`${API_BASE}/documents/${props.documentId}`)
-    const data = await response.json()
+    const response = await fetch(`${API_BASE}/documents/${props.documentId}`);
+    const data = await response.json();
     if (data.success) {
-      document.value = data.data
+      document.value = data.data;
     }
   } catch (error) {
-    console.error('加载文档失败:', error)
+    console.error("加载文档失败:", error);
   }
 }
 
 async function loadMarkdown() {
   try {
-    const response = await fetch(`${API_BASE}/documents/${props.documentId}/markdown`)
+    const response = await fetch(
+      `${API_BASE}/documents/${props.documentId}/markdown`,
+    );
     if (response.ok) {
-      markdownContent.value = await response.text()
+      markdownContent.value = await response.text();
     }
   } catch (error) {
-    console.error('加载 Markdown 失败:', error)
+    console.error("加载 Markdown 失败:", error);
   }
 }
 
 async function loadChunks() {
   try {
-    const response = await fetch(`${API_BASE}/documents/${props.documentId}/chunks`)
-    const data = await response.json()
+    const response = await fetch(
+      `${API_BASE}/documents/${props.documentId}/chunks`,
+    );
+    const data = await response.json();
     if (data.success) {
-      chunks.value = data.data.chunks || []
+      chunks.value = data.data.chunks || [];
     }
   } catch (error) {
-    console.error('加载分片失败:', error)
+    console.error("加载分片失败:", error);
   }
 }
 
 function renderMarkdown(content: string): string {
   try {
-    return marked.parse(content)
+    return marked.parse(content);
   } catch (error) {
-    return content
+    return content;
   }
 }
 
 function highlightPageReferences(content: string): string {
   // 高亮显示 [page:N] 标记
-  return content.replace(/\[page:(\d+)\]/g, '<span class="page-ref">[第$1页]</span>')
+  return content.replace(
+    /\[page:(\d+)\]/g,
+    '<span class="page-ref">[第$1页]</span>',
+  );
 }
 
 function getTypeText(type: string): string {
   const texts: Record<string, string> = {
-    text: '段落',
-    table: '表格',
-    list: '列表',
-    code: '代码',
-    header: '标题'
-  }
-  return texts[type] || type
+    text: "段落",
+    table: "表格",
+    list: "列表",
+    code: "代码",
+    header: "标题",
+  };
+  return texts[type] || type;
 }
 
 async function downloadOriginal() {
-  window.open(`${API_BASE}/documents/${props.documentId}/download`, '_blank')
+  window.open(`${API_BASE}/documents/${props.documentId}/download`, "_blank");
 }
 
 async function downloadMarkdown() {
-  window.open(`${API_BASE}/documents/${props.documentId}/markdown`, '_blank')
+  window.open(`${API_BASE}/documents/${props.documentId}/markdown`, "_blank");
 }
 
 async function copySource() {
   try {
-    await navigator.clipboard.writeText(markdownContent.value)
-    alert('已复制到剪贴板')
+    await navigator.clipboard.writeText(markdownContent.value);
+    alert("已复制到剪贴板");
   } catch (error) {
-    alert('复制失败')
+    alert("复制失败");
   }
 }
 </script>
@@ -269,7 +297,9 @@ async function copySource() {
 }
 
 @keyframes spin {
-  to { transform: rotate(360deg); }
+  to {
+    transform: rotate(360deg);
+  }
 }
 
 .preview-container {
@@ -591,7 +621,7 @@ async function copySource() {
 }
 
 .source-content code {
-  font-family: 'Courier New', monospace;
+  font-family: "Courier New", monospace;
   font-size: 0.8125rem;
   line-height: 1.6;
   color: var(--text-primary);

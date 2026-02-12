@@ -1,0 +1,53 @@
+version: "1.0"
+source: workflow
+variables:
+  timeout: 30000
+
+nodes:
+  # 输入节点
+  - id: input_1
+    type: input
+    label: 输入
+    position:
+      x: 100
+      y: 100
+    config:
+      parameters:
+        - name: text
+          type: string
+          description: 输入文本
+          required: true
+
+  # 转换节点
+  - id: transform_1
+    type: transform
+    label: 转大写
+    position:
+      x: 100
+      y: 250
+    config:
+      operation: custom
+      expression: "{{input_1}}"
+      description: 将文本转换为大写
+
+  # 输出节点
+  - id: output_1
+    type: output
+    label: 输出
+    position:
+      x: 100
+      y: 400
+    config:
+      returnType: object
+      returnDescription: 处理结果
+
+edges:
+  - id: edge_1
+    source: input_1
+    target: transform_1
+    type: data
+
+  - id: edge_2
+    source: transform_1
+    target: output_1
+    type: data

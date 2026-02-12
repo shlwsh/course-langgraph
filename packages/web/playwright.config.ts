@@ -19,6 +19,9 @@ export default defineConfig({
   // 并行执行
   workers: process.env.CI ? 1 : undefined,
 
+  // 遇到第一个失败就停止（用于调试）
+  maxFailures: process.env.CI ? undefined : 1,
+
   // 报告配置
   reporter: [["html", { outputFolder: "playwright-report" }], ["list"]],
 
@@ -52,11 +55,17 @@ export default defineConfig({
     // },
   ],
 
-  // 开发服务器配置
+  // 全局设置：在所有测试前检查服务
+  globalSetup: "./tests/e2e/global-setup.ts",
+
+  // 不再自动启动 Web 服务器（假设服务已经在运行）
+  // 如果需要自动启动，可以取消注释以下配置
+  /*
   webServer: {
     command: "bun run dev",
     url: "http://localhost:8911",
-    reuseExistingServer: !process.env.CI,
+    reuseExistingServer: true,
     timeout: 120 * 1000,
   },
+  */
 });

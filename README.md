@@ -102,6 +102,7 @@ my-langgraph-app/
 ## 🛠️ 快速上手
 
 ### 1. 环境准备
+
 确保已安装 [Bun](https://bun.sh/)。
 
 ### 2. 安装依赖
@@ -127,6 +128,7 @@ cp .env.example .env
 ```
 
 主要配置项：
+
 - `KNOWLEDGE_PORT=3100` - 知识库服务端口
 - `API_PORT=3000` - Agent 服务端口
 - `WEB_PORT=5173` - 前端服务端口
@@ -157,6 +159,7 @@ bun run dev
 ```
 
 这将同时启动:
+
 - 知识库服务 (8912端口)
 - 文件服务 (8914端口) ⭐ 新增
 - MCP Personnel 服务 (8913端口)
@@ -268,11 +271,11 @@ bun run dev
 
 - **数据库名称**: `personnel_db`
 - **核心模块**: 知识库、Agent、人员管理、系统管理
-- **核心表**: 
+- **核心表**:
   - 知识库: `knowledge_datasets`, `knowledge_documents`, `document_chunks`, `document_embeddings`, `page_index_entries`
   - Agent: `bun_agent_runs`, `bun_agent_checkpoints`, `bun_sessions`, `bun_messages`
   - 人员: `employees`, `departments`
-- **设计原则**: 
+- **设计原则**:
   - ⚠️ 表名不可随意变更，必须通过迁移脚本修改
   - 所有变更必须保证结构同步的冥等性
   - 使用 UUID 主键、外键约束、索引优化
@@ -283,6 +286,7 @@ bun run dev
 ---
 
 ### 2. 安装依赖
+
 ```bash
 bun install
 cd packages/agent-service && bun install
@@ -290,12 +294,15 @@ cd packages/web && bun install
 ```
 
 ### 3. 配置环境变量
+
 复制示例配置文件并修改：
+
 ```bash
 cp .env.example .env
 ```
 
 然后编辑 `.env` 文件，填入你的配置：
+
 ```env
 # 必需配置
 DASHSCOPE_API_KEY=your_api_key_here
@@ -308,16 +315,20 @@ DATABASE_URL=postgres://postgres:postgres@localhost:5432/personnel_db
 ```
 
 **注意**：
+
 - 项目使用统一的配置文件（根目录的 `.env`）
 - 所有模块都会自动加载此配置
 - `.env` 文件已被 `.gitignore` 忽略，不会提交到版本控制
 - 可参考 `.env.example` 查看完整配置选项
 
 ### 4. 启动项目
+
 ```bash
 bun run dev
 ```
+
 该命令将使用 `concurrently` 同时启动：
+
 1. **Agent 服务 (Port 3000)**：包含 Agent 决策大脑
 2. **Web 界面 (Port 5173)**：可视化聊天前端
 3. **MCP 服务 (Port 3001)**：人员信息后台
@@ -325,6 +336,7 @@ bun run dev
 > **注**：API 启动时会自动检测 `db-tool` 的可用性以及 `mcp-server-personnel` 的网络连通性。如果依赖服务未就绪，系统会进行重试探测，超时则安全退出。
 
 ### 5. TypeScript 开发环境（可选）
+
 如果使用 VSCode 进行开发，项目已配置完整的 TypeScript LSP 支持：
 
 ```bash
@@ -341,6 +353,7 @@ bun run typecheck
 详细信息请参考：[TypeScript LSP 快速开始](./docs/TYPESCRIPT_LSP_QUICKSTART.md)
 
 ### 6. 端口清理
+
 ```bash
 bun run clean
 ```
@@ -366,6 +379,7 @@ skills/my-skill/
 ```
 
 **SKILL.md 格式**：
+
 ```yaml
 ---
 name: "技能名称"
@@ -381,7 +395,6 @@ returns:
   type: 返回类型
   description: 返回值描述
 ---
-
 ## 功能说明
 ...
 ```
@@ -391,6 +404,7 @@ returns:
 ### Skill 可视化管理系统 ⭐ 新增
 
 **核心功能**：
+
 - ✅ **可视化管理界面**：列表查看、详情展示、搜索过滤
 - ✅ **双模式编辑**：文本编辑器（Monaco Editor）+ Workflow 可视化设计器（Vue Flow）
 - ✅ **AI 智能辅助**：AI 生成 Skill、AI 代码分析和改进建议
@@ -400,16 +414,19 @@ returns:
 - ✅ **测试功能**：参数表单自动生成、结果展示、测试历史
 
 **技术特性**：
+
 - 支持双 AI 提供商（DashScope + Ollama）
 - Workflow 与代码智能转换
 - 完整的错误处理和日志系统
 - 高性能缓存和优化策略
 
 **访问地址**：
+
 - 管理界面：http://localhost:8911/skills
 - API 端点：http://localhost:8910/api/skills
 
 **相关文档**：
+
 - [Skill 可视化管理系统 P1 完成报告](./docs/20260208/SKILL_VISUAL_MANAGEMENT_P1_COMPLETE.md)
 - [AI 服务集成文档](./docs/20260208/AI_SERVICE_INTEGRATION.md)
 - [Workflow 设计器使用指南](./docs/20260208/WORKFLOW_DESIGNER_GUIDE.md)
@@ -419,6 +436,7 @@ returns:
 ## 🎯 API 端点
 
 ### 核心 API
+
 | 端点                    | 方法 | 说明           |
 | ----------------------- | ---- | -------------- |
 | `/api/chat`             | POST | 普通对话       |
@@ -429,6 +447,7 @@ returns:
 | `/monitor`              | GET  | 监控仪表盘页面 |
 
 ### 知识库 API ⭐ 新增
+
 | 端点                                    | 方法 | 说明           |
 | --------------------------------------- | ---- | -------------- |
 | `/api/knowledge/datasets`               | GET  | 获取知识库列表 |
@@ -439,23 +458,25 @@ returns:
 | `/api/knowledge/search/stream`          | POST | 流式搜索 (SSE) |
 
 ### 文件服务 API ⭐ 新增
-| 端点                          | 方法   | 说明                   |
-| ----------------------------- | ------ | ---------------------- |
-| `/files`                      | POST   | 上传文件               |
-| `/files/:id`                  | GET    | 下载文件               |
-| `/files/:id`                  | DELETE | 删除文件（软删除/硬删除）|
-| `/files/:id/metadata`         | GET    | 获取文件元数据         |
-| `/files/:id/content`          | GET    | 读取文本内容           |
-| `/files/search`               | GET    | 搜索文件               |
-| `/files/:id/index`            | POST   | 构建 PageIndex         |
-| `/files/:id/structure`        | GET    | 获取文档结构           |
-| `/health`                     | GET    | 健康检查               |
+
+| 端点                   | 方法   | 说明                      |
+| ---------------------- | ------ | ------------------------- |
+| `/files`               | POST   | 上传文件                  |
+| `/files/:id`           | GET    | 下载文件                  |
+| `/files/:id`           | DELETE | 删除文件（软删除/硬删除） |
+| `/files/:id/metadata`  | GET    | 获取文件元数据            |
+| `/files/:id/content`   | GET    | 读取文本内容              |
+| `/files/search`        | GET    | 搜索文件                  |
+| `/files/:id/index`     | POST   | 构建 PageIndex            |
+| `/files/:id/structure` | GET    | 获取文档结构              |
+| `/health`              | GET    | 健康检查                  |
 
 ---
 
 ## 📖 详细文档
 
 ### 核心系统
+
 - [配置管理指南](./docs/CONFIGURATION.md) - 环境变量配置说明
 - [版本管理规则](./docs/version-management-rules.md) - 项目版本号规范和管理流程
 - [版本管理快速参考](./docs/version-quick-reference.md) - 版本管理常用命令和API
@@ -464,30 +485,43 @@ returns:
 - [技术架构说明](./ARCHITECTURE.md)
 
 ### 文件服务 ⭐ 新增
+
 - [文件服务 README](./packages/file-service/README.md) - 文件服务概述和快速开始
 - [文件服务 API 文档](./packages/file-service/docs/API.md) - 完整 API 参考
 - [文件服务集成指南](./docs/FILE_SERVICE_INTEGRATION.md) - 集成方法和故障排查
 - [OCR 配置指南](./docs/OCR_SETUP_GUIDE.md) - Tesseract OCR 安装和配置
 
 ### TypeScript 开发 ⭐ 新增
+
 - [TypeScript LSP 快速开始](./docs/TYPESCRIPT_LSP_QUICKSTART.md) - 5分钟配置指南
 - [TypeScript LSP 完整指南](./docs/TYPESCRIPT_LSP_GUIDE.md) - 详细配置和故障排查
 - [TypeScript LSP 快速参考](./docs/TYPESCRIPT_LSP_QUICK_REF.md) - 快捷键和命令速查
 - [TypeScript LSP 使用指南](./docs/TYPESCRIPT_LSP_USAGE.md) - 日常使用技巧
 - [TypeScript LSP 配置报告](./docs/TYPESCRIPT_LSP_REPORT.md) - 完整配置报告
 
+### E2E 测试框架 ⭐ 新增
+
+- [E2E 测试快速开始](./packages/web/tests/e2e/README.md) - 测试框架快速上手
+- [服务管理指南](./packages/web/tests/e2e/docs/service-management-guide.md) - 服务检查、端口清理、问题排查
+- [测试执行指南](./packages/web/tests/e2e/docs/test-execution-guide.md) - 测试执行流程和配置说明
+- [技能管理测试指南](./packages/web/tests/e2e/docs/skill-management-test-guide.md) - 测试用例实现原理
+- [E2E 测试框架搭建报告](./docs/20260211/E2E测试框架搭建完成.md) - 完整实现报告
+
 ### 监控与工具
+
 - [监控与观测性指南](./docs/monitor-guide.md)
 - [Tools 外部工具库指南](./docs/tools-guide.md)
 - [Langfuse 监控集成设计](./docs/langfuse-integration-design.md)
 - [日志系统实现](./docs/log-system-implementation.md)
 
 ### Agent 与技能
+
 - [Skills 技能系统指南](./docs/skills-guide.md)
 - [流式输出与会话管理](./docs/streaming-and-session.md)
 - [Agent 状态图逻辑分析](./docs/agent-graph-analysis.md)
 
 ### 知识库模块 ⭐ 新增
+
 - [快速开始指南](./docs/KNOWLEDGE_QUICK_START.md) - 5分钟上手知识库
 - [完整功能报告](./docs/KNOWLEDGE_FINAL_REPORT.md) - 详细功能说明和开发总结
 - [扩展功能指南](./docs/KNOWLEDGE_EXTENSION_GUIDE.md) - PDF/DOCX/向量搜索等扩展功能实现
@@ -496,6 +530,7 @@ returns:
 - [任务清单](./docs/KNOWLEDGE_TASKS.md) - 已完成和待办任务
 
 ### 其他
+
 - [数据自动同步指南](./docs/DATA_SYNC_GUIDE.md)
 
 ---
@@ -513,6 +548,7 @@ bun run restore        # 恢复数据库 ⭐ 新增
 ```
 
 ### 数据库管理 ⭐ 新增
+
 ```bash
 # 备份数据库（自动清理旧备份）
 bun run backup
@@ -528,6 +564,7 @@ restore.bat            # Windows CMD
 ```
 
 **配置说明**：
+
 - 数据库连接信息从项目根目录的 `.env` 文件读取
 - 支持 `DATABASE_URL` 或单独的环境变量配置
 - 备份文件存储在 `database` 目录
@@ -536,12 +573,36 @@ restore.bat            # Windows CMD
 详细说明请参考 [数据库备份与恢复文档](./database/README.md)。
 
 ### TypeScript 开发命令 ⭐ 新增
+
 ```bash
 bun run verify:lsp     # 验证 TypeScript LSP 配置
 bun run lsp:summary    # 显示 LSP 配置总结
 bun run typecheck      # 检查所有包的类型错误
 bun run typecheck:api  # 仅检查 API 包
 bun run typecheck:web  # 仅检查 Web 包
+```
+
+### E2E 测试命令 ⭐ 新增
+
+```bash
+# 测试环境验证
+cd packages/web
+bun run test:verify-setup    # 验证测试环境配置
+bun run test:check-services  # 检查所有服务状态
+
+# 运行测试
+bun run test:e2e             # 标准模式运行所有测试
+bun run test:e2e:ui          # UI 模式（推荐，可视化调试）
+bun run test:e2e:debug       # 调试模式（逐步执行）
+bun run test:e2e:report      # 查看测试报告
+
+# 运行特定测试
+bun run test:e2e tests/e2e/skill-editor.spec.ts           # 技能编辑器测试
+bun run test:e2e tests/e2e/skill-management.spec.ts       # 技能管理测试
+bun run test:e2e tests/e2e/skill-editor-workflow.spec.ts  # 工作流编辑器测试
+
+# 端口清理（如遇端口占用）
+bun run test:cleanup-ports   # 清理所有测试服务端口
 ```
 
 ---
@@ -551,6 +612,7 @@ bun run typecheck:web  # 仅检查 Web 包
 **当前版本**: 10.20260126.001
 
 版本号格式: `主版本.日期.序号`
+
 - 主版本: 10 (固定)
 - 日期: YYYYMMDD 格式
 - 序号: 001-999 (同日递增)
@@ -568,7 +630,7 @@ bun run typecheck:web  # 仅检查 Web 包
 - ✅ **多格式文档支持**: TXT, Markdown, JSON, PDF, DOCX
 - ✅ **智能文档解析**: 集成 Kreuzberg 智能提取文档内容和结构 ⭐ 新增
 - ✅ **OCR 文字识别**: 支持 Tesseract OCR，处理扫描版 PDF 和图片文档 ⭐ 新增
-- ✅ **智能文档分块**: 考虑段落边界和文档结构的智能分块算法  
+- ✅ **智能文档分块**: 考虑段落边界和文档结构的智能分块算法
 - ✅ **二阶段检索架构**: 混合召回 + Reranker 精排，医疗级精度
 - ✅ **查询预处理优化**: 规范化、扩展、实体识别、拼写纠错，精度提升 20-30% ⭐ 新增
 - ✅ **混合搜索引擎**: 向量搜索 (40%) + 关键词搜索 (30%) + PageIndex (30%)
@@ -636,6 +698,7 @@ curl -X POST http://localhost:3000/api/knowledge/datasets \
 ### 🎯 使用示例
 
 **创建知识库**:
+
 ```bash
 curl -X POST http://localhost:3000/api/knowledge/datasets \
   -H "Content-Type: application/json" \
@@ -647,12 +710,14 @@ curl -X POST http://localhost:3000/api/knowledge/datasets \
 ```
 
 **上传文档**:
+
 ```bash
 curl -X POST http://localhost:3000/api/knowledge/datasets/{datasetId}/documents \
   -F "files=@document.md"
 ```
 
 **搜索文档**:
+
 ```bash
 curl -X POST http://localhost:3000/api/knowledge/search \
   -H "Content-Type: application/json" \
@@ -679,6 +744,7 @@ curl -X POST http://localhost:3000/api/knowledge/search \
 知识库检索系统采用业界领先的三阶段处理架构:
 
 #### 第零阶段：查询预处理 ⭐ 新增
+
 1. **规范化** - 停用词过滤、词干化、大小写规范化
 2. **拼写检查** - 自动检测和纠正拼写错误
 3. **实体识别** - 识别日期、时间、人名、地名、专业术语等
@@ -686,17 +752,20 @@ curl -X POST http://localhost:3000/api/knowledge/search \
 5. **查询改写** - 质量评估 + 意图识别 + LLM 智能改写
 
 #### 第一阶段：混合召回
+
 1. **向量搜索** - bge-m3 (Ollama), LanceDB, 余弦相似度
 2. **关键词搜索** - PostgreSQL ts_rank, TF-IDF 算法
 3. **PageIndex 搜索** - 结构化内容 + 语义标签加权
 4. **扩展查询召回** - 使用预处理生成的扩展查询进行多路召回 ⭐ 新增
 
 #### 第二阶段：深度重排序
+
 - **模型**: bge-reranker-v2-m3 (Ollama 本地部署)
 - **精度提升**: +25-35%
 - **响应时间**: 1-2s (50个候选并行评分)
 
 #### 配置示例
+
 ```bash
 # Embedding 配置
 EMBEDDING_PROVIDER=ollama

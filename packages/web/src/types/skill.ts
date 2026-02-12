@@ -88,6 +88,12 @@ export interface SkillDetail {
     path: string;
     content: string;
   }>;
+  workflowFile?: {
+    name: string;
+    path: string;
+    content: string;
+    exists: boolean;
+  };
   examples: string[];
   hasExamples: boolean;
   createdAt?: string;
@@ -181,4 +187,9 @@ export interface UpdateSkillParams {
     content: string;
     action: "create" | "update" | "delete";
   }[];
+  workflowFile?: {
+    action: "create" | "update" | "delete";
+    content?: string;
+    filename?: string;
+  };
 }
