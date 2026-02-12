@@ -1,0 +1,30 @@
+version: "1.0"
+source: workflow
+variables: {}
+nodes:
+  - id: input_1
+    type: input
+    label: 输入
+    position:
+      x: 100
+      y: 100
+    config:
+      parameters:
+        - name: input
+          type: string
+          description: 输入参数
+          required: true
+  - id: output_1
+    type: output
+    label: 输出
+    position:
+      x: 100
+      y: 300
+    config:
+      returnType: object
+      returnDescription: 处理结果
+edges:
+  - id: edge_1
+    source: input_1
+    target: output_1
+    type: data

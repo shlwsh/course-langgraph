@@ -1,11 +1,14 @@
 <template>
-  <div ref="editorContainer" class="monaco-editor-container"></div>
+  <div
+    ref="editorContainer"
+    class="monaco-editor-wrapper"
+    :style="{ height: `${height}px` }"
+  ></div>
 </template>
 
 <script setup lang="ts">
-import { onMounted, onBeforeUnmount, ref, watch } from 'vue';
-import loader from '@monaco-editor/loader';
-import type * as Monaco from 'monaco-editor';
+import * as monaco from "monaco-editor";
+import { onMounted, onUnmounted, ref, watch } from "vue";
 
 /**
  * 组件属性
@@ -13,182 +16,157 @@ import type * as Monaco from 'monaco-editor';
 interface Props {
   modelValue: string;
   language?: string;
-  theme?: 'vs' | 'vs-dark' | 'hc-black';
+  height?: number;
   readonly?: boolean;
-  options?: Monaco.editor.IStandaloneEditorConstructionOptions;
+  theme?: "vs-dark" | "vs-light";
 }
 
 const props = withDefaults(defineProps<Props>(), {
-  language: 'typescript',
-  theme: 'vs-dark',
+  language: "javascript",
+  height: 200,
   readonly: false,
-  options: () => ({})
+  theme: "vs-dark",
 });
 
 /**
  * 组件事件
  */
 interface Emits {
-  (e: 'update:modelValue', value: string): void;
-  (e: 'change', value: string): void;
-  (e: 'save'): void;
+  (e: "update:modelValue", value: string): void;
+  (e: "change", value: string): void;
 }
 
 const emit = defineEmits<Emits>();
 
-// 引用
+/**
+ * 编辑器容器引用
+ */
 const editorContainer = ref<HTMLElement | null>(null);
-let editor: Monaco.editor.IStandaloneCodeEditor | null = null;
-let monaco: typeof Monaco | null = null;
+
+/**
+ * 编辑器实例
+ */
+let editorInstance: monaco.editor.IStandaloneCodeEditor | null = null;
+
+/**
+ * 是否正在程序设置内容
+ */
+let isSettingContent = false;
 
 /**
  * 初始化编辑器
  */
-async function initEditor() {
+function initEditor() {
   if (!editorContainer.value) return;
 
-  try {
-    // 加载 Monaco Editor
-    monaco = await loader.init();
+  // 创建编辑器实例
+  editorInstance = monaco.editor.create(editorContainer.value, {
+    value: props.modelValue,
+    language: props.language,
+    theme: props.theme,
+    automaticLayout: true,
+    minimap: { enabled: false },
+    fontSize: 13,
+    lineNumbers: "on",
+    scrollBeyondLastLine: false,
+    wordWrap: "on",
+    tabSize: 2,
+    readOnly: props.readonly,
+    // 禁用需要 Web Worker 的功能
+    codeLens: false,
+  });
 
-    // 创建编辑器实例
-    editor = monaco.editor.create(editorContainer.value, {
-      value: props.modelValue,
-      language: props.language,
-      theme: props.theme,
-      readOnly: props.readonly,
-      automaticLayout: true,
-      minimap: { enabled: true },
-      fontSize: 14,
-      lineNumbers: 'on',
-      scrollBeyondLastLine: false,
-      wordWrap: 'on',
-      tabSize: 2,
-      insertSpaces: true,
-      ...props.options
-    });
+  // 监听内容变化
+  editorInstance.onDidChangeModelContent(() => {
+    if (isSettingContent || !editorInstance) return;
 
-    // 监听内容变化
-    editor.onDidChangeModelContent(() => {
-      if (editor) {
-        const value = editor.getValue();
-        emit('update:modelValue', value);
-        emit('change', value);
-      }
-    });
-
-    // 监听保存快捷键 (Ctrl+S / Cmd+S)
-    editor.addCommand(monaco.KeyMod.CtrlCmd | monaco.KeyCode.KeyS, () => {
-      emit('save');
-    });
-  } catch (error) {
-    console.error('Monaco Editor 初始化失败:', error);
-  }
+    const value = editorInstance.getValue();
+    emit("update:modelValue", value);
+    emit("change", value);
+  });
 }
 
 /**
  * 监听 modelValue 变化
  */
-watch(() => props.modelValue, (newValue) => {
-  if (editor && editor.getValue() !== newValue) {
-    editor.setValue(newValue);
-  }
-});
+watch(
+  () => props.modelValue,
+  (newValue) => {
+    if (!editorInstance) return;
+
+    const currentValue = editorInstance.getValue();
+    if (newValue !== currentValue) {
+      isSettingContent = true;
+      editorInstance.setValue(newValue);
+      setTimeout(() => {
+        isSettingContent = false;
+      }, 100);
+    }
+  },
+);
 
 /**
  * 监听语言变化
  */
-watch(() => props.language, (newLanguage) => {
-  if (editor && monaco) {
-    const model = editor.getModel();
+watch(
+  () => props.language,
+  (newLanguage) => {
+    if (!editorInstance) return;
+
+    const model = editorInstance.getModel();
     if (model) {
       monaco.editor.setModelLanguage(model, newLanguage);
     }
-  }
-});
+  },
+);
 
 /**
  * 监听主题变化
  */
-watch(() => props.theme, (newTheme) => {
-  if (monaco) {
-    monaco.editor.setTheme(newTheme);
-  }
-});
+watch(
+  () => props.theme,
+  (newTheme) => {
+    if (editorInstance) {
+      monaco.editor.setTheme(newTheme);
+    }
+  },
+);
 
 /**
  * 监听只读状态变化
  */
-watch(() => props.readonly, (newReadonly) => {
-  if (editor) {
-    editor.updateOptions({ readOnly: newReadonly });
-  }
-});
+watch(
+  () => props.readonly,
+  (newReadonly) => {
+    if (editorInstance) {
+      editorInstance.updateOptions({ readOnly: newReadonly });
+    }
+  },
+);
 
 /**
- * 暴露方法给父组件
+ * 组件挂载
  */
-defineExpose({
-  /**
-   * 获取编辑器实例
-   */
-  getEditor: () => editor,
-  
-  /**
-   * 获取 Monaco 实例
-   */
-  getMonaco: () => monaco,
-  
-  /**
-   * 设置值
-   */
-  setValue: (value: string) => {
-    if (editor) {
-      editor.setValue(value);
-    }
-  },
-  
-  /**
-   * 获取值
-   */
-  getValue: () => {
-    return editor?.getValue() || '';
-  },
-  
-  /**
-   * 聚焦编辑器
-   */
-  focus: () => {
-    editor?.focus();
-  },
-  
-  /**
-   * 格式化文档
-   */
-  format: async () => {
-    if (editor) {
-      await editor.getAction('editor.action.formatDocument')?.run();
-    }
-  }
-});
-
 onMounted(() => {
   initEditor();
 });
 
-onBeforeUnmount(() => {
-  // 销毁编辑器实例
-  if (editor) {
-    editor.dispose();
-    editor = null;
+/**
+ * 组件卸载
+ */
+onUnmounted(() => {
+  if (editorInstance) {
+    editorInstance.dispose();
+    editorInstance = null;
   }
 });
 </script>
 
 <style scoped>
-.monaco-editor-container {
+.monaco-editor-wrapper {
   width: 100%;
-  height: 100%;
-  min-height: 400px;
+  border: 1px solid #dcdfe6;
+  border-radius: 4px;
+  overflow: hidden;
 }
 </style>

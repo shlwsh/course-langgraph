@@ -2,7 +2,8 @@
   "permissions": {
     "allow": [
       "Bash(grep:*)",
-      "Bash(wc:*)"
+      "Bash(wc:*)",
+      "Bash(git -C /e/work/trae/claudecode/bun-langgraph log --oneline cluster-dev -10)"
     ]
   }
 }

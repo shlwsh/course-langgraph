@@ -3,6 +3,7 @@ import {
     Activity,
     Box,
     Database,
+    GitBranch,
     Heart,
     MessageSquare,
     Search,
@@ -76,6 +77,7 @@ const resolveIcon = (iconName?: string) => {
   if (iconName === "Search") return Search;
   if (iconName === "Database") return Database;
   if (iconName === "Heart") return Heart;
+  if (iconName === "GitBranch") return GitBranch;
   return Box;
 };
 </script>

@@ -141,6 +141,42 @@ export interface ParallelNodeConfig {
 }
 
 /**
+ * Skill 节点配置
+ */
+export interface SkillNodeConfig {
+  /** 技能 ID */
+  skillId: string;
+  /** 技能参数 */
+  parameters: Record<string, any>;
+  /** 超时时间（毫秒） */
+  timeout?: number;
+  /** 错误处理策略 */
+  errorHandling?: 'continue' | 'stop' | 'retry';
+}
+
+/**
+ * Script 节点配置
+ */
+export interface ScriptNodeConfig {
+  /** 脚本语言 */
+  language: 'javascript' | 'typescript';
+  /** 脚本代码 */
+  code: string;
+}
+
+/**
+ * Database 节点配置
+ */
+export interface DatabaseNodeConfig {
+  /** 数据库连接标识 */
+  connection: string;
+  /** SQL 查询 */
+  query: string;
+  /** 查询参数 */
+  parameters?: any[];
+}
+
+/**
  * 节点配置联合类型
  */
 export type NodeConfig =
@@ -150,7 +186,10 @@ export type NodeConfig =
   | TransformNodeConfig
   | ApiNodeConfig
   | LoopNodeConfig
-  | ParallelNodeConfig;
+  | ParallelNodeConfig
+  | SkillNodeConfig
+  | ScriptNodeConfig
+  | DatabaseNodeConfig;
 
 /**
  * 工作流 DSL 节点
@@ -159,7 +198,7 @@ export interface WorkflowDSLNode {
   /** 节点唯一标识 */
   id: string;
   /** 节点类型 */
-  type: 'input' | 'output' | 'condition' | 'transform' | 'api' | 'loop' | 'parallel';
+  type: 'input' | 'output' | 'condition' | 'transform' | 'api' | 'loop' | 'parallel' | 'skill' | 'script' | 'database';
   /** 节点显示标签 */
   label: string;
   /** 节点在画布上的位置 */

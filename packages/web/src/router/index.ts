@@ -71,6 +71,12 @@ const routes = [
     meta: { title: "技能详情", icon: "Box" },
   },
   {
+    path: "/workflow-editor",
+    name: "WorkflowEditor",
+    component: () => import("../views/WorkflowEditorPage.vue"),
+    meta: { title: "工作流编辑器", icon: "Workflow" },
+  },
+  {
     path: "/logs",
     component: () => import("../views/TraceLogs.vue"),
     meta: { title: "日志追踪", icon: "Activity" },

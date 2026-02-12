@@ -15,25 +15,76 @@ export interface ParseResult {
   success: boolean;
   data?: WorkflowDSL;
   errors?: FormatError[];
+  warnings?: FormatError[];
+}
+
+/**
+ * 所有合法的节点类型（与后端 NodeType 对齐）
+ */
+const validNodeTypes = [
+  "input",
+  "output",
+  "condition",
+  "transform",
+  "api",
+  "loop",
+  "parallel",
+  "skill",
+  "script",
+  "database",
+];
+
+/**
+ * 根据节点类型返回默认 config
+ */
+function getDefaultNodeConfig(type: string): Record<string, any> {
+  switch (type) {
+    case "input":
+      return { parameters: [] };
+    case "output":
+      return { returnType: "object", returnDescription: "" };
+    case "condition":
+      return { expression: "" };
+    case "transform":
+      return { operation: "custom", expression: "" };
+    case "api":
+      return { url: "", method: "GET" };
+    case "loop":
+      return { iterator: "item", source: "" };
+    case "parallel":
+      return { errorStrategy: "all" };
+    case "skill":
+      return { skillId: "", parameters: {} };
+    case "script":
+      return { language: "typescript", code: "" };
+    case "database":
+      return { connection: "", query: "" };
+    default:
+      return {};
+  }
 }
 
 /**
  * 从独立 .yaml 工作流文件的 YAML 内容中解析 WorkflowDSL
  *
  * @param yamlContent - .yaml 工作流文件的 YAML 内容
- * @returns 解析结果，包含数据或错误信息
+ * @returns 解析结果，包含数据或错误信息以及警告
  */
 export function parseWorkflowDSL(yamlContent: string): ParseResult {
   const errors: FormatError[] = [];
+  const warnings: FormatError[] = [];
 
   try {
-    // 1. 移除可能存在的 YAML frontmatter 标记（--- 开头和结尾）
+    // 1. 移除可能存在的 YAML frontmatter 标记
+    // 只去除首行独立的 ---，保留文档内部的 --- 分隔符
     let content = yamlContent.trim();
-    if (content.startsWith("---")) {
-      content = content.substring(3);
+    if (/^---\s*(\r?\n|$)/.test(content)) {
+      // 首行是独立的 ---（后面跟换行或结束），剥离它
+      content = content.replace(/^---\s*\r?\n/, "");
     }
-    if (content.endsWith("---")) {
-      content = content.substring(0, content.length - 3);
+    // 去除末尾独立的 --- 标记
+    if (/\r?\n---\s*$/.test(content)) {
+      content = content.replace(/\r?\n---\s*$/, "");
     }
     content = content.trim();
 
@@ -48,7 +99,7 @@ export function parseWorkflowDSL(yamlContent: string): ParseResult {
         line: yamlError.mark?.line,
         column: yamlError.mark?.column,
       });
-      return { success: false, errors };
+      return { success: false, errors, warnings };
     }
 
     // 3. 验证解析结果
@@ -57,27 +108,34 @@ export function parseWorkflowDSL(yamlContent: string): ParseResult {
         type: "structure",
         message: "YAML 内容不是有效的对象",
       });
-      return { success: false, errors };
+      return { success: false, errors, warnings };
     }
 
     console.log(
       "[parseWorkflowDSL] 解析的工作流对象字段:",
       Object.keys(parsed),
     );
+    console.log(
+      "[parseWorkflowDSL] 完整的解析对象:",
+      JSON.stringify(parsed, null, 2),
+    );
 
     // 4. 验证必填字段（独立 .yaml 工作流文件格式）
+    // version 和 source 缺失时自动补默认值，转为 warning
     if (!parsed.version) {
-      errors.push({
+      warnings.push({
         type: "structure",
-        message: "缺少必填字段: version",
+        message: '缺少 version 字段，已自动设为 "1.0"',
       });
+      parsed.version = "1.0";
     }
 
     if (!parsed.source) {
-      errors.push({
+      warnings.push({
         type: "structure",
-        message: "缺少必填字段: source",
+        message: '缺少 source 字段，已自动设为 "imported"',
       });
+      parsed.source = "imported";
     }
 
     if (!Array.isArray(parsed.nodes)) {
@@ -88,25 +146,36 @@ export function parseWorkflowDSL(yamlContent: string): ParseResult {
     }
 
     if (!Array.isArray(parsed.edges)) {
-      errors.push({
-        type: "structure",
-        message: "edges 字段必须是数组",
-      });
+      // edges 缺失时自动补空数组
+      if (parsed.edges === undefined || parsed.edges === null) {
+        warnings.push({
+          type: "structure",
+          message: "缺少 edges 字段，已自动设为空数组",
+        });
+        parsed.edges = [];
+      } else {
+        errors.push({
+          type: "structure",
+          message: "edges 字段必须是数组",
+        });
+      }
     }
 
     if (errors.length > 0) {
-      return { success: false, errors };
+      return { success: false, errors, warnings };
     }
 
-    // 5. 验证节点
+    // 5. 验证并修复节点
     const nodeIds = new Set<string>();
     for (let i = 0; i < parsed.nodes.length; i++) {
       const node = parsed.nodes[i];
-      const nodeErrors = validateNode(node, i);
+      const { errors: nodeErrors, warnings: nodeWarnings } = validateAndFixNode(
+        node,
+        i,
+      );
 
-      if (nodeErrors.length > 0) {
-        errors.push(...nodeErrors);
-      }
+      errors.push(...nodeErrors);
+      warnings.push(...nodeWarnings);
 
       // 检查节点 ID 唯一性
       if (node.id) {
@@ -121,18 +190,22 @@ export function parseWorkflowDSL(yamlContent: string): ParseResult {
       }
     }
 
-    // 6. 验证连接
+    // 6. 验证并修复连接
     for (let i = 0; i < parsed.edges.length; i++) {
       const edge = parsed.edges[i];
-      const edgeErrors = validateEdge(edge, i, nodeIds);
+      const { errors: edgeErrors, warnings: edgeWarnings } = validateAndFixEdge(
+        edge,
+        i,
+        nodeIds,
+      );
 
-      if (edgeErrors.length > 0) {
-        errors.push(...edgeErrors);
-      }
+      errors.push(...edgeErrors);
+      warnings.push(...edgeWarnings);
     }
 
+    // errors 中有阻断性错误时返回失败
     if (errors.length > 0) {
-      return { success: false, errors };
+      return { success: false, errors, warnings };
     }
 
     // 7. 构建 WorkflowDSL 对象
@@ -145,137 +218,148 @@ export function parseWorkflowDSL(yamlContent: string): ParseResult {
     };
 
     console.log("[parseWorkflowDSL] 解析成功");
-    return { success: true, data: dsl };
+    return { success: true, data: dsl, warnings };
   } catch (error: any) {
     errors.push({
       type: "syntax",
       message: `解析失败: ${error.message}`,
     });
-    return { success: false, errors };
+    return { success: false, errors, warnings };
   }
 }
 
 /**
- * 验证节点
+ * 验证并修复节点（容错）
+ * 对缺失的非关键字段自动补全默认值并产生 warning，而非 error
  */
-function validateNode(node: any, index: number): FormatError[] {
+function validateAndFixNode(
+  node: any,
+  index: number,
+): { errors: FormatError[]; warnings: FormatError[] } {
   const errors: FormatError[] = [];
+  const warnings: FormatError[] = [];
   const prefix = `节点 [${index}]`;
 
-  // 验证必填字段
+  // id 是真正必填的
   if (!node.id) {
     errors.push({
       type: "structure",
       message: `${prefix}: 缺少必填字段 id`,
     });
+    return { errors, warnings };
   }
 
+  // type 是真正必填的
   if (!node.type) {
     errors.push({
       type: "structure",
       message: `${prefix}: 缺少必填字段 type`,
       nodeId: node.id,
     });
-  } else {
-    // 验证节点类型
-    const validTypes = [
-      "input",
-      "output",
-      "condition",
-      "transform",
-      "api",
-      "loop",
-      "parallel",
-    ];
-    if (!validTypes.includes(node.type)) {
-      errors.push({
-        type: "structure",
-        message: `${prefix}: 无效的节点类型 "${node.type}"`,
-        nodeId: node.id,
-      });
-    }
+    return { errors, warnings };
   }
 
-  if (!node.label) {
+  // 验证节点类型
+  if (!validNodeTypes.includes(node.type)) {
     errors.push({
       type: "structure",
-      message: `${prefix}: 缺少必填字段 label`,
+      message: `${prefix}: 无效的节点类型 "${node.type}"，支持的类型: ${validNodeTypes.join(", ")}`,
+      nodeId: node.id,
+    });
+    return { errors, warnings };
+  }
+
+  // label 缺失时自动生成
+  if (!node.label) {
+    node.label = `${node.type}_${node.id}`;
+    warnings.push({
+      type: "structure",
+      message: `${prefix}: 缺少 label 字段，已自动生成为 "${node.label}"`,
       nodeId: node.id,
     });
   }
 
+  // position 缺失时自动生成默认位置（基于索引自动布局）
   if (!node.position || typeof node.position !== "object") {
-    errors.push({
+    const col = index % 3;
+    const row = Math.floor(index / 3);
+    node.position = { x: 100 + col * 250, y: 100 + row * 200 };
+    warnings.push({
       type: "structure",
-      message: `${prefix}: 缺少或无效的 position 字段`,
+      message: `${prefix}: 缺少 position 字段，已自动生成默认位置`,
       nodeId: node.id,
     });
   } else {
     if (typeof node.position.x !== "number") {
-      errors.push({
+      node.position.x = 100 + (index % 3) * 250;
+      warnings.push({
         type: "structure",
-        message: `${prefix}: position.x 必须是数字`,
+        message: `${prefix}: position.x 不是数字，已自动修正`,
         nodeId: node.id,
       });
     }
     if (typeof node.position.y !== "number") {
-      errors.push({
+      node.position.y = 100 + Math.floor(index / 3) * 200;
+      warnings.push({
         type: "structure",
-        message: `${prefix}: position.y 必须是数字`,
+        message: `${prefix}: position.y 不是数字，已自动修正`,
         nodeId: node.id,
       });
     }
   }
 
+  // config 缺失时提供类型对应的空默认值
   if (!node.config || typeof node.config !== "object") {
-    errors.push({
+    node.config = getDefaultNodeConfig(node.type);
+    warnings.push({
       type: "structure",
-      message: `${prefix}: 缺少或无效的 config 字段`,
+      message: `${prefix}: 缺少 config 字段，已自动补充默认配置`,
       nodeId: node.id,
     });
   } else {
-    // 根据节点类型验证 config
-    const configErrors = validateNodeConfig(node.type, node.config, node.id);
-    errors.push(...configErrors);
+    // 根据节点类型验证 config，降级为 warning
+    const configWarnings = validateNodeConfig(node.type, node.config, node.id);
+    warnings.push(...configWarnings);
   }
 
-  return errors;
+  return { errors, warnings };
 }
 
 /**
- * 验证节点配置
+ * 验证节点配置（所有缺失字段降级为 warning，不阻断解析）
  */
 function validateNodeConfig(
   type: string,
   config: any,
   nodeId: string,
 ): FormatError[] {
-  const errors: FormatError[] = [];
+  const warnings: FormatError[] = [];
   const prefix = `节点 ${nodeId} 的配置`;
 
   switch (type) {
     case "input":
       if (!Array.isArray(config.parameters)) {
-        errors.push({
+        warnings.push({
           type: "config",
-          message: `${prefix}: parameters 必须是数组`,
+          message: `${prefix}: parameters 应为数组，已自动设为空数组`,
           nodeId,
         });
+        config.parameters = [];
       }
       break;
 
     case "output":
       if (!config.returnType) {
-        errors.push({
+        warnings.push({
           type: "config",
-          message: `${prefix}: 缺少必填字段 returnType`,
+          message: `${prefix}: 缺少 returnType 字段`,
           nodeId,
         });
       }
       if (!config.returnDescription) {
-        errors.push({
+        warnings.push({
           type: "config",
-          message: `${prefix}: 缺少必填字段 returnDescription`,
+          message: `${prefix}: 缺少 returnDescription 字段`,
           nodeId,
         });
       }
@@ -283,9 +367,9 @@ function validateNodeConfig(
 
     case "condition":
       if (!config.expression) {
-        errors.push({
+        warnings.push({
           type: "config",
-          message: `${prefix}: 缺少必填字段 expression`,
+          message: `${prefix}: 缺少 expression 字段`,
           nodeId,
         });
       }
@@ -293,15 +377,15 @@ function validateNodeConfig(
 
     case "transform":
       if (!config.operation) {
-        errors.push({
+        warnings.push({
           type: "config",
-          message: `${prefix}: 缺少必填字段 operation`,
+          message: `${prefix}: 缺少 operation 字段`,
           nodeId,
         });
       } else {
         const validOperations = ["map", "filter", "reduce", "custom"];
         if (!validOperations.includes(config.operation)) {
-          errors.push({
+          warnings.push({
             type: "config",
             message: `${prefix}: 无效的 operation "${config.operation}"`,
             nodeId,
@@ -309,9 +393,9 @@ function validateNodeConfig(
         }
       }
       if (!config.expression) {
-        errors.push({
+        warnings.push({
           type: "config",
-          message: `${prefix}: 缺少必填字段 expression`,
+          message: `${prefix}: 缺少 expression 字段`,
           nodeId,
         });
       }
@@ -319,22 +403,22 @@ function validateNodeConfig(
 
     case "api":
       if (!config.url) {
-        errors.push({
+        warnings.push({
           type: "config",
-          message: `${prefix}: 缺少必填字段 url`,
+          message: `${prefix}: 缺少 url 字段`,
           nodeId,
         });
       }
       if (!config.method) {
-        errors.push({
+        warnings.push({
           type: "config",
-          message: `${prefix}: 缺少必填字段 method`,
+          message: `${prefix}: 缺少 method 字段`,
           nodeId,
         });
       } else {
         const validMethods = ["GET", "POST", "PUT", "DELETE", "PATCH"];
         if (!validMethods.includes(config.method)) {
-          errors.push({
+          warnings.push({
             type: "config",
             message: `${prefix}: 无效的 method "${config.method}"`,
             nodeId,
@@ -345,16 +429,16 @@ function validateNodeConfig(
 
     case "loop":
       if (!config.iterator) {
-        errors.push({
+        warnings.push({
           type: "config",
-          message: `${prefix}: 缺少必填字段 iterator`,
+          message: `${prefix}: 缺少 iterator 字段`,
           nodeId,
         });
       }
       if (!config.source) {
-        errors.push({
+        warnings.push({
           type: "config",
-          message: `${prefix}: 缺少必填字段 source`,
+          message: `${prefix}: 缺少 source 字段`,
           nodeId,
         });
       }
@@ -362,15 +446,15 @@ function validateNodeConfig(
 
     case "parallel":
       if (!config.errorStrategy) {
-        errors.push({
+        warnings.push({
           type: "config",
-          message: `${prefix}: 缺少必填字段 errorStrategy`,
+          message: `${prefix}: 缺少 errorStrategy 字段`,
           nodeId,
         });
       } else {
         const validStrategies = ["all", "allSettled", "race"];
         if (!validStrategies.includes(config.errorStrategy)) {
-          errors.push({
+          warnings.push({
             type: "config",
             message: `${prefix}: 无效的 errorStrategy "${config.errorStrategy}"`,
             nodeId,
@@ -378,30 +462,54 @@ function validateNodeConfig(
         }
       }
       break;
+
+    case "skill":
+      if (!config.skillId) {
+        warnings.push({
+          type: "config",
+          message: `${prefix}: 缺少 skillId 字段`,
+          nodeId,
+        });
+      }
+      break;
+
+    case "script":
+      if (!config.code) {
+        warnings.push({
+          type: "config",
+          message: `${prefix}: 缺少 code 字段`,
+          nodeId,
+        });
+      }
+      break;
+
+    case "database":
+      if (!config.query) {
+        warnings.push({
+          type: "config",
+          message: `${prefix}: 缺少 query 字段`,
+          nodeId,
+        });
+      }
+      break;
   }
 
-  return errors;
+  return warnings;
 }
 
 /**
- * 验证连接
+ * 验证并修复连接（容错）
  */
-function validateEdge(
+function validateAndFixEdge(
   edge: any,
   index: number,
   nodeIds: Set<string>,
-): FormatError[] {
+): { errors: FormatError[]; warnings: FormatError[] } {
   const errors: FormatError[] = [];
+  const warnings: FormatError[] = [];
   const prefix = `连接 [${index}]`;
 
-  // 验证必填字段
-  if (!edge.id) {
-    errors.push({
-      type: "structure",
-      message: `${prefix}: 缺少必填字段 id`,
-    });
-  }
-
+  // source 和 target 是真正必填的
   if (!edge.source) {
     errors.push({
       type: "structure",
@@ -426,5 +534,18 @@ function validateEdge(
     });
   }
 
-  return errors;
+  // id 缺失时自动生成
+  if (!edge.id) {
+    if (edge.source && edge.target) {
+      edge.id = `edge_${edge.source}_${edge.target}`;
+    } else {
+      edge.id = `edge_${index}`;
+    }
+    warnings.push({
+      type: "structure",
+      message: `${prefix}: 缺少 id 字段，已自动生成为 "${edge.id}"`,
+    });
+  }
+
+  return { errors, warnings };
 }
