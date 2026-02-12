@@ -373,41 +373,43 @@ skills.get("/:id", async (c) => {
       | { name: string; path: string; content: string; exists: boolean }
       | undefined;
 
-    // 从 metadata 中检查 workflowFile 引用
+    // 优先从 metadata 中检查 workflowFile 引用
+    let workflowFileName = "workflow.yaml"; // 默认文件名
     const workflowFileMatch = skill.metadata.workflowFile;
     if (workflowFileMatch) {
-      const workflowFileName =
+      workflowFileName =
         typeof workflowFileMatch === "string"
           ? workflowFileMatch
-          : "workflow.wf";
-      const workflowFilePath = path.join(skill.path, workflowFileName);
+          : "workflow.yaml";
+    }
 
-      if (fs.existsSync(workflowFilePath)) {
-        try {
-          const workflowContent = fs.readFileSync(workflowFilePath, "utf-8");
-          workflowFile = {
-            name: workflowFileName,
-            path: workflowFileName,
-            content: workflowContent,
-            exists: true,
-          };
-          logger.debug("工作流文件加载成功", {
-            skillId: skill.id,
-            workflowFile: workflowFileName,
-          });
-        } catch (error: any) {
-          logger.warn("读取工作流文件失败", {
-            skillId: skill.id,
-            workflowFile: workflowFileName,
-            error: error.message,
-          });
-        }
-      } else {
-        logger.warn("工作流文件不存在", {
+    // 检查工作流文件是否存在
+    const workflowFilePath = path.join(skill.path, workflowFileName);
+    if (fs.existsSync(workflowFilePath)) {
+      try {
+        const workflowContent = fs.readFileSync(workflowFilePath, "utf-8");
+        workflowFile = {
+          name: workflowFileName,
+          path: workflowFileName,
+          content: workflowContent,
+          exists: true,
+        };
+        logger.debug("工作流文件加载成功", {
           skillId: skill.id,
           workflowFile: workflowFileName,
         });
+      } catch (error: any) {
+        logger.warn("读取工作流文件失败", {
+          skillId: skill.id,
+          workflowFile: workflowFileName,
+          error: error.message,
+        });
       }
+    } else {
+      logger.debug("工作流文件不存在", {
+        skillId: skill.id,
+        workflowFile: workflowFileName,
+      });
     }
 
     logger.debug("文件加载完成", {
@@ -706,13 +708,7 @@ skills.put("/:id", async (c) => {
   try {
     const skillId = c.req.param("id");
     const body = await c.req.json();
-    const {
-      metadata: metadataStr,
-      content,
-      script,
-      files,
-      workflowFile,
-    } = body;
+    let { metadata: metadataStr, content, script, files, workflowFile } = body;
 
     logger.info("开始更新技能信息", {
       skillId,
@@ -824,7 +820,7 @@ skills.put("/:id", async (c) => {
       // 7. 处理工作流文件
       if (workflowFile) {
         const { action, content: wfContent, filename } = workflowFile;
-        const workflowFileName = filename || "workflow.wf";
+        const workflowFileName = filename || "workflow.yaml";
         const workflowFilePath = path.join(skillPath, workflowFileName);
 
         logger.debug("处理工作流文件", {
@@ -833,8 +829,11 @@ skills.put("/:id", async (c) => {
         });
 
         // 验证文件名格式
-        if (!workflowFileName.endsWith(".wf")) {
-          throw new Error("工作流文件必须以 .wf 结尾");
+        if (
+          !workflowFileName.endsWith(".yaml") &&
+          !workflowFileName.endsWith(".yml")
+        ) {
+          throw new Error("工作流文件必须以 .yaml 或 .yml 结尾");
         }
 
         // 验证文件大小（< 1MB）
@@ -858,7 +857,7 @@ skills.put("/:id", async (c) => {
             action,
           });
 
-          // 如果是创建操作，需要在 SKILL.md 的 metadata 中添加 workflowFile 引用
+          // 如果是创建操作,需要在 SKILL.md 的 metadata 中添加 workflowFile 引用
           if (action === "create" && metadataStr) {
             // 检查 metadata 中是否已有 workflowFile 引用
             if (!metadataStr.includes("workflowFile:")) {
@@ -866,7 +865,7 @@ skills.put("/:id", async (c) => {
                 metadataStr.trim() + `\nworkflowFile: ${workflowFileName}`;
 
               // 重新生成 SKILL.md 内容
-              const updatedSkillMd = `---\n${metadataStr}\n---\n\n${contentStr}`;
+              const updatedSkillMd = `---\n${metadataStr}\n---\n\n${content}`;
               fs.writeFileSync(skillMdPath, updatedSkillMd, "utf-8");
 
               logger.info("已在 SKILL.md 中添加 workflowFile 引用", {
@@ -891,7 +890,7 @@ skills.put("/:id", async (c) => {
                 .join("\n");
 
               // 重新生成 SKILL.md 内容
-              const updatedSkillMd = `---\n${metadataStr}\n---\n\n${contentStr}`;
+              const updatedSkillMd = `---\n${metadataStr}\n---\n\n${content}`;
               fs.writeFileSync(skillMdPath, updatedSkillMd, "utf-8");
 
               logger.info("已从 SKILL.md 中移除 workflowFile 引用", {

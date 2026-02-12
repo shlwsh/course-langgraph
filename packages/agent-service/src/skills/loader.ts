@@ -191,7 +191,7 @@ export async function loadFullSkill(skillId: string): Promise<Skill | null> {
 
     if (workflowFileRef) {
       const workflowFileName =
-        typeof workflowFileRef === "string" ? workflowFileRef : "workflow.wf";
+        typeof workflowFileRef === "string" ? workflowFileRef : "workflow.yaml";
       const workflowFilePath = path.join(skillPath, workflowFileName);
 
       if (fs.existsSync(workflowFilePath)) {

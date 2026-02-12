@@ -1,9 +1,9 @@
----
+﻿---
 name: 工作流测试
 description: 测试工作流文件支持功能
 version: 1.0.0
 author: System
-workflowFile: workflow.wf
+workflowFile: workflow.yaml
 ---
 
 # 工作流测试技能

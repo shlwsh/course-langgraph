@@ -1,23 +1,12 @@
 /**
  * Workflow DSL 解析器
  *
- * 负责将 YAML frontmatter 中的 workflow 字段解析为 WorkflowDSL 对象，
- * 并提供 DSL 与 WorkflowData 之间的双向转换功能。
+ * 负责将独立 .yaml 工作流文件的 YAML 内容解析为 WorkflowDSL 对象。
+ * 注意：不再需要 WorkflowData 格式，统一使用 WorkflowDSL。
  */
 
 import * as yaml from "js-yaml";
-import type {
-    WorkflowData,
-    WorkflowEdge,
-    WorkflowNode,
-} from "../types/workflow";
-import type {
-    FormatError,
-    WorkflowDSL,
-    WorkflowDSLEdge,
-    WorkflowDSLNode,
-    WorkflowSource,
-} from "../types/workflow-dsl";
+import type { FormatError, WorkflowDSL } from "../types/workflow-dsl";
 
 /**
  * 解析结果
@@ -29,16 +18,16 @@ export interface ParseResult {
 }
 
 /**
- * 从 YAML frontmatter 文本中提取并解析 WorkflowDSL
+ * 从独立 .yaml 工作流文件的 YAML 内容中解析 WorkflowDSL
  *
- * @param yamlContent - YAML frontmatter 文本（包含 --- 标记）
+ * @param yamlContent - .yaml 工作流文件的 YAML 内容
  * @returns 解析结果，包含数据或错误信息
  */
 export function parseWorkflowDSL(yamlContent: string): ParseResult {
   const errors: FormatError[] = [];
 
   try {
-    // 1. 移除 YAML frontmatter 标记（--- 开头和结尾）
+    // 1. 移除可能存在的 YAML frontmatter 标记（--- 开头和结尾）
     let content = yamlContent.trim();
     if (content.startsWith("---")) {
       content = content.substring(3);
@@ -46,6 +35,7 @@ export function parseWorkflowDSL(yamlContent: string): ParseResult {
     if (content.endsWith("---")) {
       content = content.substring(0, content.length - 3);
     }
+    content = content.trim();
 
     // 2. 解析 YAML
     let parsed: any;
@@ -61,7 +51,7 @@ export function parseWorkflowDSL(yamlContent: string): ParseResult {
       return { success: false, errors };
     }
 
-    // 3. 检查是否包含 workflow 字段
+    // 3. 验证解析结果
     if (!parsed || typeof parsed !== "object") {
       errors.push({
         type: "structure",
@@ -70,74 +60,34 @@ export function parseWorkflowDSL(yamlContent: string): ParseResult {
       return { success: false, errors };
     }
 
-    if (!parsed.workflow) {
-      // 没有 workflow 字段不算错误，返回成功但无数据
-      console.log("[parseWorkflowDSL] 未找到 workflow 字段");
-      return { success: true, data: undefined };
-    }
-
-    let workflowData = parsed.workflow;
-    console.log("[parseWorkflowDSL] workflow 字段类型:", typeof workflowData);
-
-    // 4. 如果 workflow 是字符串（使用了 | 或 > 语法），需要再次解析
-    if (typeof workflowData === "string") {
-      console.log("[parseWorkflowDSL] workflow 是字符串，尝试解析为对象");
-      try {
-        workflowData = yaml.load(workflowData);
-        console.log("[parseWorkflowDSL] workflow 字符串解析成功");
-      } catch (yamlError: any) {
-        console.error("[parseWorkflowDSL] workflow 字符串解析失败:", yamlError);
-        errors.push({
-          type: "syntax",
-          message: `workflow 字段 YAML 语法错误: ${yamlError.message}`,
-          line: yamlError.mark?.line,
-          column: yamlError.mark?.column,
-        });
-        return { success: false, errors };
-      }
-    }
-
-    // 5. 验证 workflow 结构
-    if (typeof workflowData !== "object") {
-      console.error(
-        "[parseWorkflowDSL] workflow 不是对象:",
-        typeof workflowData,
-      );
-      errors.push({
-        type: "structure",
-        message: "workflow 字段必须是对象",
-      });
-      return { success: false, errors };
-    }
-
     console.log(
-      "[parseWorkflowDSL] workflow 对象字段:",
-      Object.keys(workflowData),
+      "[parseWorkflowDSL] 解析的工作流对象字段:",
+      Object.keys(parsed),
     );
 
-    // 5. 验证必填字段
-    if (!workflowData.version) {
+    // 4. 验证必填字段（独立 .yaml 工作流文件格式）
+    if (!parsed.version) {
       errors.push({
         type: "structure",
         message: "缺少必填字段: version",
       });
     }
 
-    if (!workflowData.source) {
+    if (!parsed.source) {
       errors.push({
         type: "structure",
         message: "缺少必填字段: source",
       });
     }
 
-    if (!Array.isArray(workflowData.nodes)) {
+    if (!Array.isArray(parsed.nodes)) {
       errors.push({
         type: "structure",
         message: "nodes 字段必须是数组",
       });
     }
 
-    if (!Array.isArray(workflowData.edges)) {
+    if (!Array.isArray(parsed.edges)) {
       errors.push({
         type: "structure",
         message: "edges 字段必须是数组",
@@ -148,10 +98,10 @@ export function parseWorkflowDSL(yamlContent: string): ParseResult {
       return { success: false, errors };
     }
 
-    // 6. 验证节点
+    // 5. 验证节点
     const nodeIds = new Set<string>();
-    for (let i = 0; i < workflowData.nodes.length; i++) {
-      const node = workflowData.nodes[i];
+    for (let i = 0; i < parsed.nodes.length; i++) {
+      const node = parsed.nodes[i];
       const nodeErrors = validateNode(node, i);
 
       if (nodeErrors.length > 0) {
@@ -171,9 +121,9 @@ export function parseWorkflowDSL(yamlContent: string): ParseResult {
       }
     }
 
-    // 7. 验证连接
-    for (let i = 0; i < workflowData.edges.length; i++) {
-      const edge = workflowData.edges[i];
+    // 6. 验证连接
+    for (let i = 0; i < parsed.edges.length; i++) {
+      const edge = parsed.edges[i];
       const edgeErrors = validateEdge(edge, i, nodeIds);
 
       if (edgeErrors.length > 0) {
@@ -185,15 +135,16 @@ export function parseWorkflowDSL(yamlContent: string): ParseResult {
       return { success: false, errors };
     }
 
-    // 8. 构建 WorkflowDSL 对象
+    // 7. 构建 WorkflowDSL 对象
     const dsl: WorkflowDSL = {
-      version: workflowData.version,
-      source: workflowData.source,
-      variables: workflowData.variables || {},
-      nodes: workflowData.nodes,
-      edges: workflowData.edges,
+      version: parsed.version,
+      source: parsed.source,
+      variables: parsed.variables || {},
+      nodes: parsed.nodes,
+      edges: parsed.edges,
     };
 
+    console.log("[parseWorkflowDSL] 解析成功");
     return { success: true, data: dsl };
   } catch (error: any) {
     errors.push({
@@ -476,80 +427,4 @@ function validateEdge(
   }
 
   return errors;
-}
-
-/**
- * 将 WorkflowDSL 转换为 WorkflowData 格式（兼容 Vue Flow）
- *
- * @param dsl - WorkflowDSL 对象
- * @returns WorkflowData 对象
- */
-export function dslToWorkflowData(dsl: WorkflowDSL): WorkflowData {
-  const nodes: WorkflowNode[] = dsl.nodes.map((dslNode) => ({
-    id: dslNode.id,
-    type: dslNode.type,
-    position: dslNode.position,
-    data: {
-      label: dslNode.label,
-      config: dslNode.config,
-    },
-  }));
-
-  const edges: WorkflowEdge[] = dsl.edges.map((dslEdge) => ({
-    id: dslEdge.id,
-    source: dslEdge.source,
-    target: dslEdge.target,
-    sourceHandle: dslEdge.sourceHandle,
-    targetHandle: dslEdge.targetHandle,
-    type: dslEdge.type,
-    label: dslEdge.label,
-  }));
-
-  return {
-    nodes,
-    edges,
-    variables: dsl.variables,
-    metadata: {
-      version: dsl.version,
-      description: "",
-    },
-  };
-}
-
-/**
- * 将 WorkflowData 转换为 WorkflowDSL 格式
- *
- * @param data - WorkflowData 对象
- * @param source - 数据来源标记（默认为 'workflow'）
- * @returns WorkflowDSL 对象
- */
-export function workflowDataToDSL(
-  data: WorkflowData,
-  source: WorkflowSource = "workflow",
-): WorkflowDSL {
-  const nodes: WorkflowDSLNode[] = data.nodes.map((node) => ({
-    id: node.id,
-    type: node.type,
-    label: node.data.label,
-    position: node.position,
-    config: node.data.config,
-  }));
-
-  const edges: WorkflowDSLEdge[] = data.edges.map((edge) => ({
-    id: edge.id,
-    source: edge.source,
-    target: edge.target,
-    sourceHandle: edge.sourceHandle,
-    targetHandle: edge.targetHandle,
-    type: edge.type,
-    label: edge.label,
-  }));
-
-  return {
-    version: "1.0",
-    source,
-    variables: data.variables || {},
-    nodes,
-    edges,
-  };
 }

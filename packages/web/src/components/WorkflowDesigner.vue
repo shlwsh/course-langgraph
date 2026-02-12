@@ -63,7 +63,7 @@
         </div>
       </div>
       <VueFlow
-        v-else
+        v-else-if="isFlowReady && nodes.length > 0"
         v-model:nodes="nodes"
         v-model:edges="edges"
         :default-viewport="defaultViewport"
@@ -75,11 +75,15 @@
         @edge-click="onEdgeClick"
         @connect="onConnect"
         class="workflow-canvas"
+        :key="workflowKey"
       >
         <Background pattern-color="#aaa" :gap="16" />
         <Controls />
         <MiniMap />
       </VueFlow>
+      <div v-else class="workflow-empty">
+        <p>工作流为空</p>
+      </div>
 
       <!-- 节点配置面板 -->
       <el-drawer
@@ -134,33 +138,33 @@ import { MiniMap } from "@vue-flow/minimap";
 import "@vue-flow/minimap/dist/style.css";
 import { ElMessage, ElMessageBox } from "element-plus";
 import {
-    Code,
-    Delete,
-    Download,
-    GitBranch,
-    Maximize,
-    Network,
-    Plus,
-    Redo,
-    Repeat,
-    Split,
-    Undo,
-    Upload,
-    ZoomIn,
-    ZoomOut,
+  Code,
+  Delete,
+  Download,
+  GitBranch,
+  Maximize,
+  Network,
+  Plus,
+  Redo,
+  Repeat,
+  Split,
+  Undo,
+  Upload,
+  ZoomIn,
+  ZoomOut,
 } from "lucide-vue-next";
 import { computed, nextTick, ref, watch } from "vue";
 import type {
-    PortDefinition,
-    WorkflowData,
-    WorkflowEdge,
-    WorkflowNode,
+  PortDefinition,
+  WorkflowEdge,
+  WorkflowNode,
 } from "../types/workflow";
+import type { WorkflowDSL } from "../types/workflow-dsl";
+import { getViewport, saveViewport } from "../utils/mode-switcher";
 import {
-    validateConnection,
-    validateWorkflow,
+  validateConnection,
+  validateWorkflow,
 } from "../utils/workflow-validator";
-import { saveViewport, getViewport } from "../utils/mode-switcher";
 import ApiNodeConfig from "./workflow-nodes/ApiNodeConfig.vue";
 import ConditionNodeConfig from "./workflow-nodes/ConditionNodeConfig.vue";
 import InputNodeConfig from "./workflow-nodes/InputNodeConfig.vue";
@@ -173,7 +177,7 @@ import TransformNodeConfig from "./workflow-nodes/TransformNodeConfig.vue";
  * 组件属性
  */
 interface Props {
-  workflow?: WorkflowData;
+  workflow?: WorkflowDSL;
   readonly?: boolean;
   skillId?: string; // 添加 skillId 属性用于保存/恢复视口状态
 }
@@ -186,7 +190,7 @@ const props = withDefaults(defineProps<Props>(), {
  * 组件事件
  */
 interface Emits {
-  (e: "save", workflow: WorkflowData): void;
+  (e: "save", workflow: WorkflowDSL): void;
 }
 
 const emit = defineEmits<Emits>();
@@ -275,6 +279,8 @@ const selectedEdge = ref<WorkflowEdge | null>(null);
 const clipboard = ref<WorkflowNode | null>(null);
 const isInitializing = ref(false); // 初始化状态
 const initializationError = ref<string | null>(null); // 初始化错误
+const workflowKey = ref(0); // 用于强制重新渲染 VueFlow
+const isFlowReady = ref(false); // VueFlow 是否准备好渲染
 
 /**
  * 默认视口状态
@@ -310,9 +316,9 @@ function logError(message: string, error?: any) {
 }
 
 /**
- * 验证节点数据
+ * 验证节点数据（DSL 格式）
  */
-function validateNodeData(node: WorkflowNode): {
+function validateNodeData(node: any): {
   valid: boolean;
   errors: string[];
 } {
@@ -325,6 +331,9 @@ function validateNodeData(node: WorkflowNode): {
   if (!node.type) {
     errors.push(`节点 ${node.id} 缺少类型`);
   }
+  if (!node.label) {
+    errors.push(`节点 ${node.id} 缺少标签`);
+  }
   if (!node.position) {
     errors.push(`节点 ${node.id} 缺少位置信息`);
   } else {
@@ -335,8 +344,8 @@ function validateNodeData(node: WorkflowNode): {
       errors.push(`节点 ${node.id} 位置信息格式错误`);
     }
   }
-  if (!node.data) {
-    errors.push(`节点 ${node.id} 缺少数据`);
+  if (!node.config) {
+    errors.push(`节点 ${node.id} 缺少配置`);
   }
 
   return {
@@ -346,10 +355,10 @@ function validateNodeData(node: WorkflowNode): {
 }
 
 /**
- * 验证边数据
+ * 验证边数据（DSL 格式）
  */
 function validateEdgeData(
-  edge: WorkflowEdge,
+  edge: any,
   nodeIds: Set<string>,
 ): { valid: boolean; errors: string[] } {
   const errors: string[] = [];
@@ -376,13 +385,13 @@ function validateEdgeData(
 }
 
 /**
- * 验证工作流数据
+ * 验证工作流数据（DSL 格式）
  */
-function validateWorkflowData(workflow: WorkflowData): {
+function validateWorkflowDSL(workflow: WorkflowDSL): {
   valid: boolean;
   errors: string[];
 } {
-  logInfo("开始验证工作流数据", {
+  logInfo("开始验证工作流 DSL 数据", {
     nodesCount: workflow.nodes?.length || 0,
     edgesCount: workflow.edges?.length || 0,
   });
@@ -393,6 +402,14 @@ function validateWorkflowData(workflow: WorkflowData): {
   if (!workflow) {
     errors.push("工作流数据为空");
     return { valid: false, errors };
+  }
+
+  if (!workflow.version) {
+    errors.push("缺少 version 字段");
+  }
+
+  if (!workflow.source) {
+    errors.push("缺少 source 字段");
   }
 
   if (!Array.isArray(workflow.nodes)) {
@@ -409,7 +426,7 @@ function validateWorkflowData(workflow: WorkflowData): {
   const nodeIds = new Set<string>();
   const duplicateIds = new Set<string>();
 
-  workflow.nodes.forEach((node, index) => {
+  workflow.nodes.forEach((node: any, index: number) => {
     const validation = validateNodeData(node);
     if (!validation.valid) {
       errors.push(`节点 ${index}: ${validation.errors.join(", ")}`);
@@ -424,7 +441,7 @@ function validateWorkflowData(workflow: WorkflowData): {
   });
 
   // 验证边
-  workflow.edges.forEach((edge, index) => {
+  workflow.edges.forEach((edge: any, index: number) => {
     const validation = validateEdgeData(edge, nodeIds);
     if (!validation.valid) {
       errors.push(`边 ${index}: ${validation.errors.join(", ")}`);
@@ -434,12 +451,12 @@ function validateWorkflowData(workflow: WorkflowData): {
   const valid = errors.length === 0;
 
   if (valid) {
-    logInfo("工作流数据验证通过", {
+    logInfo("工作流 DSL 数据验证通过", {
       nodesCount: workflow.nodes.length,
       edgesCount: workflow.edges.length,
     });
   } else {
-    logError("工作流数据验证失败", { errors });
+    logError("工作流 DSL 数据验证失败", { errors });
   }
 
   return { valid, errors };
@@ -460,7 +477,7 @@ const canRedo = computed(() => historyIndex.value < history.value.length - 1);
 let isInternalUpdate = false;
 
 /**
- * 初始化 Workflow
+ * 初始化 Workflow（DSL 格式）
  */
 watch(
   () => props.workflow,
@@ -470,7 +487,9 @@ watch(
       return;
     }
 
-    logInfo("开始从 props 初始化 workflow", {
+    logInfo("开始从 props 初始化 workflow DSL", {
+      version: newWorkflow.version,
+      source: newWorkflow.source,
       nodesCount: newWorkflow.nodes?.length || 0,
       edgesCount: newWorkflow.edges?.length || 0,
     });
@@ -478,23 +497,20 @@ watch(
     // 设置初始化状态
     isInitializing.value = true;
     initializationError.value = null;
+    isFlowReady.value = false;
 
     try {
-      // 验证工作流数据
-      const validation = validateWorkflowData(newWorkflow);
+      // 验证工作流 DSL 数据
+      const validation = validateWorkflowDSL(newWorkflow);
       if (!validation.valid) {
         const errorMsg = validation.errors.join("; ");
-        logError("工作流数据验证失败", { errors: validation.errors });
-        initializationError.value = errorMsg;
+        logError("工作流 DSL 数据验证失败", { errors: validation.errors });
 
-        // 即使验证失败，也尝试加载（可能只是警告）
-        if (
-          validation.errors.some(
-            (e) => e.includes("缺少") || e.includes("格式错误"),
-          )
-        ) {
-          ElMessage.warning(`工作流数据存在问题: ${errorMsg}`);
-        }
+        // 显示验证错误，但继续尝试加载有效的部分
+        ElMessage.warning({
+          message: `工作流数据存在问题，将跳过无效的节点和边: ${errorMsg}`,
+          duration: 5000,
+        });
       }
 
       // 设置标记，表示这是内部更新
@@ -508,21 +524,56 @@ watch(
       // 使用 nextTick 确保 DOM 更新完成
       await nextTick();
 
-      // 先加载节点
-      logInfo("开始加载节点", { count: newWorkflow.nodes.length });
-      const validNodes = newWorkflow.nodes.filter((node) => {
+      // 转换 DSL 节点为 VueFlow 节点格式，跳过无效节点
+      logInfo("开始转换并加载节点", { count: newWorkflow.nodes.length });
+      const validNodes: any[] = [];
+      const skippedNodes: string[] = [];
+
+      for (const node of newWorkflow.nodes) {
         const nodeValidation = validateNodeData(node);
         if (!nodeValidation.valid) {
-          logWarn(`跳过无效节点 ${node.id}`, { errors: nodeValidation.errors });
-          return false;
+          logWarn(`跳过无效节点 ${node.id}`, {
+            errors: nodeValidation.errors,
+          });
+          skippedNodes.push(`${node.id}: ${nodeValidation.errors.join(", ")}`);
+          continue;
         }
-        return true;
-      });
+
+        try {
+          validNodes.push({
+            id: node.id,
+            type: node.type,
+            position: node.position,
+            data: {
+              label: node.label,
+              config: node.config || {},
+              inputs: getDefaultInputs(node.type),
+              outputs: getDefaultOutputs(node.type),
+            },
+          });
+        } catch (error: any) {
+          logError(`节点 ${node.id} 转换失败`, error);
+          skippedNodes.push(`${node.id}: 转换失败 - ${error.message}`);
+        }
+      }
+
+      // 显示跳过的节点信息
+      if (skippedNodes.length > 0) {
+        logWarn("跳过了无效节点", {
+          count: skippedNodes.length,
+          nodes: skippedNodes,
+        });
+        ElMessage.warning({
+          message: `跳过了 ${skippedNodes.length} 个无效节点`,
+          duration: 3000,
+        });
+      }
 
       nodes.value = validNodes as any;
       logInfo("节点加载完成", {
         total: newWorkflow.nodes.length,
         loaded: validNodes.length,
+        skipped: skippedNodes.length,
       });
 
       // 等待节点渲染完成
@@ -531,34 +582,122 @@ watch(
       // 再加载边，确保节点已经存在
       logInfo("开始加载边", { count: newWorkflow.edges.length });
       const nodeIds = new Set(validNodes.map((n) => n.id));
-      const validEdges = newWorkflow.edges.filter((edge) => {
+      const validEdges: any[] = [];
+      const skippedEdges: string[] = [];
+
+      // 先清空边，避免渲染旧数据
+      edges.value = [];
+      await nextTick();
+
+      for (const edge of newWorkflow.edges) {
+        // 确保边对象存在且有必要的属性
+        if (!edge || typeof edge !== "object") {
+          logWarn(`跳过无效边对象`, { edge });
+          skippedEdges.push(`无效边对象`);
+          continue;
+        }
+
+        // 验证边的 source 和 target 必须存在
+        if (!edge.source || !edge.target) {
+          logWarn(`边 ${edge.id || "未知"} 缺少 source 或 target`, { edge });
+          skippedEdges.push(`${edge.id || "未知"}: 缺少 source 或 target`);
+          continue;
+        }
+
         const edgeValidation = validateEdgeData(edge, nodeIds);
         if (!edgeValidation.valid) {
           logWarn(`跳过无效边 ${edge.id}`, { errors: edgeValidation.errors });
-          return false;
+          skippedEdges.push(`${edge.id}: ${edgeValidation.errors.join(", ")}`);
+          continue;
         }
-        return true;
+
+        try {
+          validEdges.push({
+            id: edge.id,
+            source: edge.source,
+            target: edge.target,
+            type: edge.type || "default",
+            label: edge.label || "",
+            animated: (edge as any).animated || false,
+            style: (edge as any).style || {},
+            data: (edge as any).data || {},
+          });
+        } catch (error: any) {
+          logError(`边 ${edge.id} 转换失败`, error);
+          skippedEdges.push(`${edge.id}: 转换失败 - ${error.message}`);
+        }
+      }
+
+      // 显示跳过的边信息
+      if (skippedEdges.length > 0) {
+        logWarn("跳过了无效边", {
+          count: skippedEdges.length,
+          edges: skippedEdges,
+        });
+        ElMessage.warning({
+          message: `跳过了 ${skippedEdges.length} 个无效边`,
+          duration: 3000,
+        });
+      }
+
+      logInfo("边数据转换完成", {
+        validEdges: validEdges.map((e) => ({
+          id: e.id,
+          source: e.source,
+          target: e.target,
+        })),
       });
 
-      edges.value = validEdges as any;
-      logInfo("边加载完成", {
-        total: newWorkflow.edges.length,
-        loaded: validEdges.length,
-      });
+      // 只有当有有效节点时才设置边数据
+      if (validNodes.length > 0 && validEdges.length > 0) {
+        edges.value = validEdges as any;
+        logInfo("边加载完成", {
+          total: newWorkflow.edges.length,
+          loaded: validEdges.length,
+          skipped: skippedEdges.length,
+        });
+      } else {
+        edges.value = [];
+        logInfo("没有有效边或节点，清空边数据");
+      }
+
+      // 等待边数据渲染完成
+      await nextTick();
 
       // 保存历史记录
       saveHistory();
-      logInfo("工作流初始化完成");
+      logInfo("工作流 DSL 初始化完成");
 
-      // 延迟重置标记和初始化状态
+      // 先重置内部更新标记
+      isInternalUpdate = false;
+
+      // 延迟重置初始化状态，确保 VueFlow 完全准备好
+      await nextTick();
+
+      // 更新 key 强制重新渲染 VueFlow
+      workflowKey.value++;
+
+      // 延迟设置 isFlowReady，确保数据完全准备好
       setTimeout(() => {
-        isInternalUpdate = false;
         isInitializing.value = false;
-      }, 500);
+        // 只有当节点准备好时才设置为 ready
+        if (nodes.value.length > 0) {
+          isFlowReady.value = true;
+          logInfo("VueFlow 准备就绪", {
+            nodesCount: nodes.value.length,
+            edgesCount: edges.value.length,
+          });
+        } else {
+          // 没有有效节点，显示空状态
+          logWarn("没有有效节点，显示空状态");
+        }
+        logInfo("工作流初始化状态已重置");
+      }, 200);
     } catch (error: any) {
-      logError("工作流初始化失败", error);
+      logError("工作流 DSL 初始化失败", error);
       initializationError.value = error.message;
       isInitializing.value = false;
+      isFlowReady.value = false;
       ElMessage.error(`工作流初始化失败: ${error.message}`);
     }
   },
@@ -632,7 +771,7 @@ function onDragOver(event: DragEvent) {
 }
 
 /**
- * 放置节点
+ * 放置节点（DSL 格式）
  */
 function onDrop(event: DragEvent) {
   if (!event.dataTransfer) {
@@ -662,8 +801,8 @@ function onDrop(event: DragEvent) {
 
     logInfo("计算节点位置", position);
 
-    // 创建新节点
-    const newNode: WorkflowNode = {
+    // 创建新节点（VueFlow 格式，包含 data 字段用于显示）
+    const newNode = {
       id: `node_${Date.now()}`,
       type: nodeTypeData.type,
       position,
@@ -675,8 +814,16 @@ function onDrop(event: DragEvent) {
       },
     };
 
-    // 验证新节点数据
-    const validation = validateNodeData(newNode);
+    // 验证新节点数据（使用 DSL 格式验证）
+    const dslNode = {
+      id: newNode.id,
+      type: newNode.type,
+      label: newNode.data.label,
+      position: newNode.position,
+      config: newNode.data.config,
+    };
+
+    const validation = validateNodeData(dslNode);
     if (!validation.valid) {
       logError("新节点数据验证失败", { errors: validation.errors });
       ElMessage.error(`节点创建失败: ${validation.errors.join(", ")}`);
@@ -885,7 +1032,7 @@ function deleteSelected() {
 }
 
 /**
- * 保存 Workflow
+ * 保存 Workflow（转换为 DSL 格式）
  */
 async function saveWorkflow() {
   // 验证 Workflow
@@ -915,14 +1062,38 @@ async function saveWorkflow() {
     }
   }
 
-  const workflow: WorkflowData = {
-    nodes: nodes.value as any as WorkflowNode[],
-    edges: edges.value as any as WorkflowEdge[],
-    metadata: {
-      version: "1.0",
-      description: "",
-    },
+  // 将 VueFlow 节点转换为 DSL 节点
+  const dslNodes = nodes.value.map((node: any) => ({
+    id: node.id,
+    type: node.type,
+    label: node.data.label,
+    position: node.position,
+    config: node.data.config,
+  }));
+
+  // 将 VueFlow 边转换为 DSL 边
+  const dslEdges = edges.value.map((edge: any) => ({
+    id: edge.id,
+    source: edge.source,
+    target: edge.target,
+    sourceHandle: edge.sourceHandle,
+    targetHandle: edge.targetHandle,
+    type: edge.type || "data",
+    label: edge.label,
+  }));
+
+  const workflow: WorkflowDSL = {
+    version: "1.0",
+    source: "workflow",
+    variables: {},
+    nodes: dslNodes,
+    edges: dslEdges,
   };
+
+  logInfo("保存工作流 DSL", {
+    nodesCount: dslNodes.length,
+    edgesCount: dslEdges.length,
+  });
 
   emit("save", workflow);
   ElMessage.success("Workflow 已保存");
@@ -1064,7 +1235,7 @@ function watchViewportChanges() {
         }
       }, 500); // 500ms 防抖
     },
-    { deep: true }
+    { deep: true },
   );
 }
 
@@ -1075,7 +1246,7 @@ import { onMounted, onUnmounted } from "vue";
 
 onMounted(() => {
   window.addEventListener("keydown", handleKeyDown);
-  
+
   // 监听视口变化并保存
   if (props.skillId) {
     watchViewportChanges();
@@ -1084,7 +1255,7 @@ onMounted(() => {
 
 onUnmounted(() => {
   window.removeEventListener("keydown", handleKeyDown);
-  
+
   // 清理视口保存定时器
   if (viewportSaveTimer) {
     clearTimeout(viewportSaveTimer);

@@ -14,7 +14,7 @@ skills/
     SKILL.md              # Skill 元数据和文档（必需）
     scripts/
       process.ts          # 脚本文件（脚本模式必需）
-    workflow.wf           # 工作流定义（工作流模式必需）
+    workflow.yaml         # 工作流定义（工作流模式必需）
     examples/
       example1.json       # 示例文件（可选）
 ```
@@ -26,7 +26,7 @@ skills/
 ### 2.2 可选文件
 
 - `scripts/process.ts`: 脚本模式的执行文件
-- `workflow.wf`: 工作流模式的定义文件
+- `workflow.yaml`: 工作流模式的定义文件
 - `examples/`: 示例文件目录
 
 ## 3. SKILL.md 格式
@@ -70,7 +70,7 @@ Skill 的详细说明文档。
 
 | 字段              | 类型   | 说明                                | 示例                  |
 | ----------------- | ------ | ----------------------------------- | --------------------- |
-| workflowFile      | string | 工作流文件路径（相对于 Skill 目录） | `workflow.wf`         |
+| workflowFile      | string | 工作流文件路径（相对于 Skill 目录） | `workflow.yaml`       |
 | tags              | array  | 标签列表                            | `["数据处理", "API"]` |
 | parameters        | object | 参数定义                            | 见下文                |
 | returnType        | string | 返回类型                            | `object`              |
@@ -164,7 +164,7 @@ function processText(text: string): string {
 在 SKILL.md 的 frontmatter 中添加：
 
 ```yaml
-workflowFile: workflow.wf
+workflowFile: workflow.yaml
 ```
 
 #### 4.2.3 工作流文件格式
@@ -191,7 +191,7 @@ workflowFile: workflow.wf
 ### 5.2 文件命名
 
 - SKILL.md: 固定名称
-- workflow.wf: 默认名称（可自定义）
+- workflow.yaml: 默认名称（可自定义）
 - scripts/process.ts: 固定路径和名称
 
 ## 6. 版本管理
@@ -317,7 +317,7 @@ name: data-pipeline
 description: 数据处理流水线
 version: 1.0.0
 author: 开发者
-workflowFile: workflow.wf
+workflowFile: workflow.yaml
 parameters:
   - name: data
     type: array
@@ -333,7 +333,7 @@ returnDescription: 处理结果统计
 
 ## 工作流说明
 
-工作流定义在 `workflow.wf` 文件中，包含以下节点：
+工作流定义在 `workflow.yaml` 文件中，包含以下节点：
 
 1. 输入节点：接收数据
 2. 验证节点：验证数据格式

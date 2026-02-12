@@ -1,6 +1,17 @@
 /**
  * Workflow 数据类型定义
+ *
+ * 注意：WorkflowData 已废弃，统一使用 WorkflowDSL
+ * 为了向后兼容，WorkflowData 现在是 WorkflowDSL 的别名
  */
+
+import type { WorkflowDSL } from "./workflow-dsl";
+
+/**
+ * Workflow 数据（已废弃，请使用 WorkflowDSL）
+ * @deprecated 使用 WorkflowDSL 替代
+ */
+export type WorkflowData = WorkflowDSL;
 
 /**
  * 端口定义
@@ -8,7 +19,7 @@
 export interface PortDefinition {
   id: string;
   name: string;
-  type: 'string' | 'number' | 'boolean' | 'object' | 'array' | 'any';
+  type: "string" | "number" | "boolean" | "object" | "array" | "any";
   required: boolean;
 }
 
@@ -16,7 +27,7 @@ export interface PortDefinition {
  * 参数 Schema 定义
  */
 export interface ParameterSchema {
-  type: 'object';
+  type: "object";
   properties: Record<string, PropertySchema>;
   required?: string[];
   uiSchema?: Record<string, UISchema>;
@@ -26,7 +37,7 @@ export interface ParameterSchema {
  * 属性 Schema
  */
 export interface PropertySchema {
-  type: 'string' | 'number' | 'integer' | 'boolean' | 'array' | 'object';
+  type: "string" | "number" | "integer" | "boolean" | "array" | "object";
   title?: string;
   description?: string;
   default?: any;
@@ -34,7 +45,7 @@ export interface PropertySchema {
   minLength?: number;
   maxLength?: number;
   pattern?: string;
-  format?: 'email' | 'uri' | 'date' | 'date-time' | 'uuid';
+  format?: "email" | "uri" | "date" | "date-time" | "uuid";
   // 数字类型的约束
   minimum?: number;
   maximum?: number;
@@ -58,12 +69,20 @@ export interface PropertySchema {
  * UI Schema
  */
 export interface UISchema {
-  'ui:widget'?: 'text' | 'textarea' | 'select' | 'radio' | 'checkbox' | 'date' | 'file' | 'password';
-  'ui:placeholder'?: string;
-  'ui:help'?: string;
-  'ui:disabled'?: boolean;
-  'ui:readonly'?: boolean;
-  'ui:options'?: {
+  "ui:widget"?:
+    | "text"
+    | "textarea"
+    | "select"
+    | "radio"
+    | "checkbox"
+    | "date"
+    | "file"
+    | "password";
+  "ui:placeholder"?: string;
+  "ui:help"?: string;
+  "ui:disabled"?: boolean;
+  "ui:readonly"?: boolean;
+  "ui:options"?: {
     label?: string;
     inline?: boolean;
     rows?: number;
@@ -71,7 +90,8 @@ export interface UISchema {
 }
 
 /**
- * 节点数据
+ * 节点数据（已废弃）
+ * @deprecated WorkflowDSL 节点直接包含 label 和 config
  */
 export interface WorkflowNodeData {
   label: string;
@@ -82,17 +102,26 @@ export interface WorkflowNodeData {
 }
 
 /**
- * Workflow 节点
+ * Workflow 节点（已废弃）
+ * @deprecated 使用 WorkflowDSLNode 替代
  */
 export interface WorkflowNode {
   id: string;
-  type: 'input' | 'output' | 'condition' | 'transform' | 'api' | 'loop' | 'parallel';
+  type:
+    | "input"
+    | "output"
+    | "condition"
+    | "transform"
+    | "api"
+    | "loop"
+    | "parallel";
   position: { x: number; y: number };
   data: WorkflowNodeData;
 }
 
 /**
- * Workflow 边
+ * Workflow 边（已废弃）
+ * @deprecated 使用 WorkflowDSLEdge 替代
  */
 export interface WorkflowEdge {
   id: string;
@@ -101,20 +130,7 @@ export interface WorkflowEdge {
   sourceHandle?: string;
   targetHandle?: string;
   label?: string;
-  type?: 'data' | 'control' | 'default';
-}
-
-/**
- * Workflow 数据
- */
-export interface WorkflowData {
-  nodes: WorkflowNode[];
-  edges: WorkflowEdge[];
-  variables?: Record<string, any>;
-  metadata?: {
-    version: string;
-    description?: string;
-  };
+  type?: "data" | "control" | "default";
 }
 
 /**
@@ -130,7 +146,7 @@ export interface WorkflowConversionResult {
  * 转换问题
  */
 export interface ConversionIssue {
-  type: 'warning' | 'error';
+  type: "warning" | "error";
   message: string;
   nodeId?: string;
 }

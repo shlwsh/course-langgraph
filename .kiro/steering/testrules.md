@@ -539,7 +539,178 @@ jobs:
    - 使用 `waitFor` 系列方法
    - 增加超时时间
 
-## 15. 参考资源
+## 15. 测试执行规则
+
+### AI 代理执行测试的规范
+
+当 AI 代理执行测试用例时，必须遵守以下规则：
+
+#### 执行模式
+
+1. **静默执行**
+   - 不显示 HTML 报告服务器信息（`Serving HTML report at http://localhost:9323`）
+   - 使用 `--reporter=list` 或 `--reporter=json` 替代默认的 HTML 报告
+   - 执行命令示例：`bun run test:e2e --reporter=list`
+
+2. **快速失败（Fail Fast）**
+   - 用例执行出错立即退出，不继续执行后续用例
+   - 使用 `-x` 或 `--max-failures=1` 参数
+   - 执行命令示例：`bun run test:e2e -x`
+
+3. **步骤验证**
+   - 每个测试步骤必须验证是否成功
+   - 使用 `expect` 断言确保每步操作的结果正确
+   - 失败时立即抛出错误，不继续执行
+
+#### 错误处理流程
+
+```typescript
+test("示例测试用例", async ({ page }) => {
+  try {
+    // 步骤 1：导航
+    await page.goto("/skills");
+    await expect(page).toHaveURL(/\/skills/);
+    console.log("✓ 步骤 1：导航成功");
+
+    // 步骤 2：点击按钮
+    const button = page.getByRole("button", { name: "新建" });
+    await expect(button).toBeVisible();
+    await button.click();
+    console.log("✓ 步骤 2：点击按钮成功");
+
+    // 步骤 3：验证对话框
+    const dialog = page.getByRole("dialog");
+    await expect(dialog).toBeVisible();
+    console.log("✓ 步骤 3：对话框显示成功");
+
+    // 如果任何步骤失败，会自动抛出错误并退出
+  } catch (error) {
+    console.error("✗ 测试失败:", error.message);
+    throw error; // 重新抛出错误，确保测试标记为失败
+  }
+});
+```
+
+#### AI 代理执行流程
+
+1. **执行前检查**
+
+   ```bash
+   # 检查服务状态
+   bun run test:check-services
+
+   # 如果服务未启动，先启动服务
+   start-all.bat
+   ```
+
+2. **执行测试**
+
+   ```bash
+   # 使用快速失败模式和列表报告
+   bun run test:e2e -x --reporter=list
+   ```
+
+3. **处理结果**
+   - 如果测试通过：简短报告结果，不生成额外文档
+   - 如果测试失败：
+     1. 立即停止执行
+     2. 分析失败原因
+     3. 修复代码
+     4. 重新执行测试
+     5. 重复直到所有测试通过
+
+4. **输出格式**
+
+   ```
+   ✓ 测试套件 1
+     ✓ 测试用例 1 (1.2s)
+     ✓ 测试用例 2 (0.8s)
+
+   ✗ 测试套件 2
+     ✗ 测试用例 3 (0.5s)
+       错误: 元素未找到
+
+   测试失败，进入修复流程...
+   ```
+
+#### 配置建议
+
+在 `playwright.config.ts` 中添加以下配置：
+
+```typescript
+export default defineConfig({
+  // 快速失败模式
+  maxFailures: process.env.CI ? undefined : 1,
+
+  // 默认使用列表报告器
+  reporter: process.env.CI ? [["html"], ["github"]] : [["list"]],
+
+  // 失败时不打开报告
+  use: {
+    trace: "retain-on-failure",
+    screenshot: "only-on-failure",
+    video: "retain-on-failure",
+  },
+});
+```
+
+#### 最佳实践
+
+1. **每步验证**
+
+   ```typescript
+   // ✅ 好的做法 - 每步都验证
+   await page.goto("/skills");
+   await expect(page).toHaveURL(/\/skills/);
+
+   await page.getByRole("button", { name: "新建" }).click();
+   await expect(page.getByRole("dialog")).toBeVisible();
+   ```
+
+2. **避免盲目操作**
+
+   ```typescript
+   // ❌ 不好的做法 - 没有验证
+   await page.goto("/skills");
+   await page.getByRole("button", { name: "新建" }).click();
+   // 如果按钮不存在，会在这里失败，但不知道是哪一步出错
+   ```
+
+3. **清晰的错误信息**
+
+   ```typescript
+   // ✅ 好的做法 - 提供上下文
+   await expect(page.getByRole("dialog"), "新建对话框应该显示").toBeVisible();
+
+   // ❌ 不好的做法 - 没有上下文
+   await expect(page.getByRole("dialog")).toBeVisible();
+   ```
+
+#### 自动修复策略
+
+当测试失败时，AI 代理应该：
+
+1. **分析错误类型**
+   - 选择器错误：检查元素是否存在，调整选择器
+   - 超时错误：增加等待时间或检查服务状态
+   - 断言错误：检查预期值是否正确
+
+2. **定位问题代码**
+   - 查看失败的测试步骤
+   - 检查相关的前端代码
+   - 验证 API 响应
+
+3. **修复并验证**
+   - 修改代码
+   - 重新运行失败的测试
+   - 确保修复不影响其他测试
+
+4. **完整回归**
+   - 修复后运行完整测试套件
+   - 确保所有测试通过
+   - 简短报告结果
+
+## 16. 参考资源
 
 - [Playwright 官方文档](https://playwright.dev/)
 - [E2E 测试快速开始](../../packages/web/tests/e2e/README.md)

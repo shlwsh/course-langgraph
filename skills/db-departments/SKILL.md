@@ -1,7 +1,8 @@
 ---
-name: "部门管理与SQL查询"
-description: "查询、新增、修改、删除数据库中的部门信息，支持动态SQL查询"
-version: "2.0.0"
+name: 部门管理与SQL查询
+description: 查询、新增、修改、删除数据库中的部门信息，支持动态SQL查询
+version: 2.0.1
+author: sys
 ---
 
 ## 功能说明
