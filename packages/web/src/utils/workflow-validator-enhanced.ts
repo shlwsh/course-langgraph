@@ -6,6 +6,9 @@
  * - 连接有效性验证
  * - 循环依赖检测
  * - 数据流分析
+ * - 变量引用有效性检查
+ * - 孤立节点检测
+ * - 可达性分析
  */
 
 import type {
@@ -13,13 +16,17 @@ import type {
     ConditionNodeConfig,
     DatabaseNodeConfig,
     InputNodeConfig,
+    LoopNodeConfig,
     OutputNodeConfig,
+    ParallelNodeConfig,
     ScriptNodeConfig,
     SkillNodeConfig,
+    TransformNodeConfig,
     WorkflowDSL,
     WorkflowDSLEdge,
     WorkflowDSLNode,
 } from "../types/workflow-dsl";
+import { VariableReferenceParser } from "./variable-reference-parser";
 
 /**
  * 验证错误
@@ -247,6 +254,17 @@ export function validateWorkflowDSL(
     }
   }
 
+  // 8. 变量引用验证
+  const varErrors = validateVariableReferences(workflow);
+  errors.push(...varErrors.filter((e) => e.type === "error"));
+  warnings.push(...varErrors.filter((e) => e.type === "warning"));
+
+  console.log("[WorkflowValidator] 工作流验证完成", {
+    valid: errors.length === 0,
+    errorsCount: errors.length,
+    warningsCount: warnings.length,
+  });
+
   return {
     valid: errors.length === 0,
     errors,
@@ -259,6 +277,12 @@ export function validateWorkflowDSL(
  */
 function validateNodeConfig(node: WorkflowDSLNode): ValidationError[] {
   const errors: ValidationError[] = [];
+
+  console.log("[WorkflowValidator] 验证节点配置", {
+    nodeId: node.id,
+    nodeType: node.type,
+    nodeLabel: node.label,
+  });
 
   // 基本字段检查
   if (!node.label || node.label.trim() === "") {
@@ -283,6 +307,28 @@ function validateNodeConfig(node: WorkflowDSLNode): ValidationError[] {
           nodeId: node.id,
           suggestion: "定义至少一个输入参数",
         });
+      } else {
+        // 验证参数定义
+        for (const param of config.parameters) {
+          if (!param.name || param.name.trim() === "") {
+            errors.push({
+              type: "error",
+              code: "INPUT_PARAM_NO_NAME",
+              message: `输入节点 ${node.label || node.id} 的参数缺少名称`,
+              nodeId: node.id,
+              suggestion: "为每个参数指定名称",
+            });
+          }
+          if (!param.type) {
+            errors.push({
+              type: "warning",
+              code: "INPUT_PARAM_NO_TYPE",
+              message: `输入节点 ${node.label || node.id} 的参数 ${param.name} 缺少类型`,
+              nodeId: node.id,
+              suggestion: "为参数指定类型",
+            });
+          }
+        }
       }
       break;
     }
@@ -295,6 +341,7 @@ function validateNodeConfig(node: WorkflowDSLNode): ValidationError[] {
           code: "OUTPUT_NO_RETURN_TYPE",
           message: `输出节点 ${node.label || node.id} 没有定义返回类型`,
           nodeId: node.id,
+          suggestion: "指定输出的数据类型",
         });
       }
       break;
@@ -309,6 +356,20 @@ function validateNodeConfig(node: WorkflowDSLNode): ValidationError[] {
           message: `条件节点 ${node.label || node.id} 缺少条件表达式`,
           nodeId: node.id,
           suggestion: "添加条件表达式",
+        });
+      }
+      break;
+    }
+
+    case "transform": {
+      const config = node.config as TransformNodeConfig;
+      if (!config.expression && !config.operation) {
+        errors.push({
+          type: "error",
+          code: "TRANSFORM_NO_CONFIG",
+          message: `转换节点 ${node.label || node.id} 缺少转换配置`,
+          nodeId: node.id,
+          suggestion: "配置转换操作或表达式",
         });
       }
       break;
@@ -331,6 +392,45 @@ function validateNodeConfig(node: WorkflowDSLNode): ValidationError[] {
           code: "API_NO_METHOD",
           message: `API 节点 ${node.label || node.id} 缺少 HTTP 方法`,
           nodeId: node.id,
+          suggestion: "选择 HTTP 方法（GET, POST 等）",
+        });
+      }
+      // 验证 URL 格式
+      if (config.url && !isValidUrl(config.url)) {
+        errors.push({
+          type: "warning",
+          code: "API_INVALID_URL",
+          message: `API 节点 ${node.label || node.id} 的 URL 格式可能不正确`,
+          nodeId: node.id,
+          suggestion: "确保 URL 格式正确（包含协议和域名）",
+        });
+      }
+      break;
+    }
+
+    case "loop": {
+      const config = node.config as LoopNodeConfig;
+      if (!config.source && !config.iterator) {
+        errors.push({
+          type: "error",
+          code: "LOOP_NO_SOURCE",
+          message: `循环节点 ${node.label || node.id} 缺少数据源`,
+          nodeId: node.id,
+          suggestion: "指定要循环的数据源",
+        });
+      }
+      break;
+    }
+
+    case "parallel": {
+      const config = node.config as ParallelNodeConfig;
+      if (!config.errorStrategy) {
+        errors.push({
+          type: "warning",
+          code: "PARALLEL_NO_ERROR_STRATEGY",
+          message: `并行节点 ${node.label || node.id} 没有配置错误处理策略`,
+          nodeId: node.id,
+          suggestion: "配置错误处理策略",
         });
       }
       break;
@@ -347,6 +447,15 @@ function validateNodeConfig(node: WorkflowDSLNode): ValidationError[] {
           suggestion: "添加脚本代码",
         });
       }
+      if (!config.language) {
+        errors.push({
+          type: "warning",
+          code: "SCRIPT_NO_LANGUAGE",
+          message: `脚本节点 ${node.label || node.id} 没有指定语言`,
+          nodeId: node.id,
+          suggestion: "指定脚本语言（如 JavaScript, Python）",
+        });
+      }
       break;
     }
 
@@ -359,6 +468,15 @@ function validateNodeConfig(node: WorkflowDSLNode): ValidationError[] {
           message: `数据库节点 ${node.label || node.id} 缺少查询语句`,
           nodeId: node.id,
           suggestion: "添加 SQL 查询",
+        });
+      }
+      if (!config.connection) {
+        errors.push({
+          type: "error",
+          code: "DATABASE_NO_CONNECTION",
+          message: `数据库节点 ${node.label || node.id} 缺少数据库连接配置`,
+          nodeId: node.id,
+          suggestion: "配置数据库连接",
         });
       }
       break;
@@ -378,6 +496,83 @@ function validateNodeConfig(node: WorkflowDSLNode): ValidationError[] {
       break;
     }
   }
+
+  console.log("[WorkflowValidator] 节点配置验证完成", {
+    nodeId: node.id,
+    errorsCount: errors.filter((e) => e.type === "error").length,
+    warningsCount: errors.filter((e) => e.type === "warning").length,
+  });
+
+  return errors;
+}
+
+/**
+ * 验证 URL 格式
+ */
+function isValidUrl(url: string): boolean {
+  // 简单的 URL 格式验证
+  try {
+    // 如果包含变量引用，跳过验证
+    if (url.includes("{{") && url.includes("}}")) {
+      return true;
+    }
+    new URL(url);
+    return true;
+  } catch {
+    // 检查是否是相对路径或包含变量
+    return url.startsWith("/") || url.includes("{{");
+  }
+}
+
+/**
+ * 验证变量引用
+ * 检查工作流中的变量引用是否有效
+ */
+export function validateVariableReferences(
+  workflow: WorkflowDSL,
+): ValidationError[] {
+  const errors: ValidationError[] = [];
+  const nodeIds = new Set(workflow.nodes.map((n) => n.id));
+
+  console.log("[WorkflowValidator] 开始验证变量引用", {
+    nodesCount: workflow.nodes.length,
+  });
+
+  for (const node of workflow.nodes) {
+    // 检查节点配置中的文本字段
+    const configStr = JSON.stringify(node.config);
+    const references = VariableReferenceParser.parse(configStr);
+
+    for (const ref of references) {
+      const [nodeId, ...rest] = ref.selector;
+
+      // 检查引用的节点是否存在
+      if (!nodeIds.has(nodeId)) {
+        errors.push({
+          type: "error",
+          code: "INVALID_VARIABLE_REFERENCE",
+          message: `节点 ${node.label || node.id} 引用了不存在的节点: ${nodeId}`,
+          nodeId: node.id,
+          suggestion: `检查变量引用 ${ref.raw}，确保引用的节点存在`,
+        });
+      }
+
+      // 检查是否引用了自己（可能导致循环）
+      if (nodeId === node.id) {
+        errors.push({
+          type: "warning",
+          code: "SELF_REFERENCE",
+          message: `节点 ${node.label || node.id} 引用了自己的输出`,
+          nodeId: node.id,
+          suggestion: "避免节点引用自己的输出，这可能导致问题",
+        });
+      }
+    }
+  }
+
+  console.log("[WorkflowValidator] 变量引用验证完成", {
+    errorsCount: errors.length,
+  });
 
   return errors;
 }

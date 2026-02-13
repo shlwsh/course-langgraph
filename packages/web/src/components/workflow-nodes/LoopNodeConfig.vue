@@ -1,111 +1,122 @@
 <template>
   <div class="loop-node-config">
-    <el-form-item label="迭代器变量">
-      <el-input
-        v-model="config.iterator"
-        placeholder="item"
-      />
-      <div class="help-text">
-        循环中每个元素的变量名
-      </div>
-    </el-form-item>
+    <el-form :model="config" label-width="120px" label-position="top">
+      <!-- 循环条件配置 -->
+      <el-form-item label="循环条件">
+        <el-checkbox
+          v-model="config.loop_condition!.enabled"
+          label="启用循环条件"
+        />
+        <el-card
+          v-if="config.loop_condition!.enabled"
+          shadow="never"
+          class="condition-config"
+        >
+          <el-form-item label="变量">
+            <VariableSelector
+              v-model="config.loop_condition!.variable_selector"
+              placeholder="选择变量"
+            />
+          </el-form-item>
 
-    <el-form-item label="索引变量">
-      <el-input
-        v-model="config.indexVar"
-        placeholder="index"
-      />
-      <div class="help-text">
-        当前元素的索引（可选）
-      </div>
-    </el-form-item>
+          <el-form-item label="比较运算符">
+            <el-select
+              v-model="config.loop_condition!.comparison_operator"
+              placeholder="选择运算符"
+            >
+              <el-option label="等于 (=)" value="=" />
+              <el-option label="不等于 (≠)" value="≠" />
+              <el-option label="大于 (>)" value=">" />
+              <el-option label="小于 (<)" value="<" />
+              <el-option label="大于等于 (≥)" value="≥" />
+              <el-option label="小于等于 (≤)" value="≤" />
+              <el-option label="包含 (contains)" value="contains" />
+              <el-option label="不包含 (not contains)" value="not contains" />
+              <el-option label="为空 (is empty)" value="is empty" />
+              <el-option label="不为空 (is not empty)" value="is not empty" />
+            </el-select>
+          </el-form-item>
 
-    <el-form-item label="循环条件">
-      <el-input
-        v-model="config.condition"
-        type="textarea"
-        :rows="3"
-        placeholder="例如: item.status === 'active'"
-      />
-      <div class="help-text">
-        可选的过滤条件，只处理满足条件的元素
-      </div>
-    </el-form-item>
+          <el-form-item
+            v-if="
+              !['is empty', 'is not empty'].includes(
+                config.loop_condition!.comparison_operator,
+              )
+            "
+            label="比较值"
+          >
+            <el-input
+              v-model="config.loop_condition!.value"
+              placeholder="输入比较值"
+            />
+          </el-form-item>
+        </el-card>
+      </el-form-item>
 
-    <el-form-item label="最大迭代次数">
-      <el-input-number
-        v-model="config.maxIterations"
-        :min="1"
-        :max="10000"
-      />
-      <div class="help-text">
-        防止无限循环的安全限制
-      </div>
-    </el-form-item>
-
-    <el-alert
-      title="说明"
-      type="success"
-      :closable="false"
-    >
-      循环节点会遍历输入数组，对每个元素执行循环体内的操作
-    </el-alert>
+      <!-- 最大迭代次数 -->
+      <el-form-item label="最大迭代次数">
+        <el-input-number v-model="config.max_iterations" :min="1" :max="1000" />
+        <div class="hint">防止无限循环，建议设置合理的上限</div>
+      </el-form-item>
+    </el-form>
   </div>
 </template>
 
 <script setup lang="ts">
-import { ref, watch } from 'vue';
+import { reactive, watch } from "vue";
+import type {
+    LoopNodeConfig
+} from "../../types/workflow-dsl-enhanced";
+import VariableSelector from "../VariableSelector.vue";
 
 /**
- * 组件属性
+ * Loop 节点配置组件
+ *
+ * 用于配置循环节点的循环条件和最大迭代次数
  */
-interface Props {
-  modelValue: Record<string, any>;
-}
 
-const props = defineProps<Props>();
+const props = defineProps<{
+  modelValue: Partial<LoopNodeConfig>;
+}>();
 
-/**
- * 组件事件
- */
-interface Emits {
-  (e: 'update:modelValue', value: Record<string, any>): void;
-}
+const emit = defineEmits<{
+  (e: "update:modelValue", value: Partial<LoopNodeConfig>): void;
+}>();
 
-const emit = defineEmits<Emits>();
-
-/**
- * 配置
- */
-const config = ref({
-  iterator: props.modelValue.iterator || 'item',
-  indexVar: props.modelValue.indexVar || 'index',
-  condition: props.modelValue.condition || '',
-  maxIterations: props.modelValue.maxIterations || 1000
+// 初始化配置
+const config = reactive<Partial<LoopNodeConfig>>({
+  loop_condition: {
+    enabled: props.modelValue.loop_condition?.enabled || false,
+    variable_selector: props.modelValue.loop_condition?.variable_selector || [],
+    comparison_operator:
+      props.modelValue.loop_condition?.comparison_operator || "=",
+    value: props.modelValue.loop_condition?.value || "",
+  },
+  max_iterations: props.modelValue.max_iterations || 10,
 });
 
-/**
- * 监听配置变化
- */
+// 监听配置变化，向父组件发送更新
 watch(
   config,
   (newConfig) => {
-    emit('update:modelValue', newConfig);
+    emit("update:modelValue", newConfig);
   },
-  { deep: true }
+  { deep: true },
 );
 </script>
 
 <style scoped>
 .loop-node-config {
-  display: flex;
-  flex-direction: column;
-  gap: 16px;
+  padding: 16px;
 }
 
-.help-text {
+.condition-config {
+  margin-top: 12px;
+}
+
+.hint {
+  margin-top: 8px;
   font-size: 12px;
   color: #909399;
-  margin-top: 4px;
 }
 </style>
