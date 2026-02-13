@@ -2,7 +2,7 @@
 -- PostgreSQL database dump
 --
 
-\restrict QnKsx7WvTWq8R2JCev0wh39Nh12bvSp2jgQlqc4zJO1fDvTGpXHoM1yrpQtsBvz
+\restrict wBUYzIRFhzAruh2IDnTPJX8d02yFMPIJ7YdgdG2hA0hayRJ1KCaxgSjFwglqCuK
 
 -- Dumped from database version 18.0
 -- Dumped by pg_dump version 18.0
@@ -19387,6 +19387,8 @@ aeb91e48-6d29-47a6-9341-2a8fde413b7b	技术文档库	存储所有技术文档和
 3721d4d8-0bb9-4526-946e-5cba7544728b	产品知识库	产品相关的所有文档和资料	6d927752-796a-4bb5-bd1c-8d0625eb243d	team	{"chunkSize": 512, "vectorModel": "text-embedding-ada-002", "chunkOverlap": 50, "enableVector": true, "enableKeyword": true, "enablePageIndex": true}	{}	0	0	2026-02-11 11:11:03.658607+08	2026-02-11 11:11:03.658607+08
 02e50bab-1d21-4436-ba8d-5e616e8afacf	技术文档库	存储所有技术文档和API文档	ae7d438e-9a6e-4bd3-8f7f-53d9aa70739c	private	{"chunkSize": 512, "vectorModel": "text-embedding-ada-002", "chunkOverlap": 50, "enableVector": true, "enableKeyword": true, "enablePageIndex": true}	{}	0	0	2026-02-12 10:11:41.717268+08	2026-02-12 10:11:41.717268+08
 9bd598e3-4a97-4b5e-bd89-f1855df80ce3	产品知识库	产品相关的所有文档和资料	54d4c705-1561-498f-a41c-ecb40f9d3acd	team	{"chunkSize": 512, "vectorModel": "text-embedding-ada-002", "chunkOverlap": 50, "enableVector": true, "enableKeyword": true, "enablePageIndex": true}	{}	0	0	2026-02-12 10:11:41.717268+08	2026-02-12 10:11:41.717268+08
+2b137f8f-aafc-4806-b736-966fca4809f4	技术文档库	存储所有技术文档和API文档	3ac5248f-3775-4e30-865e-e1900bf2e009	private	{"chunkSize": 512, "vectorModel": "text-embedding-ada-002", "chunkOverlap": 50, "enableVector": true, "enableKeyword": true, "enablePageIndex": true}	{}	0	0	2026-02-13 06:44:15.085543+08	2026-02-13 06:44:15.085543+08
+db0db7a4-142a-4315-b8ef-34e2a843a2e9	产品知识库	产品相关的所有文档和资料	4c4e9494-b10b-455a-9477-dec304dc2fe3	team	{"chunkSize": 512, "vectorModel": "text-embedding-ada-002", "chunkOverlap": 50, "enableVector": true, "enableKeyword": true, "enablePageIndex": true}	{}	0	0	2026-02-13 06:44:15.085543+08	2026-02-13 06:44:15.085543+08
 1eaedd4c-9357-4e65-bdcb-2343ff275e13	技术文档库	存储所有技术文档和API文档	e9318b66-c64e-4541-924e-8a2c0c2c6687	private	{"chunkSize": 512, "vectorModel": "text-embedding-ada-002", "chunkOverlap": 50, "enableVector": true, "enableKeyword": true, "enablePageIndex": true}	{}	0	0	2026-02-09 14:21:51.088597+08	2026-02-09 14:21:51.088597+08
 b7c25b67-0da0-40af-9d12-fe911b025366	产品知识库	产品相关的所有文档和资料	4c9a98bc-80c0-4e48-b9cf-dd5e858839f0	team	{"chunkSize": 512, "vectorModel": "text-embedding-ada-002", "chunkOverlap": 50, "enableVector": true, "enableKeyword": true, "enablePageIndex": true}	{}	0	0	2026-02-09 14:21:51.088597+08	2026-02-09 14:21:51.088597+08
 77e9578a-7a26-4e6c-b7de-4906ba6f7de9	技术文档库	存储所有技术文档和API文档	dcb0e1fb-f6da-4e7c-956b-71a9701ece33	private	{"chunkSize": 512, "vectorModel": "text-embedding-ada-002", "chunkOverlap": 50, "enableVector": true, "enableKeyword": true, "enablePageIndex": true}	{}	0	0	2026-02-10 10:12:15.748373+08	2026-02-10 10:12:15.748373+08
@@ -32722,5 +32724,5 @@ ALTER TABLE ONLY public.inbound_order_item
 -- PostgreSQL database dump complete
 --
 
-\unrestrict QnKsx7WvTWq8R2JCev0wh39Nh12bvSp2jgQlqc4zJO1fDvTGpXHoM1yrpQtsBvz
+\unrestrict wBUYzIRFhzAruh2IDnTPJX8d02yFMPIJ7YdgdG2hA0hayRJ1KCaxgSjFwglqCuK
 
