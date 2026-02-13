@@ -2,7 +2,7 @@
 -- PostgreSQL database dump
 --
 
-\restrict wBUYzIRFhzAruh2IDnTPJX8d02yFMPIJ7YdgdG2hA0hayRJ1KCaxgSjFwglqCuK
+\restrict F4J5eLxTNId43SrbGGZC6eOEJygi7bgBw6uutFCnVwGdLJ44bZbEmniMcUj1GjN
 
 -- Dumped from database version 18.0
 -- Dumped by pg_dump version 18.0
@@ -9093,6 +9093,350 @@ ALTER SEQUENCE public.schema_migrations_id_seq OWNED BY public.schema_migrations
 
 
 --
+-- Name: skill_ai_suggestions; Type: TABLE; Schema: public; Owner: postgres
+--
+
+CREATE TABLE public.skill_ai_suggestions (
+    id uuid DEFAULT gen_random_uuid() NOT NULL,
+    skill_id character varying(255) NOT NULL,
+    type character varying(50) NOT NULL,
+    priority character varying(20) NOT NULL,
+    description text NOT NULL,
+    changes jsonb NOT NULL,
+    user_rating integer,
+    applied boolean DEFAULT false,
+    applied_at timestamp with time zone,
+    created_at timestamp with time zone DEFAULT now() NOT NULL
+);
+
+
+ALTER TABLE public.skill_ai_suggestions OWNER TO postgres;
+
+--
+-- Name: TABLE skill_ai_suggestions; Type: COMMENT; Schema: public; Owner: postgres
+--
+
+COMMENT ON TABLE public.skill_ai_suggestions IS 'AI 改进建议表';
+
+
+--
+-- Name: COLUMN skill_ai_suggestions.id; Type: COMMENT; Schema: public; Owner: postgres
+--
+
+COMMENT ON COLUMN public.skill_ai_suggestions.id IS '建议唯一标识符';
+
+
+--
+-- Name: COLUMN skill_ai_suggestions.skill_id; Type: COMMENT; Schema: public; Owner: postgres
+--
+
+COMMENT ON COLUMN public.skill_ai_suggestions.skill_id IS '技能 ID';
+
+
+--
+-- Name: COLUMN skill_ai_suggestions.type; Type: COMMENT; Schema: public; Owner: postgres
+--
+
+COMMENT ON COLUMN public.skill_ai_suggestions.type IS '建议类型（quality/error-handling/performance/security/documentation）';
+
+
+--
+-- Name: COLUMN skill_ai_suggestions.priority; Type: COMMENT; Schema: public; Owner: postgres
+--
+
+COMMENT ON COLUMN public.skill_ai_suggestions.priority IS '优先级（high/medium/low）';
+
+
+--
+-- Name: COLUMN skill_ai_suggestions.description; Type: COMMENT; Schema: public; Owner: postgres
+--
+
+COMMENT ON COLUMN public.skill_ai_suggestions.description IS '建议描述';
+
+
+--
+-- Name: COLUMN skill_ai_suggestions.changes; Type: COMMENT; Schema: public; Owner: postgres
+--
+
+COMMENT ON COLUMN public.skill_ai_suggestions.changes IS '建议的代码修改（JSONB）';
+
+
+--
+-- Name: COLUMN skill_ai_suggestions.user_rating; Type: COMMENT; Schema: public; Owner: postgres
+--
+
+COMMENT ON COLUMN public.skill_ai_suggestions.user_rating IS '用户评分（1-5）';
+
+
+--
+-- Name: COLUMN skill_ai_suggestions.applied; Type: COMMENT; Schema: public; Owner: postgres
+--
+
+COMMENT ON COLUMN public.skill_ai_suggestions.applied IS '是否已应用';
+
+
+--
+-- Name: COLUMN skill_ai_suggestions.applied_at; Type: COMMENT; Schema: public; Owner: postgres
+--
+
+COMMENT ON COLUMN public.skill_ai_suggestions.applied_at IS '应用时间';
+
+
+--
+-- Name: skill_collaborations; Type: TABLE; Schema: public; Owner: postgres
+--
+
+CREATE TABLE public.skill_collaborations (
+    id uuid DEFAULT gen_random_uuid() NOT NULL,
+    skill_id character varying(255) NOT NULL,
+    user_id character varying(255) NOT NULL,
+    user_name character varying(255) NOT NULL,
+    action character varying(50) NOT NULL,
+    details jsonb,
+    created_at timestamp with time zone DEFAULT now() NOT NULL
+);
+
+
+ALTER TABLE public.skill_collaborations OWNER TO postgres;
+
+--
+-- Name: TABLE skill_collaborations; Type: COMMENT; Schema: public; Owner: postgres
+--
+
+COMMENT ON TABLE public.skill_collaborations IS '技能协作记录表';
+
+
+--
+-- Name: COLUMN skill_collaborations.id; Type: COMMENT; Schema: public; Owner: postgres
+--
+
+COMMENT ON COLUMN public.skill_collaborations.id IS '协作记录唯一标识符';
+
+
+--
+-- Name: COLUMN skill_collaborations.skill_id; Type: COMMENT; Schema: public; Owner: postgres
+--
+
+COMMENT ON COLUMN public.skill_collaborations.skill_id IS '技能 ID';
+
+
+--
+-- Name: COLUMN skill_collaborations.user_id; Type: COMMENT; Schema: public; Owner: postgres
+--
+
+COMMENT ON COLUMN public.skill_collaborations.user_id IS '用户 ID';
+
+
+--
+-- Name: COLUMN skill_collaborations.user_name; Type: COMMENT; Schema: public; Owner: postgres
+--
+
+COMMENT ON COLUMN public.skill_collaborations.user_name IS '用户名称';
+
+
+--
+-- Name: COLUMN skill_collaborations.action; Type: COMMENT; Schema: public; Owner: postgres
+--
+
+COMMENT ON COLUMN public.skill_collaborations.action IS '操作类型（join/edit/save/leave）';
+
+
+--
+-- Name: COLUMN skill_collaborations.details; Type: COMMENT; Schema: public; Owner: postgres
+--
+
+COMMENT ON COLUMN public.skill_collaborations.details IS '操作详情（JSONB）';
+
+
+--
+-- Name: skill_test_history; Type: TABLE; Schema: public; Owner: postgres
+--
+
+CREATE TABLE public.skill_test_history (
+    id uuid DEFAULT gen_random_uuid() NOT NULL,
+    skill_id character varying(255) NOT NULL,
+    params jsonb NOT NULL,
+    result jsonb,
+    success boolean NOT NULL,
+    duration integer,
+    error text,
+    stack_trace text,
+    tested_by character varying(255),
+    tested_at timestamp with time zone DEFAULT now() NOT NULL
+);
+
+
+ALTER TABLE public.skill_test_history OWNER TO postgres;
+
+--
+-- Name: TABLE skill_test_history; Type: COMMENT; Schema: public; Owner: postgres
+--
+
+COMMENT ON TABLE public.skill_test_history IS '技能测试历史表';
+
+
+--
+-- Name: COLUMN skill_test_history.id; Type: COMMENT; Schema: public; Owner: postgres
+--
+
+COMMENT ON COLUMN public.skill_test_history.id IS '测试记录唯一标识符';
+
+
+--
+-- Name: COLUMN skill_test_history.skill_id; Type: COMMENT; Schema: public; Owner: postgres
+--
+
+COMMENT ON COLUMN public.skill_test_history.skill_id IS '技能 ID';
+
+
+--
+-- Name: COLUMN skill_test_history.params; Type: COMMENT; Schema: public; Owner: postgres
+--
+
+COMMENT ON COLUMN public.skill_test_history.params IS '测试参数（JSONB）';
+
+
+--
+-- Name: COLUMN skill_test_history.result; Type: COMMENT; Schema: public; Owner: postgres
+--
+
+COMMENT ON COLUMN public.skill_test_history.result IS '测试结果（JSONB）';
+
+
+--
+-- Name: COLUMN skill_test_history.success; Type: COMMENT; Schema: public; Owner: postgres
+--
+
+COMMENT ON COLUMN public.skill_test_history.success IS '测试是否成功';
+
+
+--
+-- Name: COLUMN skill_test_history.duration; Type: COMMENT; Schema: public; Owner: postgres
+--
+
+COMMENT ON COLUMN public.skill_test_history.duration IS '执行耗时（毫秒）';
+
+
+--
+-- Name: COLUMN skill_test_history.error; Type: COMMENT; Schema: public; Owner: postgres
+--
+
+COMMENT ON COLUMN public.skill_test_history.error IS '错误信息';
+
+
+--
+-- Name: COLUMN skill_test_history.stack_trace; Type: COMMENT; Schema: public; Owner: postgres
+--
+
+COMMENT ON COLUMN public.skill_test_history.stack_trace IS '错误堆栈跟踪';
+
+
+--
+-- Name: COLUMN skill_test_history.tested_by; Type: COMMENT; Schema: public; Owner: postgres
+--
+
+COMMENT ON COLUMN public.skill_test_history.tested_by IS '测试执行者';
+
+
+--
+-- Name: skill_versions; Type: TABLE; Schema: public; Owner: postgres
+--
+
+CREATE TABLE public.skill_versions (
+    id uuid DEFAULT gen_random_uuid() NOT NULL,
+    skill_id character varying(255) NOT NULL,
+    version_number integer NOT NULL,
+    metadata jsonb NOT NULL,
+    content text NOT NULL,
+    script text NOT NULL,
+    workflow jsonb,
+    ai_description text,
+    changes jsonb,
+    created_by character varying(255),
+    created_at timestamp with time zone DEFAULT now() NOT NULL
+);
+
+
+ALTER TABLE public.skill_versions OWNER TO postgres;
+
+--
+-- Name: TABLE skill_versions; Type: COMMENT; Schema: public; Owner: postgres
+--
+
+COMMENT ON TABLE public.skill_versions IS '技能版本历史表';
+
+
+--
+-- Name: COLUMN skill_versions.id; Type: COMMENT; Schema: public; Owner: postgres
+--
+
+COMMENT ON COLUMN public.skill_versions.id IS '版本唯一标识符';
+
+
+--
+-- Name: COLUMN skill_versions.skill_id; Type: COMMENT; Schema: public; Owner: postgres
+--
+
+COMMENT ON COLUMN public.skill_versions.skill_id IS '技能 ID';
+
+
+--
+-- Name: COLUMN skill_versions.version_number; Type: COMMENT; Schema: public; Owner: postgres
+--
+
+COMMENT ON COLUMN public.skill_versions.version_number IS '版本号（递增）';
+
+
+--
+-- Name: COLUMN skill_versions.metadata; Type: COMMENT; Schema: public; Owner: postgres
+--
+
+COMMENT ON COLUMN public.skill_versions.metadata IS '版本元数据快照';
+
+
+--
+-- Name: COLUMN skill_versions.content; Type: COMMENT; Schema: public; Owner: postgres
+--
+
+COMMENT ON COLUMN public.skill_versions.content IS 'SKILL.md 内容快照';
+
+
+--
+-- Name: COLUMN skill_versions.script; Type: COMMENT; Schema: public; Owner: postgres
+--
+
+COMMENT ON COLUMN public.skill_versions.script IS 'process.ts 脚本快照';
+
+
+--
+-- Name: COLUMN skill_versions.workflow; Type: COMMENT; Schema: public; Owner: postgres
+--
+
+COMMENT ON COLUMN public.skill_versions.workflow IS 'Workflow 数据快照';
+
+
+--
+-- Name: COLUMN skill_versions.ai_description; Type: COMMENT; Schema: public; Owner: postgres
+--
+
+COMMENT ON COLUMN public.skill_versions.ai_description IS 'AI 生成的版本描述';
+
+
+--
+-- Name: COLUMN skill_versions.changes; Type: COMMENT; Schema: public; Owner: postgres
+--
+
+COMMENT ON COLUMN public.skill_versions.changes IS '变更摘要（JSONB 数组）';
+
+
+--
+-- Name: COLUMN skill_versions.created_by; Type: COMMENT; Schema: public; Owner: postgres
+--
+
+COMMENT ON COLUMN public.skill_versions.created_by IS '创建此版本的用户';
+
+
+--
 -- Name: skills_metadata; Type: TABLE; Schema: public; Owner: postgres
 --
 
@@ -9103,7 +9447,18 @@ CREATE TABLE public.skills_metadata (
     metadata jsonb,
     script_path text,
     updated_at timestamp with time zone DEFAULT now() NOT NULL,
-    created_at timestamp with time zone DEFAULT now() NOT NULL
+    created_at timestamp with time zone DEFAULT now() NOT NULL,
+    workflow jsonb,
+    tags text[],
+    author character varying(255),
+    is_deleted boolean DEFAULT false,
+    deleted_at timestamp with time zone,
+    created_by character varying(255),
+    updated_by character varying(255),
+    access_level character varying(50) DEFAULT 'private'::character varying,
+    dependencies text[],
+    usage_count integer DEFAULT 0,
+    last_used_at timestamp with time zone
 );
 
 
@@ -9149,6 +9504,83 @@ COMMENT ON COLUMN public.skills_metadata.metadata IS '技能元数据（JSONB）
 --
 
 COMMENT ON COLUMN public.skills_metadata.script_path IS '技能脚本路径';
+
+
+--
+-- Name: COLUMN skills_metadata.workflow; Type: COMMENT; Schema: public; Owner: postgres
+--
+
+COMMENT ON COLUMN public.skills_metadata.workflow IS 'Workflow 可视化数据（节点和边）';
+
+
+--
+-- Name: COLUMN skills_metadata.tags; Type: COMMENT; Schema: public; Owner: postgres
+--
+
+COMMENT ON COLUMN public.skills_metadata.tags IS '技能标签数组';
+
+
+--
+-- Name: COLUMN skills_metadata.author; Type: COMMENT; Schema: public; Owner: postgres
+--
+
+COMMENT ON COLUMN public.skills_metadata.author IS '技能作者';
+
+
+--
+-- Name: COLUMN skills_metadata.is_deleted; Type: COMMENT; Schema: public; Owner: postgres
+--
+
+COMMENT ON COLUMN public.skills_metadata.is_deleted IS '软删除标记';
+
+
+--
+-- Name: COLUMN skills_metadata.deleted_at; Type: COMMENT; Schema: public; Owner: postgres
+--
+
+COMMENT ON COLUMN public.skills_metadata.deleted_at IS '删除时间';
+
+
+--
+-- Name: COLUMN skills_metadata.created_by; Type: COMMENT; Schema: public; Owner: postgres
+--
+
+COMMENT ON COLUMN public.skills_metadata.created_by IS '创建者';
+
+
+--
+-- Name: COLUMN skills_metadata.updated_by; Type: COMMENT; Schema: public; Owner: postgres
+--
+
+COMMENT ON COLUMN public.skills_metadata.updated_by IS '最后更新者';
+
+
+--
+-- Name: COLUMN skills_metadata.access_level; Type: COMMENT; Schema: public; Owner: postgres
+--
+
+COMMENT ON COLUMN public.skills_metadata.access_level IS '访问级别（private/public/shared）';
+
+
+--
+-- Name: COLUMN skills_metadata.dependencies; Type: COMMENT; Schema: public; Owner: postgres
+--
+
+COMMENT ON COLUMN public.skills_metadata.dependencies IS '依赖的其他 Skill ID 数组';
+
+
+--
+-- Name: COLUMN skills_metadata.usage_count; Type: COMMENT; Schema: public; Owner: postgres
+--
+
+COMMENT ON COLUMN public.skills_metadata.usage_count IS '技能使用次数';
+
+
+--
+-- Name: COLUMN skills_metadata.last_used_at; Type: COMMENT; Schema: public; Owner: postgres
+--
+
+COMMENT ON COLUMN public.skills_metadata.last_used_at IS '最后使用时间';
 
 
 --
@@ -9729,6 +10161,81 @@ COMMENT ON COLUMN public.trace_events.error IS '错误信息';
 --
 
 COMMENT ON COLUMN public.trace_events.metadata IS '元数据';
+
+
+--
+-- Name: user_preferences; Type: TABLE; Schema: public; Owner: postgres
+--
+
+CREATE TABLE public.user_preferences (
+    user_id character varying(255) NOT NULL,
+    favorite_skills text[],
+    recent_skills text[],
+    language character varying(10) DEFAULT 'zh'::character varying,
+    theme character varying(20) DEFAULT 'light'::character varying,
+    editor_settings jsonb,
+    ai_learning_data jsonb,
+    updated_at timestamp with time zone DEFAULT now() NOT NULL,
+    created_at timestamp with time zone DEFAULT now() NOT NULL
+);
+
+
+ALTER TABLE public.user_preferences OWNER TO postgres;
+
+--
+-- Name: TABLE user_preferences; Type: COMMENT; Schema: public; Owner: postgres
+--
+
+COMMENT ON TABLE public.user_preferences IS '用户偏好设置表';
+
+
+--
+-- Name: COLUMN user_preferences.user_id; Type: COMMENT; Schema: public; Owner: postgres
+--
+
+COMMENT ON COLUMN public.user_preferences.user_id IS '用户唯一标识符';
+
+
+--
+-- Name: COLUMN user_preferences.favorite_skills; Type: COMMENT; Schema: public; Owner: postgres
+--
+
+COMMENT ON COLUMN public.user_preferences.favorite_skills IS '收藏的技能 ID 数组';
+
+
+--
+-- Name: COLUMN user_preferences.recent_skills; Type: COMMENT; Schema: public; Owner: postgres
+--
+
+COMMENT ON COLUMN public.user_preferences.recent_skills IS '最近使用的技能 ID 数组';
+
+
+--
+-- Name: COLUMN user_preferences.language; Type: COMMENT; Schema: public; Owner: postgres
+--
+
+COMMENT ON COLUMN public.user_preferences.language IS '界面语言（zh/en）';
+
+
+--
+-- Name: COLUMN user_preferences.theme; Type: COMMENT; Schema: public; Owner: postgres
+--
+
+COMMENT ON COLUMN public.user_preferences.theme IS '界面主题（light/dark）';
+
+
+--
+-- Name: COLUMN user_preferences.editor_settings; Type: COMMENT; Schema: public; Owner: postgres
+--
+
+COMMENT ON COLUMN public.user_preferences.editor_settings IS '编辑器设置（JSONB）';
+
+
+--
+-- Name: COLUMN user_preferences.ai_learning_data; Type: COMMENT; Schema: public; Owner: postgres
+--
+
+COMMENT ON COLUMN public.user_preferences.ai_learning_data IS 'AI 学习数据（JSONB）';
 
 
 --
@@ -19403,6 +19910,12 @@ d9a77c62-6b3c-4961-a101-ca21f0b209f8	产品知识库	产品相关的所有文档
 6cf54f28-193b-44d4-a2e4-4fec4ca6a820	产品知识库	产品相关的所有文档和资料	bd352624-7ab2-4de3-b912-da78592c7b65	team	{"chunkSize": 512, "vectorModel": "text-embedding-ada-002", "chunkOverlap": 50, "enableVector": true, "enableKeyword": true, "enablePageIndex": true}	{}	0	0	2026-02-10 10:14:37.131421+08	2026-02-10 10:14:37.131421+08
 6cad1118-5f9e-485a-903b-0daaafa74825	技术文档库	存储所有技术文档和API文档	13df47d1-6c8e-4229-ac22-b6a7a9e14d28	private	{"chunkSize": 512, "vectorModel": "text-embedding-ada-002", "chunkOverlap": 50, "enableVector": true, "enableKeyword": true, "enablePageIndex": true}	{}	0	0	2026-02-12 08:38:02.871945+08	2026-02-12 08:38:02.871945+08
 f4de0bdf-9f55-4a79-a8b1-aad13c699b52	产品知识库	产品相关的所有文档和资料	db240dc1-681c-4ac2-a68a-af1acb8476c3	team	{"chunkSize": 512, "vectorModel": "text-embedding-ada-002", "chunkOverlap": 50, "enableVector": true, "enableKeyword": true, "enablePageIndex": true}	{}	0	0	2026-02-12 08:38:02.871945+08	2026-02-12 08:38:02.871945+08
+8da32851-5845-4633-bd4f-0dba00d4c911	技术文档库	存储所有技术文档和API文档	b8865c17-baaf-4bac-ab20-36f82bf0d77d	private	{"chunkSize": 512, "vectorModel": "text-embedding-ada-002", "chunkOverlap": 50, "enableVector": true, "enableKeyword": true, "enablePageIndex": true}	{}	0	0	2026-02-13 14:10:00.614703+08	2026-02-13 14:10:00.614703+08
+81335a4a-207a-438c-8b17-968525ec90a1	产品知识库	产品相关的所有文档和资料	78de72cc-f9c8-4c77-a7d1-696b6a70409a	team	{"chunkSize": 512, "vectorModel": "text-embedding-ada-002", "chunkOverlap": 50, "enableVector": true, "enableKeyword": true, "enablePageIndex": true}	{}	0	0	2026-02-13 14:10:00.614703+08	2026-02-13 14:10:00.614703+08
+33f2be65-0d8f-4411-8e25-d4b3faab430a	技术文档库	存储所有技术文档和API文档	08a8268d-c4c4-40ed-8c43-a9a86cbe7cf9	private	{"chunkSize": 512, "vectorModel": "text-embedding-ada-002", "chunkOverlap": 50, "enableVector": true, "enableKeyword": true, "enablePageIndex": true}	{}	0	0	2026-02-13 14:11:49.132604+08	2026-02-13 14:11:49.132604+08
+ca1ddc2d-70a0-486f-981d-7572ff5d4405	产品知识库	产品相关的所有文档和资料	684cc7f7-378e-47e6-baf6-99e72d74bd37	team	{"chunkSize": 512, "vectorModel": "text-embedding-ada-002", "chunkOverlap": 50, "enableVector": true, "enableKeyword": true, "enablePageIndex": true}	{}	0	0	2026-02-13 14:11:49.132604+08	2026-02-13 14:11:49.132604+08
+1fd36ab2-ffd2-4344-92cf-7333d5949238	技术文档库	存储所有技术文档和API文档	1228eddf-d4f2-4eda-9824-4587b6ad5a18	private	{"chunkSize": 512, "vectorModel": "text-embedding-ada-002", "chunkOverlap": 50, "enableVector": true, "enableKeyword": true, "enablePageIndex": true}	{}	0	0	2026-02-13 14:21:18.521196+08	2026-02-13 14:21:18.521196+08
+2358291f-cae2-4e79-b67c-b5c77642199d	产品知识库	产品相关的所有文档和资料	e865eca8-7a0b-4d34-852e-5ee7bdaa2038	team	{"chunkSize": 512, "vectorModel": "text-embedding-ada-002", "chunkOverlap": 50, "enableVector": true, "enableKeyword": true, "enablePageIndex": true}	{}	0	0	2026-02-13 14:21:18.521196+08	2026-02-13 14:21:18.521196+08
 \.
 
 
@@ -26412,26 +26925,60 @@ COPY public.schema_migrations (id, version, applied_at) FROM stdin;
 
 
 --
+-- Data for Name: skill_ai_suggestions; Type: TABLE DATA; Schema: public; Owner: postgres
+--
+
+COPY public.skill_ai_suggestions (id, skill_id, type, priority, description, changes, user_rating, applied, applied_at, created_at) FROM stdin;
+\.
+
+
+--
+-- Data for Name: skill_collaborations; Type: TABLE DATA; Schema: public; Owner: postgres
+--
+
+COPY public.skill_collaborations (id, skill_id, user_id, user_name, action, details, created_at) FROM stdin;
+\.
+
+
+--
+-- Data for Name: skill_test_history; Type: TABLE DATA; Schema: public; Owner: postgres
+--
+
+COPY public.skill_test_history (id, skill_id, params, result, success, duration, error, stack_trace, tested_by, tested_at) FROM stdin;
+\.
+
+
+--
+-- Data for Name: skill_versions; Type: TABLE DATA; Schema: public; Owner: postgres
+--
+
+COPY public.skill_versions (id, skill_id, version_number, metadata, content, script, workflow, ai_description, changes, created_by, created_at) FROM stdin;
+\.
+
+
+--
 -- Data for Name: skills_metadata; Type: TABLE DATA; Schema: public; Owner: postgres
 --
 
-COPY public.skills_metadata (id, name, description, metadata, script_path, updated_at, created_at) FROM stdin;
-db-departments	部门管理与SQL查询	查询、新增、修改、删除数据库中的部门信息，支持动态SQL查询	\N	\N	2026-02-12 10:11:45.21306+08	2026-02-12 10:11:45.21306+08
-demo0209	demo0209	demo0209	\N	\N	2026-02-12 10:11:45.21306+08	2026-02-12 10:11:45.21306+08
-demo09	demo09	demo09	\N	\N	2026-02-12 10:11:45.21306+08	2026-02-12 10:11:45.21306+08
-demo900	demo900	demo900	\N	\N	2026-02-12 10:11:45.21306+08	2026-02-12 10:11:45.21306+08
-example-skill	示例技能	展示技能系统基本用法的示例技能	\N	\N	2026-02-12 10:11:45.21306+08	2026-02-12 10:11:45.21306+08
-file-manager	文件管理器	执行文件和目录操作，如 listing, creating, reading, removing files，支持树形展示和详细信息	\N	\N	2026-02-12 10:11:45.21306+08	2026-02-12 10:11:45.21306+08
-log-viewer	日志查看器	读取并返回项目日志文件的最后N条记录	\N	\N	2026-02-12 10:11:45.21306+08	2026-02-12 10:11:45.21306+08
-personnel-search	personnel_search	根据姓名或部门查询人员信息。支持模糊搜索。	\N	\N	2026-02-12 10:11:45.21306+08	2026-02-12 10:11:45.21306+08
-skill-to-workflow-converter	skill-to-workflow-converter	将普通 Skill 转换为支持工作流引擎的 Skill，先规范化内容再生成工作流定义	\N	\N	2026-02-12 10:11:45.21306+08	2026-02-12 10:11:45.21306+08
-system-monitor	系统监控	提供系统状态查询和网络检测功能，如网络连通性(ping/curl), 进程查看(ps), 磁盘空间(df).	\N	\N	2026-02-12 10:11:45.21306+08	2026-02-12 10:11:45.21306+08
-test-execution-logs	执行日志测试	测试技能执行日志功能	\N	\N	2026-02-12 10:11:45.21306+08	2026-02-12 10:11:45.21306+08
-w00	w00	w00	\N	\N	2026-02-12 10:11:45.21306+08	2026-02-12 10:11:45.21306+08
-wk001	wk001	wk001	\N	\N	2026-02-12 10:11:45.21306+08	2026-02-12 10:11:45.21306+08
-workflow-stability-test	工作流稳定性测试	用于测试工作流编辑器稳定性的技能	\N	\N	2026-02-12 10:11:45.21306+08	2026-02-12 10:11:45.21306+08
-workflow001	workflow001	workflow001	\N	\N	2026-02-12 10:11:45.21306+08	2026-02-12 10:11:45.21306+08
-workflow120	workflow120	workflow120	\N	\N	2026-02-12 10:11:45.21306+08	2026-02-12 10:11:45.21306+08
+COPY public.skills_metadata (id, name, description, metadata, script_path, updated_at, created_at, workflow, tags, author, is_deleted, deleted_at, created_by, updated_by, access_level, dependencies, usage_count, last_used_at) FROM stdin;
+test-params-schema	参数模式测试	测试技能参数模式定义功能	\N	\N	2026-02-13 14:21:22.157857+08	2026-02-13 14:21:22.157857+08	\N	\N	\N	f	\N	\N	\N	private	\N	0	\N
+demo0209	demo0209	demo0209	\N	\N	2026-02-13 14:21:22.157857+08	2026-02-13 14:21:22.157857+08	\N	\N	\N	f	\N	\N	\N	private	\N	0	\N
+test-execution-logs	执行日志测试	测试技能执行日志功能	\N	\N	2026-02-13 14:21:22.157857+08	2026-02-13 14:21:22.157857+08	\N	\N	\N	f	\N	\N	\N	private	\N	0	\N
+example-skill	示例技能	展示技能系统基本用法的示例技能	\N	\N	2026-02-13 14:21:22.157857+08	2026-02-13 14:21:22.157857+08	\N	\N	\N	f	\N	\N	\N	private	\N	0	\N
+workflow-stability-test	工作流稳定性测试	用于测试工作流编辑器稳定性的技能	\N	\N	2026-02-13 14:21:22.157857+08	2026-02-13 14:21:22.157857+08	\N	\N	\N	f	\N	\N	\N	private	\N	0	\N
+w00	w00	w00	\N	\N	2026-02-13 14:21:22.157857+08	2026-02-13 14:21:22.157857+08	\N	\N	\N	f	\N	\N	\N	private	\N	0	\N
+db-departments	部门管理与SQL查询	查询、新增、修改、删除数据库中的部门信息，支持动态SQL查询	\N	\N	2026-02-13 14:21:22.157857+08	2026-02-13 14:21:22.157857+08	\N	\N	\N	f	\N	\N	\N	private	\N	0	\N
+workflow-test	工作流测试	测试工作流文件支持功能	\N	\N	2026-02-13 14:21:22.157857+08	2026-02-13 14:21:22.157857+08	\N	\N	\N	f	\N	\N	\N	private	\N	0	\N
+demo900	demo900	demo900	\N	\N	2026-02-13 14:21:22.157857+08	2026-02-13 14:21:22.157857+08	\N	\N	\N	f	\N	\N	\N	private	\N	0	\N
+wk001	wk001	wk001	\N	\N	2026-02-13 14:21:22.157857+08	2026-02-13 14:21:22.157857+08	\N	\N	\N	f	\N	\N	\N	private	\N	0	\N
+skill-to-workflow-converter	skill-to-workflow-converter	将普通 Skill 转换为支持工作流引擎的 Skill，先规范化内容再生成工作流定义	\N	\N	2026-02-13 14:21:22.157857+08	2026-02-13 14:21:22.157857+08	\N	\N	\N	f	\N	\N	\N	private	\N	0	\N
+workflow120	workflow120	workflow120	\N	\N	2026-02-13 14:21:22.157857+08	2026-02-13 14:21:22.157857+08	\N	\N	\N	f	\N	\N	\N	private	\N	0	\N
+file-manager	文件管理器	执行文件和目录操作，如 listing, creating, reading, removing files，支持树形展示和详细信息	\N	\N	2026-02-13 14:21:22.157857+08	2026-02-13 14:21:22.157857+08	\N	\N	\N	f	\N	\N	\N	private	\N	0	\N
+personnel-search	personnel_search	根据姓名或部门查询人员信息。支持模糊搜索。	\N	\N	2026-02-13 14:21:22.157857+08	2026-02-13 14:21:22.157857+08	\N	\N	\N	f	\N	\N	\N	private	\N	0	\N
+demo09	demo09	demo09	\N	\N	2026-02-13 14:21:22.157857+08	2026-02-13 14:21:22.157857+08	\N	\N	\N	f	\N	\N	\N	private	\N	0	\N
+log-viewer	日志查看器	读取并返回项目日志文件的最后N条记录	\N	\N	2026-02-13 14:21:22.157857+08	2026-02-13 14:21:22.157857+08	\N	\N	\N	f	\N	\N	\N	private	\N	0	\N
+workflow001	workflow001	workflow001	\N	\N	2026-02-13 14:21:22.157857+08	2026-02-13 14:21:22.157857+08	\N	\N	\N	f	\N	\N	\N	private	\N	0	\N
+system-monitor	系统监控	提供系统状态查询和网络检测功能，如网络连通性(ping/curl), 进程查看(ps), 磁盘空间(df).	\N	\N	2026-02-13 14:21:22.157857+08	2026-02-13 14:21:22.157857+08	\N	\N	\N	f	\N	\N	\N	private	\N	0	\N
 \.
 
 
@@ -26579,6 +27126,7 @@ COPY public.sys_migrations (id, filename, executed_at) FROM stdin;
 3	003_create_skills_cache.sql	2026-02-03 09:41:12.997393+08
 4	004_create_distributed_locks.sql	2026-02-03 09:41:13.097891+08
 5	005_create_trace_events.sql	2026-02-03 09:41:13.19008+08
+11	006_extend_skills_schema.sql	2026-02-13 14:14:21.226941+08
 \.
 
 
@@ -26683,6 +27231,14 @@ cc298f61-bc6b-4b49-915a-7ce5bc704e47	test-tool-1770083708294	test-run-1770083708
 7e39dcc7-88f2-4fa0-b573-4f403d126129	test-run-1770083708179	\N	graph_end	2026-02-03 17:55:08.349+08	168	\N	\N	{"answer": "最终答案"}	\N	\N	{}	2026-02-03 09:55:08.350555+08
 f30cc9c0-4177-4cf5-be74-19ef4c04a33f	test-error-1770083714367	\N	graph_start	2026-02-03 17:55:14.367+08	\N	error-graph	{"query": "错误测试"}	\N	\N	\N	{}	2026-02-03 09:55:16.200603+08
 caf9ff4b-80a8-4ef3-b9bd-a342c4d39568	test-error-1770083714367	\N	error	2026-02-03 17:55:14.367+08	\N	\N	\N	\N	\N	模拟错误	{}	2026-02-03 09:55:16.200603+08
+\.
+
+
+--
+-- Data for Name: user_preferences; Type: TABLE DATA; Schema: public; Owner: postgres
+--
+
+COPY public.user_preferences (user_id, favorite_skills, recent_skills, language, theme, editor_settings, ai_learning_data, updated_at, created_at) FROM stdin;
 \.
 
 
@@ -26858,7 +27414,7 @@ SELECT pg_catalog.setval('public.sys_menu_id_seq', 11, true);
 -- Name: sys_migrations_id_seq; Type: SEQUENCE SET; Schema: public; Owner: postgres
 --
 
-SELECT pg_catalog.setval('public.sys_migrations_id_seq', 10, true);
+SELECT pg_catalog.setval('public.sys_migrations_id_seq', 11, true);
 
 
 --
@@ -31185,6 +31741,46 @@ ALTER TABLE ONLY public.schema_migrations
 
 
 --
+-- Name: skill_ai_suggestions skill_ai_suggestions_pkey; Type: CONSTRAINT; Schema: public; Owner: postgres
+--
+
+ALTER TABLE ONLY public.skill_ai_suggestions
+    ADD CONSTRAINT skill_ai_suggestions_pkey PRIMARY KEY (id);
+
+
+--
+-- Name: skill_collaborations skill_collaborations_pkey; Type: CONSTRAINT; Schema: public; Owner: postgres
+--
+
+ALTER TABLE ONLY public.skill_collaborations
+    ADD CONSTRAINT skill_collaborations_pkey PRIMARY KEY (id);
+
+
+--
+-- Name: skill_test_history skill_test_history_pkey; Type: CONSTRAINT; Schema: public; Owner: postgres
+--
+
+ALTER TABLE ONLY public.skill_test_history
+    ADD CONSTRAINT skill_test_history_pkey PRIMARY KEY (id);
+
+
+--
+-- Name: skill_versions skill_versions_pkey; Type: CONSTRAINT; Schema: public; Owner: postgres
+--
+
+ALTER TABLE ONLY public.skill_versions
+    ADD CONSTRAINT skill_versions_pkey PRIMARY KEY (id);
+
+
+--
+-- Name: skill_versions skill_versions_skill_id_version_number_key; Type: CONSTRAINT; Schema: public; Owner: postgres
+--
+
+ALTER TABLE ONLY public.skill_versions
+    ADD CONSTRAINT skill_versions_skill_id_version_number_key UNIQUE (skill_id, version_number);
+
+
+--
 -- Name: skills_metadata skills_metadata_pkey; Type: CONSTRAINT; Schema: public; Owner: postgres
 --
 
@@ -31446,6 +32042,14 @@ ALTER TABLE ONLY public.document_embeddings
 
 ALTER TABLE ONLY public.pageindex_raw
     ADD CONSTRAINT unique_page_per_document UNIQUE (document_id, page_number);
+
+
+--
+-- Name: user_preferences user_preferences_pkey; Type: CONSTRAINT; Schema: public; Owner: postgres
+--
+
+ALTER TABLE ONLY public.user_preferences
+    ADD CONSTRAINT user_preferences_pkey PRIMARY KEY (user_id);
 
 
 --
@@ -32282,6 +32886,83 @@ CREATE INDEX idx_sessions_project ON public.bun_sessions USING btree (project_id
 
 
 --
+-- Name: idx_skill_ai_suggestions_applied; Type: INDEX; Schema: public; Owner: postgres
+--
+
+CREATE INDEX idx_skill_ai_suggestions_applied ON public.skill_ai_suggestions USING btree (applied);
+
+
+--
+-- Name: idx_skill_ai_suggestions_skill; Type: INDEX; Schema: public; Owner: postgres
+--
+
+CREATE INDEX idx_skill_ai_suggestions_skill ON public.skill_ai_suggestions USING btree (skill_id);
+
+
+--
+-- Name: idx_skill_collaborations_created; Type: INDEX; Schema: public; Owner: postgres
+--
+
+CREATE INDEX idx_skill_collaborations_created ON public.skill_collaborations USING btree (created_at DESC);
+
+
+--
+-- Name: idx_skill_collaborations_skill; Type: INDEX; Schema: public; Owner: postgres
+--
+
+CREATE INDEX idx_skill_collaborations_skill ON public.skill_collaborations USING btree (skill_id);
+
+
+--
+-- Name: idx_skill_collaborations_user; Type: INDEX; Schema: public; Owner: postgres
+--
+
+CREATE INDEX idx_skill_collaborations_user ON public.skill_collaborations USING btree (user_id);
+
+
+--
+-- Name: idx_skill_test_history_skill; Type: INDEX; Schema: public; Owner: postgres
+--
+
+CREATE INDEX idx_skill_test_history_skill ON public.skill_test_history USING btree (skill_id);
+
+
+--
+-- Name: idx_skill_test_history_tested; Type: INDEX; Schema: public; Owner: postgres
+--
+
+CREATE INDEX idx_skill_test_history_tested ON public.skill_test_history USING btree (tested_at DESC);
+
+
+--
+-- Name: idx_skill_versions_created; Type: INDEX; Schema: public; Owner: postgres
+--
+
+CREATE INDEX idx_skill_versions_created ON public.skill_versions USING btree (created_at DESC);
+
+
+--
+-- Name: idx_skill_versions_skill; Type: INDEX; Schema: public; Owner: postgres
+--
+
+CREATE INDEX idx_skill_versions_skill ON public.skill_versions USING btree (skill_id);
+
+
+--
+-- Name: idx_skills_metadata_author; Type: INDEX; Schema: public; Owner: postgres
+--
+
+CREATE INDEX idx_skills_metadata_author ON public.skills_metadata USING btree (author);
+
+
+--
+-- Name: idx_skills_metadata_deleted; Type: INDEX; Schema: public; Owner: postgres
+--
+
+CREATE INDEX idx_skills_metadata_deleted ON public.skills_metadata USING btree (is_deleted);
+
+
+--
 -- Name: idx_skills_metadata_name; Type: INDEX; Schema: public; Owner: postgres
 --
 
@@ -32289,10 +32970,24 @@ CREATE INDEX idx_skills_metadata_name ON public.skills_metadata USING btree (nam
 
 
 --
+-- Name: idx_skills_metadata_tags; Type: INDEX; Schema: public; Owner: postgres
+--
+
+CREATE INDEX idx_skills_metadata_tags ON public.skills_metadata USING gin (tags);
+
+
+--
 -- Name: idx_skills_metadata_updated_at; Type: INDEX; Schema: public; Owner: postgres
 --
 
 CREATE INDEX idx_skills_metadata_updated_at ON public.skills_metadata USING btree (updated_at DESC);
+
+
+--
+-- Name: idx_skills_metadata_usage; Type: INDEX; Schema: public; Owner: postgres
+--
+
+CREATE INDEX idx_skills_metadata_usage ON public.skills_metadata USING btree (usage_count DESC);
 
 
 --
@@ -32506,10 +33201,24 @@ CREATE TRIGGER update_projects_updated_at BEFORE UPDATE ON public.bun_projects F
 
 
 --
+-- Name: skills_metadata update_skills_metadata_updated_at; Type: TRIGGER; Schema: public; Owner: postgres
+--
+
+CREATE TRIGGER update_skills_metadata_updated_at BEFORE UPDATE ON public.skills_metadata FOR EACH ROW EXECUTE FUNCTION public.update_updated_at_column();
+
+
+--
 -- Name: sync_jobs update_syncjobs_updated_at; Type: TRIGGER; Schema: public; Owner: postgres
 --
 
 CREATE TRIGGER update_syncjobs_updated_at BEFORE UPDATE ON public.sync_jobs FOR EACH ROW EXECUTE FUNCTION public.update_updated_at_column();
+
+
+--
+-- Name: user_preferences update_user_preferences_updated_at; Type: TRIGGER; Schema: public; Owner: postgres
+--
+
+CREATE TRIGGER update_user_preferences_updated_at BEFORE UPDATE ON public.user_preferences FOR EACH ROW EXECUTE FUNCTION public.update_updated_at_column();
 
 
 --
@@ -32705,6 +33414,38 @@ ALTER TABLE ONLY public.sys_role_menu
 
 
 --
+-- Name: skill_ai_suggestions fk_skill_ai_suggestions_skill_id; Type: FK CONSTRAINT; Schema: public; Owner: postgres
+--
+
+ALTER TABLE ONLY public.skill_ai_suggestions
+    ADD CONSTRAINT fk_skill_ai_suggestions_skill_id FOREIGN KEY (skill_id) REFERENCES public.skills_metadata(id) ON DELETE CASCADE;
+
+
+--
+-- Name: skill_collaborations fk_skill_collaborations_skill_id; Type: FK CONSTRAINT; Schema: public; Owner: postgres
+--
+
+ALTER TABLE ONLY public.skill_collaborations
+    ADD CONSTRAINT fk_skill_collaborations_skill_id FOREIGN KEY (skill_id) REFERENCES public.skills_metadata(id) ON DELETE CASCADE;
+
+
+--
+-- Name: skill_test_history fk_skill_test_history_skill_id; Type: FK CONSTRAINT; Schema: public; Owner: postgres
+--
+
+ALTER TABLE ONLY public.skill_test_history
+    ADD CONSTRAINT fk_skill_test_history_skill_id FOREIGN KEY (skill_id) REFERENCES public.skills_metadata(id) ON DELETE CASCADE;
+
+
+--
+-- Name: skill_versions fk_skill_versions_skill_id; Type: FK CONSTRAINT; Schema: public; Owner: postgres
+--
+
+ALTER TABLE ONLY public.skill_versions
+    ADD CONSTRAINT fk_skill_versions_skill_id FOREIGN KEY (skill_id) REFERENCES public.skills_metadata(id) ON DELETE CASCADE;
+
+
+--
 -- Name: sys_user_role fk_user; Type: FK CONSTRAINT; Schema: public; Owner: postgres
 --
 
@@ -32724,5 +33465,5 @@ ALTER TABLE ONLY public.inbound_order_item
 -- PostgreSQL database dump complete
 --
 
-\unrestrict wBUYzIRFhzAruh2IDnTPJX8d02yFMPIJ7YdgdG2hA0hayRJ1KCaxgSjFwglqCuK
+\unrestrict F4J5eLxTNId43SrbGGZC6eOEJygi7bgBw6uutFCnVwGdLJ44bZbEmniMcUj1GjN
 

@@ -354,21 +354,5 @@ CREATE TRIGGER update_user_preferences_updated_at
 -- 8. 数据迁移完成标记
 -- ============================================
 
--- 记录迁移版本
-DO $$
-BEGIN
-    -- 创建迁移版本表（如果不存在）
-    CREATE TABLE IF NOT EXISTS schema_migrations (
-        version VARCHAR(50) PRIMARY KEY,
-        description TEXT,
-        applied_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
-    );
-
-    -- 插入迁移记录
-    INSERT INTO schema_migrations (version, description)
-    VALUES ('006', 'Skill 可视化管理系统 - 数据库 Schema 扩展')
-    ON CONFLICT (version) DO NOTHING;
-END $$;
-
--- 迁移完成
+-- 迁移完成（迁移记录由 sys_migrations 表自动管理）
 SELECT '✅ Skill 可视化管理系统数据库 Schema 扩展完成' AS status;
