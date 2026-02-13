@@ -249,6 +249,14 @@ import SkillNodeConfig from "./workflow-nodes/SkillNodeConfig.vue";
 import TransformNodeConfig from "./workflow-nodes/TransformNodeConfig.vue";
 // 导入新增的节点配置组件
 
+// 导入 Pinia Stores
+import { useWorkflowStore } from "../stores/workflow";
+import { useHistoryStore } from "../stores/history";
+import { useVariableStore } from "../stores/variable";
+
+// 导入草稿管理器
+import { DraftManager } from "../utils/draft-manager-enhanced";
+
 /**
  * 组件属性
  */
