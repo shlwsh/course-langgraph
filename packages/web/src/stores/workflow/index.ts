@@ -4,11 +4,12 @@
  * 管理工作流的节点、边、视口和运行状态
  */
 
-import { produce } from "immer";
 import { defineStore } from "pinia";
 import { computed, ref } from "vue";
 import type { WorkflowEdge, WorkflowNode } from "../../types/workflow";
 import type { WorkflowRunningData } from "../../types/workflow-dsl-enhanced";
+import { normalizeEdges, validateEdge } from "../../utils/edge-utils";
+import { deepToRaw } from "../../utils/proxy-utils";
 
 /**
  * 视口状态
@@ -56,6 +57,15 @@ export const useWorkflowStore = defineStore("workflow", () => {
   /** 是否为只读模式 */
   const isReadOnly = ref(false);
 
+  /** 是否正在测试 */
+  const isTesting = ref(false);
+
+  /** 测试结果 */
+  const testResult = ref<any>(null);
+
+  /** 节点执行状态 */
+  const nodeExecutionStatus = ref<Record<string, string>>({});
+
   // ========== 计算属性 ==========
 
   /** 选中的节点 */
@@ -93,9 +103,9 @@ export const useWorkflowStore = defineStore("workflow", () => {
       nodeType: node.type,
     });
 
-    nodes.value = produce(nodes.value, (draft: WorkflowNode[]) => {
-      draft.push(node);
-    });
+    // 使用 deepToRaw 深度转换 Proxy 对象
+    const rawNode = deepToRaw(node);
+    nodes.value = [...nodes.value, rawNode];
 
     isDirty.value = true;
   }
@@ -109,9 +119,9 @@ export const useWorkflowStore = defineStore("workflow", () => {
       count: newNodes.length,
     });
 
-    nodes.value = produce(nodes.value, (draft: WorkflowNode[]) => {
-      draft.push(...newNodes);
-    });
+    // 使用 deepToRaw 深度转换所有节点
+    const rawNodes = newNodes.map((n) => deepToRaw(n));
+    nodes.value = [...nodes.value, ...rawNodes];
 
     isDirty.value = true;
   }
@@ -123,19 +133,12 @@ export const useWorkflowStore = defineStore("workflow", () => {
   function removeNode(nodeId: string) {
     console.log("[WorkflowStore] 移除节点", { nodeId });
 
-    nodes.value = produce(nodes.value, (draft: WorkflowNode[]) => {
-      const index = draft.findIndex((n: WorkflowNode) => n.id === nodeId);
-      if (index !== -1) {
-        draft.splice(index, 1);
-      }
-    });
+    nodes.value = nodes.value.filter((n) => n.id !== nodeId);
 
     // 同时移除相关的边
-    edges.value = produce(edges.value, (draft: WorkflowEdge[]) => {
-      return draft.filter(
-        (e: WorkflowEdge) => e.source !== nodeId && e.target !== nodeId,
-      );
-    });
+    edges.value = edges.value.filter(
+      (e) => e.source !== nodeId && e.target !== nodeId,
+    );
 
     // 如果删除的是选中的节点，清空选中状态
     if (selectedNodeId.value === nodeId) {
@@ -156,16 +159,10 @@ export const useWorkflowStore = defineStore("workflow", () => {
 
     const nodeIdSet = new Set(nodeIds);
 
-    nodes.value = produce(nodes.value, (draft: WorkflowNode[]) => {
-      return draft.filter((n: WorkflowNode) => !nodeIdSet.has(n.id));
-    });
-
-    edges.value = produce(edges.value, (draft: WorkflowEdge[]) => {
-      return draft.filter(
-        (e: WorkflowEdge) =>
-          !nodeIdSet.has(e.source) && !nodeIdSet.has(e.target),
-      );
-    });
+    nodes.value = nodes.value.filter((n) => !nodeIdSet.has(n.id));
+    edges.value = edges.value.filter(
+      (e) => !nodeIdSet.has(e.source) && !nodeIdSet.has(e.target),
+    );
 
     // 如果删除的节点包含选中的节点，清空选中状态
     if (selectedNodeId.value && nodeIdSet.has(selectedNodeId.value)) {
@@ -186,12 +183,16 @@ export const useWorkflowStore = defineStore("workflow", () => {
       updates: Object.keys(updates),
     });
 
-    nodes.value = produce(nodes.value, (draft: WorkflowNode[]) => {
-      const node = draft.find((n: WorkflowNode) => n.id === nodeId);
-      if (node) {
-        Object.assign(node, updates);
-      }
-    });
+    const index = nodes.value.findIndex((n) => n.id === nodeId);
+    if (index !== -1) {
+      // 使用 deepToRaw 深度转换更新数据
+      const rawUpdates = deepToRaw(updates);
+      nodes.value = [
+        ...nodes.value.slice(0, index),
+        { ...nodes.value[index], ...rawUpdates },
+        ...nodes.value.slice(index + 1),
+      ];
+    }
 
     isDirty.value = true;
   }
@@ -205,12 +206,14 @@ export const useWorkflowStore = defineStore("workflow", () => {
     nodeId: string,
     position: { x: number; y: number },
   ) {
-    nodes.value = produce(nodes.value, (draft: WorkflowNode[]) => {
-      const node = draft.find((n: WorkflowNode) => n.id === nodeId);
-      if (node) {
-        node.position = position;
-      }
-    });
+    const index = nodes.value.findIndex((n) => n.id === nodeId);
+    if (index !== -1) {
+      nodes.value = [
+        ...nodes.value.slice(0, index),
+        { ...nodes.value[index], position: { ...position } },
+        ...nodes.value.slice(index + 1),
+      ];
+    }
 
     isDirty.value = true;
   }
@@ -226,12 +229,19 @@ export const useWorkflowStore = defineStore("workflow", () => {
       dataKeys: Object.keys(data),
     });
 
-    nodes.value = produce(nodes.value, (draft: WorkflowNode[]) => {
-      const node = draft.find((n: WorkflowNode) => n.id === nodeId);
-      if (node) {
-        node.data = { ...node.data, ...data };
-      }
-    });
+    const index = nodes.value.findIndex((n) => n.id === nodeId);
+    if (index !== -1) {
+      // 使用 deepToRaw 深度转换数据
+      const rawData = deepToRaw(data);
+      nodes.value = [
+        ...nodes.value.slice(0, index),
+        {
+          ...nodes.value[index],
+          data: { ...nodes.value[index].data, ...rawData },
+        },
+        ...nodes.value.slice(index + 1),
+      ];
+    }
 
     isDirty.value = true;
   }
@@ -239,7 +249,7 @@ export const useWorkflowStore = defineStore("workflow", () => {
   // ========== Actions - 边操作 ==========
 
   /**
-   * 添加边
+   * 添加边（带 Proxy 转换和验证）
    * @param edge 边对象
    */
   function addEdge(edge: WorkflowEdge) {
@@ -247,17 +257,31 @@ export const useWorkflowStore = defineStore("workflow", () => {
       edgeId: edge.id,
       source: edge.source,
       target: edge.target,
+      type: edge.type,
     });
 
-    edges.value = produce(edges.value, (draft: WorkflowEdge[]) => {
-      draft.push(edge);
-    });
+    // 使用 deepToRaw 转换 Proxy 对象
+    const rawEdge = deepToRaw(edge);
+
+    // 验证边对象
+    const validation = validateEdge(rawEdge);
+    const finalEdge = validation.fixed || rawEdge;
+
+    // 确保边有 type 属性
+    if (!finalEdge.type) {
+      finalEdge.type = "default";
+      console.warn("[WorkflowStore] 边对象缺少 type，已自动设置为 default", {
+        edgeId: finalEdge.id,
+      });
+    }
+
+    edges.value = [...edges.value, finalEdge];
 
     isDirty.value = true;
   }
 
   /**
-   * 批量添加边
+   * 批量添加边（带 Proxy 转换和验证）
    * @param newEdges 边数组
    */
   function addEdges(newEdges: WorkflowEdge[]) {
@@ -265,9 +289,13 @@ export const useWorkflowStore = defineStore("workflow", () => {
       count: newEdges.length,
     });
 
-    edges.value = produce(edges.value, (draft: WorkflowEdge[]) => {
-      draft.push(...newEdges);
-    });
+    // 使用 deepToRaw 深度转换所有边
+    const rawEdges = newEdges.map((e) => deepToRaw(e));
+
+    // 使用 normalizeEdges 规范化所有边
+    const normalizedEdges = normalizeEdges(rawEdges);
+
+    edges.value = [...edges.value, ...normalizedEdges];
 
     isDirty.value = true;
   }
@@ -279,12 +307,7 @@ export const useWorkflowStore = defineStore("workflow", () => {
   function removeEdge(edgeId: string) {
     console.log("[WorkflowStore] 移除边", { edgeId });
 
-    edges.value = produce(edges.value, (draft: WorkflowEdge[]) => {
-      const index = draft.findIndex((e: WorkflowEdge) => e.id === edgeId);
-      if (index !== -1) {
-        draft.splice(index, 1);
-      }
-    });
+    edges.value = edges.value.filter((e) => e.id !== edgeId);
 
     // 如果删除的是选中的边，清空选中状态
     if (selectedEdgeId.value === edgeId) {
@@ -304,10 +327,7 @@ export const useWorkflowStore = defineStore("workflow", () => {
     });
 
     const edgeIdSet = new Set(edgeIds);
-
-    edges.value = produce(edges.value, (draft: WorkflowEdge[]) => {
-      return draft.filter((e: WorkflowEdge) => !edgeIdSet.has(e.id));
-    });
+    edges.value = edges.value.filter((e) => !edgeIdSet.has(e.id));
 
     // 如果删除的边包含选中的边，清空选中状态
     if (selectedEdgeId.value && edgeIdSet.has(selectedEdgeId.value)) {
@@ -318,7 +338,7 @@ export const useWorkflowStore = defineStore("workflow", () => {
   }
 
   /**
-   * 更新边
+   * 更新边（带 Proxy 转换和验证）
    * @param edgeId 边 ID
    * @param updates 更新的属性
    */
@@ -328,12 +348,24 @@ export const useWorkflowStore = defineStore("workflow", () => {
       updates: Object.keys(updates),
     });
 
-    edges.value = produce(edges.value, (draft: WorkflowEdge[]) => {
-      const edge = draft.find((e: WorkflowEdge) => e.id === edgeId);
-      if (edge) {
-        Object.assign(edge, updates);
-      }
-    });
+    const index = edges.value.findIndex((e) => e.id === edgeId);
+    if (index !== -1) {
+      // 使用 deepToRaw 深度转换更新数据
+      const rawUpdates = deepToRaw(updates);
+
+      // 合并更新，确保 type 属性存在
+      const updatedEdge = {
+        ...edges.value[index],
+        ...rawUpdates,
+        type: rawUpdates.type || edges.value[index].type || "default",
+      };
+
+      edges.value = [
+        ...edges.value.slice(0, index),
+        updatedEdge,
+        ...edges.value.slice(index + 1),
+      ];
+    }
 
     isDirty.value = true;
   }
@@ -533,6 +565,55 @@ export const useWorkflowStore = defineStore("workflow", () => {
     return edges.value.some((e) => e.id === edgeId);
   }
 
+  // ========== Actions - 测试操作 ==========
+
+  /**
+   * 开始测试
+   */
+  function startTesting() {
+    console.log("[WorkflowStore] 开始测试工作流");
+    isTesting.value = true;
+    testResult.value = null;
+    nodeExecutionStatus.value = {};
+  }
+
+  /**
+   * 停止测试
+   */
+  function stopTesting() {
+    console.log("[WorkflowStore] 停止测试工作流");
+    isTesting.value = false;
+  }
+
+  /**
+   * 更新测试结果
+   * @param result 测试结果
+   */
+  function updateTestResult(result: any) {
+    testResult.value = result;
+  }
+
+  /**
+   * 更新节点执行状态
+   * @param nodeId 节点 ID
+   * @param status 执行状态
+   */
+  function updateNodeExecutionStatus(nodeId: string, status: string) {
+    nodeExecutionStatus.value = {
+      ...nodeExecutionStatus.value,
+      [nodeId]: status,
+    };
+  }
+
+  /**
+   * 清空测试数据
+   */
+  function clearTestData() {
+    console.log("[WorkflowStore] 清空测试数据");
+    testResult.value = null;
+    nodeExecutionStatus.value = {};
+  }
+
   return {
     // 状态
     nodes,
@@ -597,5 +678,17 @@ export const useWorkflowStore = defineStore("workflow", () => {
     getOutgoingEdges,
     hasNode,
     hasEdge,
+
+    // 测试相关状态
+    isTesting,
+    testResult,
+    nodeExecutionStatus,
+
+    // Actions - 测试操作
+    startTesting,
+    stopTesting,
+    updateTestResult,
+    updateNodeExecutionStatus,
+    clearTestData,
   };
 });

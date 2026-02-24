@@ -538,6 +538,10 @@ api.route("/metrics", metrics);
 import { sessions } from "./routes/sessions";
 api.route("/sessions", sessions);
 
+// 挂载工作流测试路由
+import workflowTest from "./routes/workflow-test";
+api.route("/workflows", workflowTest);
+
 // 知识库服务代理 - 转发到独立的知识库服务
 const KNOWLEDGE_SERVICE_URL =
   process.env.KNOWLEDGE_SERVICE_URL || "http://localhost:8912";
@@ -862,7 +866,8 @@ logger.info("分布式锁清理定时任务已启动");
 
 // 5.5 执行技能数据一致性检查
 logger.info("执行技能数据一致性检查...");
-const { runStartupConsistencyCheck } = await import("./skills/consistency-checker");
+const { runStartupConsistencyCheck } =
+  await import("./skills/consistency-checker");
 const { skillCache } = await import("./skills/loader");
 await runStartupConsistencyCheck(skillCache).catch((err) => {
   logger.error("技能数据一致性检查失败", { error: err.message });

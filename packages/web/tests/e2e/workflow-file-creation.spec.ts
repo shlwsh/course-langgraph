@@ -127,7 +127,7 @@ edges:
   - id: edge_1
     source: input_1
     target: output_1
-    type: data
+    type: default
 `;
 
     // 清空编辑器并输入新内容
@@ -195,7 +195,7 @@ edges:
   - id: edge_1
     source: input_1
     target: output_1
-    type: data
+    type: default
 `;
 
     const updateResponse = await fetch(

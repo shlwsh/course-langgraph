@@ -16,6 +16,12 @@
       </el-button-group>
 
       <div class="toolbar-right">
+        <el-button
+          @click="showTestDialog = true"
+          :disabled="nodes.length === 0"
+        >
+          测试工作流
+        </el-button>
         <el-button type="primary" @click="saveWorkflow">
           保存 Workflow
         </el-button>
@@ -96,100 +102,17 @@
       </VueFlow>
 
       <!-- 节点配置面板 -->
-      <el-drawer
-        :model-value="showConfigPanel"
-        @update:model-value="
-          (val: boolean) => {
-            showConfigPanel = val;
-            logInfo('配置面板状态更新', { value: val });
-          }
-        "
-        title="节点配置"
-        direction="rtl"
-        size="400px"
-        :append-to-body="true"
-        :destroy-on-close="false"
-      >
-        <div v-if="selectedNode" class="node-config">
-          <el-form :model="selectedNode.data" label-width="100px">
-            <el-form-item label="节点标签">
-              <el-input v-model="selectedNode.data.label" />
-            </el-form-item>
+      <NodeConfigPanel
+        v-model="showConfigPanel"
+        :selected-node="selectedNode"
+        @save="handleSaveNodeConfig"
+      />
 
-            <!-- 根据节点类型显示不同的配置项 -->
-            <template v-if="selectedNode.type === 'input'">
-              <InputNodeConfig v-model="selectedNode.data.config" />
-            </template>
-            <template v-else-if="selectedNode.type === 'output'">
-              <OutputNodeConfig v-model="selectedNode.data.config" />
-            </template>
-            <template v-else-if="selectedNode.type === 'condition'">
-              <ConditionNodeConfig v-model="selectedNode.data.config" />
-            </template>
-            <template v-else-if="selectedNode.type === 'transform'">
-              <TransformNodeConfig v-model="selectedNode.data.config" />
-            </template>
-            <template v-else-if="selectedNode.type === 'api'">
-              <ApiNodeConfig v-model="selectedNode.data.config" />
-            </template>
-            <template v-else-if="selectedNode.type === 'loop'">
-              <LoopNodeConfig v-model="selectedNode.data.config" />
-            </template>
-            <template v-else-if="selectedNode.type === 'parallel'">
-              <ParallelNodeConfig v-model="selectedNode.data.config" />
-            </template>
-            <template v-else-if="selectedNode.type === 'skill'">
-              <SkillNodeConfig v-model="selectedNode.data.config" />
-            </template>
-            <template v-else-if="selectedNode.type === 'script'">
-              <ScriptNodeConfig v-model="selectedNode.data.config" />
-            </template>
-            <template v-else-if="selectedNode.type === 'database'">
-              <DatabaseNodeConfig v-model="selectedNode.data.config" />
-            </template>
-            <!-- 新增的节点配置组件 -->
-            <template v-else-if="selectedNode.type === 'llm'">
-              <LLMNodeConfig v-model="selectedNode.data.config" />
-            </template>
-            <template v-else-if="selectedNode.type === 'agent'">
-              <AgentNodeConfig v-model="selectedNode.data.config" />
-            </template>
-            <template v-else-if="selectedNode.type === 'if-else'">
-              <IfElseNodeConfig v-model="selectedNode.data.config" />
-            </template>
-            <template v-else-if="selectedNode.type === 'code'">
-              <CodeNodeConfig v-model="selectedNode.data.config" />
-            </template>
-            <template v-else-if="selectedNode.type === 'http-request'">
-              <HttpRequestNodeConfig v-model="selectedNode.data.config" />
-            </template>
-            <template v-else-if="selectedNode.type === 'knowledge-retrieval'">
-              <KnowledgeRetrievalNodeConfig
-                v-model="selectedNode.data.config"
-              />
-            </template>
-            <template v-else-if="selectedNode.type === 'iteration'">
-              <IterationNodeConfig v-model="selectedNode.data.config" />
-            </template>
-            <template v-else-if="selectedNode.type === 'template-transform'">
-              <TemplateTransformNodeConfig v-model="selectedNode.data.config" />
-            </template>
-            <template v-else-if="selectedNode.type === 'variable-assigner'">
-              <VariableAssignerNodeConfig v-model="selectedNode.data.config" />
-            </template>
-            <template v-else-if="selectedNode.type === 'parameter-extractor'">
-              <ParameterExtractorNodeConfig
-                v-model="selectedNode.data.config"
-              />
-            </template>
-            <template v-else-if="selectedNode.type === 'question-classifier'">
-              <QuestionClassifierNodeConfig
-                v-model="selectedNode.data.config"
-              />
-            </template>
-          </el-form>
-        </div>
-      </el-drawer>
+      <!-- 测试对话框 -->
+      <WorkflowTestDialog
+        v-model="showTestDialog"
+        :workflow="currentWorkflow"
+      />
     </div>
   </div>
 </template>
@@ -223,12 +146,8 @@ import {
   ZoomIn,
   ZoomOut,
 } from "lucide-vue-next";
-import { computed, nextTick, ref, shallowRef, watch } from "vue";
-import type {
-  PortDefinition,
-  WorkflowEdge,
-  WorkflowNode,
-} from "../types/workflow";
+import { computed, markRaw, nextTick, ref, shallowRef, watch } from "vue";
+import type { PortDefinition, WorkflowNode } from "../types/workflow";
 import type { WorkflowDSL } from "../types/workflow-dsl";
 import { getViewport, saveViewport } from "../utils/mode-switcher";
 import {
@@ -236,26 +155,33 @@ import {
   type ValidationError,
   type ValidationResult,
 } from "../utils/workflow-validator-enhanced";
-import ApiNodeConfig from "./workflow-nodes/ApiNodeConfig.vue";
-import ConditionNodeConfig from "./workflow-nodes/ConditionNodeConfig.vue";
 import CustomNode from "./workflow-nodes/CustomNode.vue";
-import DatabaseNodeConfig from "./workflow-nodes/DatabaseNodeConfig.vue";
-import InputNodeConfig from "./workflow-nodes/InputNodeConfig.vue";
-import LoopNodeConfig from "./workflow-nodes/LoopNodeConfig.vue";
-import OutputNodeConfig from "./workflow-nodes/OutputNodeConfig.vue";
-import ParallelNodeConfig from "./workflow-nodes/ParallelNodeConfig.vue";
-import ScriptNodeConfig from "./workflow-nodes/ScriptNodeConfig.vue";
-import SkillNodeConfig from "./workflow-nodes/SkillNodeConfig.vue";
-import TransformNodeConfig from "./workflow-nodes/TransformNodeConfig.vue";
+
 // 导入新增的节点配置组件
 
+// 导入测试对话框
+import WorkflowTestDialog from "./WorkflowTestDialog.vue";
+
+// 导入节点配置面板
+import NodeConfigPanel from "./NodeConfigPanel.vue";
+
 // 导入 Pinia Stores
-import { useWorkflowStore } from "../stores/workflow";
-import { useHistoryStore } from "../stores/history";
+import { HistoryAction, useHistoryStore } from "../stores/history";
 import { useVariableStore } from "../stores/variable";
+import { useWorkflowStore } from "../stores/workflow";
 
 // 导入草稿管理器
 import { DraftManager } from "../utils/draft-manager-enhanced";
+
+// 导入 DSL 解析器和序列化器
+import { WorkflowDSLParser } from "../utils/workflow-dsl-parser-enhanced";
+import { WorkflowDSLSerializer } from "../utils/workflow-dsl-serializer-enhanced";
+
+// 导入连接验证器
+import { ConnectionValidator } from "../utils/connection-validator-enhanced";
+
+// 导入边对象工具函数
+import { createEdge, validateEdge } from "../utils/edge-utils";
 
 /**
  * 组件属性
@@ -285,11 +211,6 @@ const emit = defineEmits<Emits>();
 const workflowStore = useWorkflowStore();
 const historyStore = useHistoryStore();
 const variableStore = useVariableStore();
-
-/**
- * 初始化草稿管理器
- */
-const draftManager = props.skillId ? new DraftManager(props.skillId) : null;
 
 /**
  * Vue Flow 实例
@@ -327,20 +248,20 @@ const viewport = computed({
 
 /**
  * 注册自定义节点类型
- * 使用 shallowRef 避免深度响应式导致的循环更新
+ * 使用 shallowRef 和 markRaw 避免深度响应式导致的循环更新和性能问题
  */
 
 const nodeTypesConfig = shallowRef({
-  input: CustomNode as any,
-  output: CustomNode as any,
-  condition: CustomNode as any,
-  transform: CustomNode as any,
-  api: CustomNode as any,
-  loop: CustomNode as any,
-  parallel: CustomNode as any,
-  skill: CustomNode as any,
-  script: CustomNode as any,
-  database: CustomNode as any,
+  input: markRaw(CustomNode) as any,
+  output: markRaw(CustomNode) as any,
+  condition: markRaw(CustomNode) as any,
+  transform: markRaw(CustomNode) as any,
+  api: markRaw(CustomNode) as any,
+  loop: markRaw(CustomNode) as any,
+  parallel: markRaw(CustomNode) as any,
+  skill: markRaw(CustomNode) as any,
+  script: markRaw(CustomNode) as any,
+  database: markRaw(CustomNode) as any,
 });
 
 /**
@@ -431,6 +352,38 @@ const isInitializing = ref(false); // 初始化状态
 const initializationError = ref<string | null>(null); // 初始化错误
 const workflowKey = ref(0); // 用于强制重新渲染 VueFlow
 const isFlowReady = ref(false); // VueFlow 是否准备好渲染
+
+/**
+ * 测试对话框显示状态
+ */
+const showTestDialog = ref(false);
+
+/**
+ * 当前工作流（用于测试）
+ */
+const currentWorkflow = computed(() => {
+  return WorkflowDSLSerializer.serialize(
+    workflowStore.nodes,
+    workflowStore.edges,
+    variableStore.getAllVariables ? variableStore.getAllVariables() : {},
+  );
+});
+
+/**
+ * 处理节点配置保存
+ */
+function handleSaveNodeConfig() {
+  logInfo("节点配置已保存", {
+    nodeId: selectedNode.value?.id,
+    nodeType: selectedNode.value?.type,
+    nodeLabel: selectedNode.value?.data?.label,
+  });
+
+  // 关闭配置面板
+  showConfigPanel.value = false;
+
+  ElMessage.success("节点配置已保存");
+}
 
 /**
  * 监听节点面板状态变化（调试用）
@@ -718,11 +671,8 @@ watch(
 /**
  * 保存历史记录（使用 Store）
  */
-function saveHistory() {
-  historyStore.saveSnapshot({
-    nodes: workflowStore.nodes,
-    edges: workflowStore.edges,
-  });
+function saveHistory(action: HistoryAction = HistoryAction.BatchChange) {
+  historyStore.saveSnapshot(workflowStore.nodes, workflowStore.edges, action);
 }
 
 /**
@@ -929,7 +879,7 @@ function createNodeFromType(
       });
     });
 
-    saveHistory();
+    saveHistory(HistoryAction.NodeAdd);
 
     logInfo("节点创建成功", { nodeId: newNode.id, type: newNode.type });
     ElMessage.success(`已添加${nodeTypeData.label}`);
@@ -1165,32 +1115,33 @@ function onConnect(params: any) {
 
   logInfo("连接验证通过");
 
-  // 创建新边
-  const newEdge: WorkflowEdge = {
-    id: `edge_${Date.now()}`,
-    source: params.source,
-    target: params.target,
+  // 使用 createEdge 工厂函数创建新边
+  const newEdge = createEdge(params.source, params.target, {
     sourceHandle: params.sourceHandle,
     targetHandle: params.targetHandle,
     type: "default",
-  };
+  });
 
-  // 验证边数据
-  const nodeIds = new Set(workflowStore.nodes.map((n) => n.id));
-  const edgeValidation = validateEdgeData(newEdge, nodeIds);
+  // 验证边对象
+  const edgeValidation = validateEdge(newEdge);
   if (!edgeValidation.valid) {
-    logError("边数据验证失败", { errors: edgeValidation.errors });
-    ElMessage.error(`连接创建失败: ${edgeValidation.errors.join(", ")}`);
+    logError("边对象验证失败", { errors: edgeValidation.errors });
+    ElMessage.error(
+      `连接创建失败: ${edgeValidation.errors.map((e) => e.message).join(", ")}`,
+    );
     return;
   }
 
-  logInfo("边数据验证通过，添加连接", { edgeId: newEdge.id });
+  // 使用修复后的边对象（如果有）
+  const finalEdge = edgeValidation.fixed || newEdge;
 
-  // 添加连接到 Store
-  workflowStore.addEdge(newEdge);
-  saveHistory();
+  logInfo("边对象验证通过，添加连接", { edgeId: finalEdge.id });
 
-  logInfo("连接创建成功", { edgeId: newEdge.id });
+  // 添加连接到 Store（Store 会自动处理 Proxy 转换）
+  workflowStore.addEdge(finalEdge);
+  saveHistory(HistoryAction.EdgeAdd);
+
+  logInfo("连接创建成功", { edgeId: finalEdge.id });
   ElMessage.success("连接成功");
 }
 
@@ -1203,13 +1154,13 @@ function deleteSelected() {
     workflowStore.removeNode(nodeId);
     workflowStore.clearSelection();
     showConfigPanel.value = false;
-    saveHistory();
+    saveHistory(HistoryAction.NodeDelete);
     ElMessage.success("已删除节点");
   } else if (selectedEdge.value) {
     const edgeId = selectedEdge.value.id;
     workflowStore.removeEdge(edgeId);
     workflowStore.clearSelection();
-    saveHistory();
+    saveHistory(HistoryAction.EdgeDelete);
     ElMessage.success("已删除连接");
   } else {
     ElMessage.warning("请先选择要删除的节点或连接");
@@ -1306,8 +1257,8 @@ async function saveWorkflow() {
     workflowStore.markAsSaved();
 
     // 清空草稿
-    if (draftManager) {
-      draftManager.clearDraft();
+    if (props.skillId) {
+      DraftManager.clearDraft(props.skillId);
     }
 
     // 不在这里显示消息，让父组件决定显示什么消息
@@ -1390,7 +1341,7 @@ function pasteNode() {
   };
 
   workflowStore.addNode(newNode);
-  saveHistory();
+  saveHistory(HistoryAction.Paste);
 
   // 选中新节点
   workflowStore.selectNode(newNode.id);
@@ -1439,7 +1390,7 @@ async function autoAddStartNode() {
       workflowStore.addNode(startNode as any);
 
       // 保存历史记录
-      saveHistory();
+      saveHistory(HistoryAction.NodeAdd);
 
       // 等待节点渲染完成
       await nextTick();
@@ -1466,8 +1417,8 @@ onMounted(() => {
   window.addEventListener("keydown", handleKeyDown);
 
   // 加载草稿（如果有）
-  if (draftManager) {
-    const draft = draftManager.loadDraft();
+  if (props.skillId) {
+    const draft = DraftManager.loadDraft(props.skillId);
     if (draft) {
       workflowStore.setWorkflow(draft.nodes, draft.edges);
       console.log("[WorkflowDesigner] 草稿已加载");
@@ -1476,14 +1427,28 @@ onMounted(() => {
   }
 
   // 监听工作流变化并自动保存草稿
-  if (draftManager) {
+  if (props.skillId) {
     watch(
       () => [workflowStore.nodes, workflowStore.edges],
       () => {
-        if (workflowStore.isDirty) {
-          draftManager.saveDraft({
-            nodes: workflowStore.nodes,
-            edges: workflowStore.edges,
+        if (workflowStore.isDirty && props.skillId) {
+          DraftManager.saveDraft(props.skillId, {
+            version: "1.0",
+            source: "workflow",
+            variables: {},
+            nodes: workflowStore.nodes.map((n: any) => ({
+              id: n.id,
+              type: n.type,
+              label: n.data.label,
+              position: n.position,
+              config: n.data.config || {},
+            })),
+            edges: workflowStore.edges.map((e: any) => ({
+              id: e.id,
+              source: e.source,
+              target: e.target,
+              type: e.type || "data",
+            })),
           });
         }
       },
@@ -1532,10 +1497,24 @@ onUnmounted(() => {
   }
 
   // 保存草稿
-  if (draftManager && workflowStore.isDirty) {
-    draftManager.saveDraft({
-      nodes: workflowStore.nodes,
-      edges: workflowStore.edges,
+  if (props.skillId && workflowStore.isDirty) {
+    DraftManager.saveDraft(props.skillId, {
+      version: "1.0",
+      source: "workflow",
+      variables: {},
+      nodes: workflowStore.nodes.map((n: any) => ({
+        id: n.id,
+        type: n.type,
+        label: n.data.label,
+        position: n.position,
+        config: n.data.config || {},
+      })),
+      edges: workflowStore.edges.map((e: any) => ({
+        id: e.id,
+        source: e.source,
+        target: e.target,
+        type: e.type || "data",
+      })),
     });
     console.log("[WorkflowDesigner] 草稿已保存");
   }

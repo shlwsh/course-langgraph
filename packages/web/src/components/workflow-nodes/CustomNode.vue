@@ -1,8 +1,27 @@
 <template>
-  <div :class="['custom-node', `node-${type}`]" :style="nodeStyle">
+  <div
+    :class="['custom-node', `node-${type}`, executionStatusClass]"
+    :style="nodeStyle"
+  >
     <div class="node-header">
       <component :is="icon" class="node-icon" :size="16" />
       <span class="node-label">{{ data.label }}</span>
+      <!-- 执行状态指示器 -->
+      <div v-if="executionStatus" class="execution-indicator">
+        <span v-if="executionStatus === 'running'" class="status-icon running">
+          <span class="spinner"></span>
+        </span>
+        <span
+          v-else-if="executionStatus === 'success'"
+          class="status-icon success"
+          >✓</span
+        >
+        <span
+          v-else-if="executionStatus === 'failed'"
+          class="status-icon failed"
+          >✗</span
+        >
+      </div>
     </div>
 
     <!-- 输入端口 -->
@@ -56,6 +75,7 @@ import {
     Wand2,
 } from "lucide-vue-next";
 import { computed } from "vue";
+import { useWorkflowStore } from "../../stores/workflow";
 
 interface Props {
   id: string;
@@ -69,6 +89,26 @@ interface Props {
 }
 
 const props = defineProps<Props>();
+
+/**
+ * 获取 Workflow Store
+ */
+const workflowStore = useWorkflowStore();
+
+/**
+ * 获取节点执行状态
+ */
+const executionStatus = computed(() => {
+  return workflowStore.nodeExecutionStatus[props.id] || null;
+});
+
+/**
+ * 执行状态 CSS 类
+ */
+const executionStatusClass = computed(() => {
+  if (!executionStatus.value) return "";
+  return `execution-${executionStatus.value}`;
+});
 
 /**
  * 根据节点类型获取图标
@@ -234,5 +274,88 @@ const nodeStyle = computed(() => {
 
 .node-database {
   border-color: #607d8b;
+}
+
+/* 执行状态样式 */
+.execution-indicator {
+  margin-left: auto;
+  display: flex;
+  align-items: center;
+}
+
+.status-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  font-size: 12px;
+  font-weight: bold;
+}
+
+.status-icon.running {
+  background: #409eff;
+  color: white;
+}
+
+.status-icon.success {
+  background: #67c23a;
+  color: white;
+}
+
+.status-icon.failed {
+  background: #f56c6c;
+  color: white;
+}
+
+/* 旋转动画 */
+.spinner {
+  display: inline-block;
+  width: 10px;
+  height: 10px;
+  border: 2px solid rgba(255, 255, 255, 0.3);
+  border-top-color: white;
+  border-radius: 50%;
+  animation: spin 0.8s linear infinite;
+}
+
+@keyframes spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+/* 执行状态高亮效果 */
+.custom-node.execution-running {
+  border-color: #409eff;
+  box-shadow:
+    0 0 0 3px rgba(64, 158, 255, 0.2),
+    0 4px 12px rgba(0, 0, 0, 0.15);
+  animation: pulse 1.5s ease-in-out infinite;
+}
+
+.custom-node.execution-success {
+  border-color: #67c23a;
+  box-shadow: 0 0 0 3px rgba(103, 194, 58, 0.2);
+}
+
+.custom-node.execution-failed {
+  border-color: #f56c6c;
+  box-shadow: 0 0 0 3px rgba(245, 108, 108, 0.2);
+}
+
+@keyframes pulse {
+  0%,
+  100% {
+    box-shadow:
+      0 0 0 3px rgba(64, 158, 255, 0.2),
+      0 4px 12px rgba(0, 0, 0, 0.15);
+  }
+  50% {
+    box-shadow:
+      0 0 0 6px rgba(64, 158, 255, 0.3),
+      0 4px 12px rgba(0, 0, 0, 0.15);
+  }
 }
 </style>

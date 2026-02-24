@@ -276,7 +276,7 @@ import {
     X,
 } from "lucide-vue-next";
 import { computed, onMounted, ref } from "vue";
-import { useRouter } from "vue-router";
+import { useRoute, useRouter } from "vue-router";
 import WorkflowDesigner from "../components/WorkflowDesigner.vue";
 import type { WorkflowDSL } from "../types/workflow-dsl";
 import { parseWorkflowDSL } from "../utils/workflow-dsl-parser";
@@ -284,6 +284,7 @@ import { parseWorkflowDSL } from "../utils/workflow-dsl-parser";
 /**
  * 路由
  */
+const route = useRoute();
 const router = useRouter();
 
 /**
@@ -611,8 +612,15 @@ async function saveWorkflow() {
 
   saving.value = true;
   try {
+    // 从 currentFilePath 中提取文件名（格式：skillId/fileName）
+    const fileName = currentFilePath.value
+      ? currentFilePath.value.split("/").pop() || "workflow.yaml"
+      : "workflow.yaml";
+
     logInfo("保存工作流", {
       skillId: currentSkillId.value,
+      fileName: fileName,
+      filePath: currentFilePath.value,
       nodeCount: workflowData.value.nodes.length,
       edgeCount: workflowData.value.edges.length,
     });
@@ -638,7 +646,7 @@ async function saveWorkflow() {
           workflowFile: {
             action: currentFilePath.value ? "update" : "create",
             content: yamlContent,
-            filename: "workflow.yaml",
+            filename: fileName,
           },
         }),
       },
@@ -649,10 +657,13 @@ async function saveWorkflow() {
     }
 
     modified.value = false;
-    currentFilePath.value = `${currentSkillId.value}/workflow.yaml`;
+    // 更新路径
+    currentFilePath.value = `${currentSkillId.value}/${fileName}`;
 
     ElMessage.success("工作流已保存");
-    logInfo("工作流保存成功");
+    logInfo("工作流保存成功", {
+      filePath: currentFilePath.value,
+    });
 
     // 刷新文件列表
     await loadWorkflowFiles();
@@ -904,6 +915,81 @@ onMounted(async () => {
 
   // 加载数据
   await Promise.all([loadAvailableSkills(), loadWorkflowFiles()]);
+
+  // 检查 URL 参数，如果有 skillId，自动加载对应的工作流
+  const skillIdParam = route.query.skillId as string;
+  const skillNameParam = route.query.skillName as string;
+  const fileNameParam = (route.query.fileName as string) || "workflow.yaml";
+
+  if (skillIdParam) {
+    logInfo("从 URL 参数加载工作流", {
+      skillId: skillIdParam,
+      skillName: skillNameParam,
+      fileName: fileNameParam,
+    });
+
+    try {
+      // 获取技能详情
+      const response = await fetch(
+        `http://localhost:8910/api/skills/${skillIdParam}`,
+      );
+      if (!response.ok) {
+        throw new Error(`HTTP ${response.status}: ${response.statusText}`);
+      }
+
+      const detail = await response.json();
+
+      // 处理不同的响应格式
+      let skillData: any;
+      if (detail.status === "success" && detail.data) {
+        skillData = detail.data;
+      } else {
+        skillData = detail;
+      }
+
+      if (!skillData.workflowFile || !skillData.workflowFile.exists) {
+        ElMessage.warning("该技能没有工作流文件");
+        logWarn("技能没有工作流文件", {
+          skillId: skillIdParam,
+          hasWorkflowFile: !!skillData.workflowFile,
+          exists: skillData.workflowFile?.exists,
+        });
+        return;
+      }
+
+      // 解析工作流内容
+      const parseResult = parseWorkflowDSL(skillData.workflowFile.content);
+      if (!parseResult.success || !parseResult.data) {
+        const errorMsg =
+          parseResult.errors?.map((e) => e.message).join("\n") || "解析失败";
+        throw new Error(`工作流解析失败: ${errorMsg}`);
+      }
+
+      // 设置工作流数据
+      workflowData.value = parseResult.data;
+      currentWorkflowName.value =
+        skillNameParam ||
+        skillData.metadata?.name ||
+        skillData.name ||
+        "未命名工作流";
+      // 使用 URL 参数中的 fileName，而不是硬编码的 "workflow.yaml"
+      currentFilePath.value = `${skillIdParam}/${fileNameParam}`;
+      currentSkillId.value = skillIdParam;
+      modified.value = false;
+      workflowKey.value++;
+
+      logInfo("工作流自动加载成功", {
+        name: currentWorkflowName.value,
+        fileName: fileNameParam,
+        filePath: currentFilePath.value,
+        nodeCount: parseResult.data.nodes.length,
+        edgeCount: parseResult.data.edges.length,
+      });
+    } catch (error: any) {
+      logError("自动加载工作流失败", error);
+      ElMessage.error(`加载工作流失败: ${error.message}`);
+    }
+  }
 });
 </script>
 

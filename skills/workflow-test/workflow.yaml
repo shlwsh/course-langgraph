@@ -45,9 +45,9 @@ edges:
   - id: edge_1
     source: input_1
     target: transform_1
-    type: data
+    type: default
 
   - id: edge_2
     source: transform_1
     target: output_1
-    type: data
+    type: default

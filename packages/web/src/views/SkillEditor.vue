@@ -200,23 +200,9 @@
                 class="markdown-mode-switcher"
               >
                 <button
-                  @click="workflowEditMode = 'source'"
-                  :class="[
-                    'mode-toggle-btn',
-                    { active: workflowEditMode === 'source' },
-                  ]"
-                  title="源码模式"
-                >
-                  <Code :size="14" />
-                  <span>源码</span>
-                </button>
-                <button
-                  @click="switchToVisualMode()"
-                  :class="[
-                    'mode-toggle-btn',
-                    { active: workflowEditMode === 'visual' },
-                  ]"
-                  title="设计模式"
+                  @click="openWorkflowEditor()"
+                  :class="['mode-toggle-btn']"
+                  title="在独立页面中打开工作流设计器"
                 >
                   <Eye :size="14" />
                   <span>设计</span>
@@ -337,9 +323,7 @@
             <div
               v-show="
                 (currentFile === 'SKILL.md' && markdownMode === 'source') ||
-                (currentFile === 'workflow.yaml' &&
-                  workflowEditMode === 'source') ||
-                (currentFile !== 'SKILL.md' && currentFile !== 'workflow.yaml')
+                currentFile !== 'SKILL.md'
               "
               ref="monacoEditorRef"
               class="monaco-editor"
@@ -351,28 +335,6 @@
               class="markdown-preview"
               v-html="markdownPreviewHtml"
             ></div>
-
-            <!-- 工作流可视化编辑器 -->
-            <div
-              v-if="
-                currentFile === 'workflow.yaml' && workflowEditMode === 'visual'
-              "
-              class="workflow-visual-editor"
-            >
-              <WorkflowDesigner
-                v-if="workflowData && workflowReady"
-                :key="workflowKey"
-                :workflow="workflowData"
-                :skill-id="skillId"
-                @save="handleWorkflowSave"
-              />
-              <div v-else-if="!workflowData" class="workflow-loading">
-                <p>工作流数据为空，请先在源码模式中创建工作流</p>
-              </div>
-              <div v-else class="workflow-loading">
-                <p>正在加载工作流...</p>
-              </div>
-            </div>
           </div>
         </div>
         <!-- end text-editor-container -->
@@ -437,54 +399,52 @@
 <script setup lang="ts">
 import { ElLoading, ElMessage, ElMessageBox } from "element-plus";
 import {
-  Bold,
-  CheckSquare,
-  Code,
-  Eye,
-  FileCode,
-  FileText,
-  Image,
-  Italic,
-  Link,
-  List,
-  ListOrdered,
-  LogOut,
-  Play,
-  Plus,
-  Quote,
-  Redo,
-  RefreshCw,
-  Save,
-  Strikethrough,
-  Table,
-  Undo,
-  Workflow,
-  X,
+    Bold,
+    CheckSquare,
+    Code,
+    Eye,
+    FileCode,
+    FileText,
+    Image,
+    Italic,
+    Link,
+    List,
+    ListOrdered,
+    LogOut,
+    Play,
+    Plus,
+    Quote,
+    Redo,
+    RefreshCw,
+    Save,
+    Strikethrough,
+    Table,
+    Undo,
+    Workflow,
+    X,
 } from "lucide-vue-next";
 import { marked } from "marked";
 import * as monaco from "monaco-editor";
 import {
-  computed,
-  nextTick,
-  onActivated,
-  onMounted,
-  onUnmounted,
-  ref,
-  watch,
+    computed,
+    nextTick,
+    onActivated,
+    onMounted,
+    onUnmounted,
+    ref,
+    watch,
 } from "vue";
 import { useRoute, useRouter } from "vue-router";
 import { getSkillDetail, updateSkill } from "../api/skills";
 import SkillTestPanel from "../components/SkillTestPanel.vue";
-import WorkflowDesigner from "../components/WorkflowDesigner.vue";
 import type { SkillDetail } from "../types/skill";
 import type { CompatibilityResult, WorkflowDSL } from "../types/workflow-dsl";
 import { detectCompatibility } from "../utils/compatibility-detector";
 import {
-  cleanupExpiredDrafts,
-  clearDraft,
-  saveDraft,
+    cleanupExpiredDrafts,
+    clearDraft,
+    saveDraft,
 } from "../utils/mode-switcher";
-import { parseWorkflowDSL } from "../utils/workflow-dsl-parser";
 
 /**
  * 配置 Monaco Editor 环境
@@ -525,17 +485,9 @@ const isResizing = ref(false);
 const markdownMode = ref<"source" | "preview">("source");
 
 /**
- * 工作流数据（使用 WorkflowDSL 格式）
+ * 工作流修改标记（用于检测未保存的修改）
  */
-const workflowData = ref<WorkflowDSL | null>(null);
 const workflowModified = ref(false);
-const workflowReady = ref(false);
-const workflowKey = ref(0);
-
-/**
- * 工作流编辑模式：source（源码）或 visual（可视化）
- */
-const workflowEditMode = ref<"source" | "visual">("source");
 
 /**
  * 兼容性检测结果
@@ -1026,9 +978,9 @@ async function addNewFile() {
     type: newFileForm.value.type,
   });
 
-  // 如果是工作流文件，创建空的工作流结构并直接进入设计模式
+  // 如果是工作流文件，创建空的工作流结构
   if (newFileForm.value.type === "workflow") {
-    logInfo("[SkillEditor] 创建工作流文件，准备进入设计模式");
+    logInfo("[SkillEditor] 创建工作流文件");
 
     // 创建一个空的工作流结构（只包含基本字段，不包含节点）
     const emptyWorkflow: WorkflowDSL = {
@@ -1079,14 +1031,10 @@ async function addNewFile() {
     // 等待 DOM 更新
     await nextTick();
 
-    // 设置工作流数据为空结构
-    workflowData.value = emptyWorkflow;
+    // 打开工作流文件
+    openFile("workflow.yaml");
 
-    // 直接切换到可视化模式
-    logInfo("[SkillEditor] 准备切换到可视化模式");
-    await switchToVisualMode();
-
-    ElMessage.success("工作流文件已创建，正在初始化设计器...");
+    ElMessage.success('工作流文件已创建，点击"设计"按钮打开工作流设计器');
   } else {
     // 非工作流文件，使用默认内容
     const defaultContent = getDefaultFileContent(filePath);
@@ -1144,240 +1092,24 @@ async function deleteFile(filePath: string) {
 }
 
 /**
- * 切换到可视化模式
+ * 在独立页面中打开工作流编辑器
  */
-async function switchToVisualMode() {
-  await switchWorkflowEditMode("visual");
-}
-
-/**
- * 创建工作流临时文件
- * 从 workflow.yaml 复制内容到 workflow.yaml.tmp
- */
-async function createWorkflowTempFile() {
-  const workflowFile = fileContents.value.get("workflow.yaml");
-  if (!workflowFile) {
-    logWarn("[SkillEditor] workflow.yaml 文件不存在，无法创建临时文件");
-    return false;
-  }
-
-  // 删除旧的临时文件（如果存在）
-  if (fileContents.value.has("workflow.yaml.tmp")) {
-    fileContents.value.delete("workflow.yaml.tmp");
-    logInfo("[SkillEditor] 已删除旧的临时文件");
-  }
-
-  // 创建新的临时文件
-  fileContents.value.set("workflow.yaml.tmp", {
-    path: "workflow.yaml.tmp",
-    content: workflowFile.content,
-    modified: false, // 临时文件不标记为已修改
+function openWorkflowEditor() {
+  logInfo("[SkillEditor] 打开独立工作流编辑器", {
+    skillId: skillId.value,
+    skillName: skillDetail.value?.metadata.name,
+    currentFile: currentFile.value,
   });
 
-  logInfo("[SkillEditor] 已创建工作流临时文件", {
-    contentLength: workflowFile.content.length,
+  // 跳转到独立的工作流编辑器页面，并传递 skillId、skillName 和 fileName 参数
+  router.push({
+    path: "/workflow-editor",
+    query: {
+      skillId: skillId.value,
+      skillName: skillDetail.value?.metadata.name || "未命名技能",
+      fileName: currentFile.value || "workflow.yaml",
+    },
   });
-
-  return true;
-}
-
-/**
- * 同步工作流数据到临时文件
- * 将 workflowData 转换为 YAML 并更新到 workflow.yaml.tmp
- */
-async function syncWorkflowToTempFile() {
-  if (!workflowData.value) {
-    logWarn("[SkillEditor] 工作流数据为空，无法同步到临时文件");
-    return;
-  }
-
-  try {
-    const yaml = await import("js-yaml");
-    const yamlContent = yaml.dump(workflowData.value, {
-      indent: 2,
-      lineWidth: -1,
-      noRefs: true,
-      sortKeys: false,
-    });
-
-    const tempFile = fileContents.value.get("workflow.yaml.tmp");
-    if (tempFile) {
-      tempFile.content = yamlContent;
-      logInfo("[SkillEditor] 已同步工作流数据到临时文件", {
-        nodeCount: workflowData.value.nodes.length,
-        edgeCount: workflowData.value.edges.length,
-        contentLength: yamlContent.length,
-      });
-    } else {
-      logWarn("[SkillEditor] 临时文件不存在，无法同步");
-    }
-  } catch (error: any) {
-    logError("[SkillEditor] 同步工作流到临时文件失败", error);
-  }
-}
-
-/**
- * 提交临时文件到原始文件
- * 将 workflow.yaml.tmp 的内容覆盖到 workflow.yaml
- */
-async function commitTempFileToOriginal() {
-  const tempFile = fileContents.value.get("workflow.yaml.tmp");
-  const workflowFile = fileContents.value.get("workflow.yaml");
-
-  if (!tempFile) {
-    logWarn("[SkillEditor] 临时文件不存在，无法提交");
-    return false;
-  }
-
-  if (!workflowFile) {
-    logWarn("[SkillEditor] 原始文件不存在，无法提交");
-    return false;
-  }
-
-  // 将临时文件内容覆盖到原始文件
-  workflowFile.content = tempFile.content;
-  workflowFile.modified = true;
-
-  logInfo("[SkillEditor] 已将临时文件内容提交到原始文件", {
-    contentLength: tempFile.content.length,
-  });
-
-  return true;
-}
-
-/**
- * 清理工作流临时文件
- */
-function cleanupWorkflowTempFile() {
-  if (fileContents.value.has("workflow.yaml.tmp")) {
-    fileContents.value.delete("workflow.yaml.tmp");
-    logInfo("[SkillEditor] 已清理工作流临时文件");
-  }
-}
-
-/**
- * 切换工作流编辑模式（源码 ↔ 可视化）
- */
-async function switchWorkflowEditMode(mode: "source" | "visual") {
-  if (mode === workflowEditMode.value) return;
-
-  try {
-    logInfo("[SkillEditor] 切换工作流编辑模式", {
-      from: workflowEditMode.value,
-      to: mode,
-    });
-
-    if (mode === "visual") {
-      // 源码 → 可视化
-
-      // 1. 创建临时文件
-      const tempFileCreated = await createWorkflowTempFile();
-      if (!tempFileCreated) {
-        ElMessage.error("无法创建工作流临时文件");
-        return;
-      }
-
-      // 2. 从临时文件读取内容
-      const tempFile = fileContents.value.get("workflow.yaml.tmp");
-      if (!tempFile) {
-        ElMessage.error("临时文件不存在");
-        return;
-      }
-
-      const yamlContent = tempFile.content;
-      if (!yamlContent) {
-        ElMessage.error("工作流文件内容为空");
-        return;
-      }
-
-      // 3. 解析 YAML 为工作流 DSL
-      const parseResult = parseWorkflowDSL(yamlContent);
-
-      // 显示警告信息（如果有）
-      if (parseResult.warnings && parseResult.warnings.length > 0) {
-        const warningMsg = parseResult.warnings
-          .map((w) => w.message)
-          .join("\n");
-        logWarn("[SkillEditor] 工作流解析警告", parseResult.warnings);
-        ElMessage.warning({
-          message: `工作流解析警告:\n${warningMsg}`,
-          duration: 5000,
-          showClose: true,
-        });
-      }
-
-      if (!parseResult.success || !parseResult.data) {
-        const errorMsg =
-          parseResult.errors?.map((e) => e.message).join("\n") || "未知错误";
-        ElMessage.error({
-          message: `工作流格式错误，无法切换到可视化模式:\n${errorMsg}`,
-          duration: 5000,
-          showClose: true,
-        });
-        logError("[SkillEditor] 工作流解析失败", parseResult.errors);
-        return;
-      }
-
-      // 4. 设置工作流数据
-      workflowData.value = parseResult.data;
-
-      workflowEditMode.value = "visual";
-      workflowReady.value = false; // 先设为 false，等待数据准备完成
-
-      // 等待 DOM 更新
-      await nextTick();
-
-      // 延迟设置 ready 状态，确保 WorkflowDesigner 完全准备好
-      setTimeout(() => {
-        workflowReady.value = true;
-        workflowKey.value++;
-        logInfo("[SkillEditor] 切换到可视化模式成功", {
-          nodeCount: workflowData.value?.nodes.length || 0,
-          edgeCount: workflowData.value?.edges.length || 0,
-        });
-      }, 100);
-    } else {
-      // 可视化 → 源码
-      if (!workflowData.value) {
-        ElMessage.error("工作流数据为空");
-        return;
-      }
-
-      // 1. 同步工作流数据到临时文件
-      await syncWorkflowToTempFile();
-
-      // 2. 从临时文件读取内容
-      const tempFile = fileContents.value.get("workflow.yaml.tmp");
-      if (!tempFile) {
-        ElMessage.error("临时文件不存在");
-        return;
-      }
-
-      const yamlContent = tempFile.content;
-
-      // 3. 更新原始文件内容（但不标记为已修改，等用户保存时再提交）
-      const workflowFile = fileContents.value.get("workflow.yaml");
-      if (workflowFile) {
-        workflowFile.content = yamlContent;
-        // 注意：这里不设置 modified = true，因为还在编辑中
-      }
-
-      workflowEditMode.value = "source";
-
-      // 4. 更新编辑器内容
-      if (editorInstance && currentFile.value === "workflow.yaml") {
-        isSettingContent = true;
-        editorInstance.setValue(yamlContent);
-        await nextTick();
-        isSettingContent = false;
-      }
-
-      logInfo("[SkillEditor] 切换到源码模式成功");
-    }
-  } catch (error: any) {
-    logError("[SkillEditor] 模式切换失败", error);
-    ElMessage.error(`模式切换失败: ${error.message}`);
-  }
 }
 
 /**
@@ -1388,15 +1120,7 @@ async function saveSkill() {
 
   saving.value = true;
   try {
-    // 1. 如果在可视化模式，先将临时文件提交到原始文件
-    if (workflowEditMode.value === "visual") {
-      const committed = await commitTempFileToOriginal();
-      if (committed) {
-        logInfo("[SkillEditor] 已将工作流临时文件提交到原始文件");
-      }
-    }
-
-    // 2. 解析 SKILL.md
+    // 解析 SKILL.md
     const skillMdContent = fileContents.value.get("SKILL.md");
     if (!skillMdContent) {
       throw new Error("SKILL.md 文件不存在");
@@ -1732,51 +1456,6 @@ function logError(message: string, error?: any) {
 }
 
 /**
- * 处理工作流保存
- * 注意：这里的"保存"是指在可视化编辑器中的保存操作
- * 实际上是同步到临时文件，真正保存到磁盘需要用户点击"保存技能"按钮
- */
-async function handleWorkflowSave(workflow: WorkflowDSL) {
-  logInfo("[SkillEditor] 工作流设计器触发保存", {
-    nodesCount: workflow.nodes.length,
-    edgesCount: workflow.edges.length,
-  });
-
-  try {
-    // 更新工作流数据
-    workflowData.value = workflow;
-    workflowModified.value = true;
-
-    // 同步到临时文件
-    await syncWorkflowToTempFile();
-
-    // 同时更新原始文件的内容（但不标记为已修改）
-    const yaml = await import("js-yaml");
-    const yamlContent = yaml.dump(workflow, {
-      indent: 2,
-      lineWidth: -1,
-      noRefs: true,
-      sortKeys: false,
-    });
-
-    const workflowFile = fileContents.value.get("workflow.yaml");
-    if (workflowFile) {
-      workflowFile.content = yamlContent;
-      // 注意：这里不设置 modified = true，因为还在编辑中
-      logInfo("[SkillEditor] 工作流内容已同步到内存");
-    }
-
-    // 触发自动保存草稿
-    triggerAutoSave();
-
-    ElMessage.success("工作流已保存到临时文件");
-  } catch (error: any) {
-    logError("[SkillEditor] 工作流同步失败", error);
-    ElMessage.error(`工作流同步失败: ${error.message}`);
-  }
-}
-
-/**
  * 开始调整测试面板宽度
  */
 function startResize(e: MouseEvent) {
@@ -1969,7 +1648,6 @@ async function refreshSkill() {
     // 清空当前状态
     fileContents.value.clear();
     currentFile.value = "SKILL.md";
-    workflowData.value = null;
     workflowModified.value = false;
     skillDetail.value = null;
     // hasWorkflowFile 是计算属性，会自动更新
@@ -2046,9 +1724,6 @@ function goBack() {
 function cleanupBeforeExit() {
   logInfo("[SkillEditor] 开始清理退出前的资源");
 
-  // 清理工作流临时文件
-  cleanupWorkflowTempFile();
-
   // 清除自动保存定时器
   if (autoSaveTimer) {
     clearTimeout(autoSaveTimer);
@@ -2070,7 +1745,6 @@ function cleanupBeforeExit() {
   // 清空所有状态
   fileContents.value.clear();
   currentFile.value = "SKILL.md";
-  workflowData.value = null;
   workflowModified.value = false;
   skillDetail.value = null;
   // hasWorkflowFile 是计算属性，会自动更新
@@ -2133,7 +1807,6 @@ onActivated(async () => {
     // 清空当前状态
     fileContents.value.clear();
     currentFile.value = "SKILL.md";
-    workflowData.value = null;
     workflowModified.value = false;
     skillDetail.value = null;
 
@@ -2173,21 +1846,6 @@ watch(currentFile, () => {
     }, 100);
   }
 });
-
-/**
- * 监听工作流数据变化，触发自动保存
- */
-watch(
-  () => workflowData.value,
-  (newData, oldData) => {
-    // 工作流数据变化时触发自动保存
-    if (newData && oldData) {
-      logInfo("[SkillEditor] 工作流数据变化，触发自动保存");
-      triggerAutoSave();
-    }
-  },
-  { deep: true },
-);
 
 /**
  * 组件卸载
@@ -2597,24 +2255,6 @@ onUnmounted(() => {
 }
 
 /* 移除了 mode-switcher 相关样式 */
-
-/* 工作流可视化编辑器 */
-.workflow-visual-editor {
-  flex: 1;
-  display: flex;
-  flex-direction: column;
-  overflow: hidden;
-  background: #1a1a1a;
-}
-
-.workflow-loading {
-  flex: 1;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  color: #adb5bd;
-  font-size: 1rem;
-}
 
 /* 文本编辑器容器 */
 .text-editor-container {

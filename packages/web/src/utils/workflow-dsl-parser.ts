@@ -7,6 +7,7 @@
 
 import * as yaml from "js-yaml";
 import type { FormatError, WorkflowDSL } from "../types/workflow-dsl";
+import { normalizeEdges } from "./edge-utils";
 
 /**
  * 解析结果
@@ -208,13 +209,20 @@ export function parseWorkflowDSL(yamlContent: string): ParseResult {
       return { success: false, errors, warnings };
     }
 
-    // 7. 构建 WorkflowDSL 对象
+    // 7. 最终规范化边对象数组，确保所有边都包含 type 属性
+    const normalizedEdges = normalizeEdges(parsed.edges);
+    console.log("[parseWorkflowDSL] 边对象已规范化", {
+      original: parsed.edges.length,
+      normalized: normalizedEdges.length,
+    });
+
+    // 8. 构建 WorkflowDSL 对象
     const dsl: WorkflowDSL = {
       version: parsed.version,
       source: parsed.source,
       variables: parsed.variables || {},
       nodes: parsed.nodes,
-      edges: parsed.edges,
+      edges: normalizedEdges,
     };
 
     console.log("[parseWorkflowDSL] 解析成功");
@@ -544,6 +552,21 @@ function validateAndFixEdge(
     warnings.push({
       type: "structure",
       message: `${prefix}: 缺少 id 字段，已自动生成为 "${edge.id}"`,
+    });
+  }
+
+  // type 缺失时自动添加默认值 "default"
+  if (!edge.type) {
+    edge.type = "default";
+    warnings.push({
+      type: "structure",
+      message: `${prefix}: 缺少 type 字段，已自动设置为 "default"`,
+    });
+  } else if (typeof edge.type !== "string" || edge.type.length === 0) {
+    edge.type = "default";
+    warnings.push({
+      type: "structure",
+      message: `${prefix}: type 字段无效，已自动设置为 "default"`,
     });
   }
 

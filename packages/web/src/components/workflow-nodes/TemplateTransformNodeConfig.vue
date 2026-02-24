@@ -7,10 +7,11 @@
           v-model="config.template"
           type="textarea"
           :rows="8"
-          placeholder="输入模板内容，使用 {{#nodeId.variable#}} 引用变量"
+          :placeholder="`输入模板内容，使用 {{#nodeId.variable#}} 引用变量`"
         />
         <div class="hint">
-          提示：使用 {{#nodeId.variable#}} 语法引用其他节点的输出变量
+          提示：使用
+          <code v-pre>{{#nodeId.variable#}}</code> 语法引用其他节点的输出变量
         </div>
       </el-form-item>
 
@@ -57,7 +58,7 @@
 </template>
 
 <script setup lang="ts">
-import { reactive, watch, computed } from "vue";
+import { computed, reactive, watch } from "vue";
 import type { TemplateTransformNodeConfig } from "../../types/workflow-dsl-enhanced";
 import VariableSelector from "../VariableSelector.vue";
 

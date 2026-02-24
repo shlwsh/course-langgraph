@@ -228,7 +228,7 @@ edges:
     target: output_1
     sourceHandle: out
     targetHandle: in
-    type: data`;
+    type: default`;
 
       // 返回 SSE 格式的响应
       const sseResponse = [
