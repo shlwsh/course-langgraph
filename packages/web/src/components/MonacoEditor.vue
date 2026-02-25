@@ -1,5 +1,8 @@
 <template>
-  <div :class="['monaco-editor-wrapper', { 'is-fullscreen': isFullscreen }]">
+  <div
+    :class="['monaco-editor-wrapper', { 'is-fullscreen': isFullscreen }]"
+    :style="isFullscreen ? {} : { height: height }"
+  >
     <!-- 工具栏 -->
     <div class="editor-toolbar">
       <div class="toolbar-left">
@@ -45,11 +48,7 @@
     </div>
 
     <!-- 编辑器容器 -->
-    <div
-      ref="editorContainer"
-      class="editor-container"
-      :style="{ height: currentHeight }"
-    ></div>
+    <div ref="editorContainer" class="editor-container"></div>
 
     <!-- 隐藏的文件输入 -->
     <input
@@ -72,7 +71,7 @@ import {
 } from "@element-plus/icons-vue";
 import { ElMessage } from "element-plus";
 import * as monaco from "monaco-editor";
-import { computed, onMounted, onUnmounted, ref, watch } from "vue";
+import { onMounted, onUnmounted, ref, watch } from "vue";
 
 /**
  * 组件属性
@@ -125,16 +124,6 @@ const currentLanguage = ref(props.language);
  * 是否全屏
  */
 const isFullscreen = ref(false);
-
-/**
- * 当前高度（计算属性）
- */
-const currentHeight = computed(() => {
-  if (isFullscreen.value) {
-    return "calc(100vh - 60px)"; // 全屏时减去工具栏高度
-  }
-  return props.height;
-});
 
 /**
  * 初始化编辑器
@@ -332,7 +321,6 @@ onUnmounted(() => {
   border-radius: 8px;
   overflow: hidden;
   background: var(--el-bg-color);
-  height: 100%; /* 确保容器有高度 */
 }
 
 /* 全屏模式 */

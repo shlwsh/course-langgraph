@@ -88,6 +88,24 @@
           />
         </div>
       </div>
+
+      <!-- IO 参数面板（非输入/输出节点才展示） -->
+      <div
+        v-if="!['input', 'output'].includes(selectedNode.type)"
+        class="config-section io-section"
+      >
+        <div class="section-header">
+          <el-icon><ArrowLeftRight /></el-icon>
+          <span>参数配置</span>
+        </div>
+        <div class="section-body io-section-body">
+          <NodeIOPanel
+            :node-id="selectedNode.id"
+            @output-change="handleOutputParamChange"
+            ref="ioPanelRef"
+          />
+        </div>
+      </div>
     </div>
 
     <!-- 底部操作栏 -->
@@ -110,6 +128,7 @@
 <script setup lang="ts">
 import { ElMessage, ElMessageBox } from "element-plus";
 import {
+    ArrowLeftRight,
     Check,
     Edit,
     Maximize2,
@@ -118,7 +137,9 @@ import {
     Settings,
     Wrench,
 } from "lucide-vue-next";
-import { computed, ref } from "vue";
+import { computed, ref, watch } from "vue";
+import { useWorkflowStore } from "../stores/workflow";
+import NodeIOPanel from "./workflow-nodes/NodeIOPanel.vue";
 
 // 导入节点配置组件
 import AgentNodeConfig from "./workflow-nodes/AgentNodeConfig.vue";
@@ -167,6 +188,29 @@ const emit = defineEmits<Emits>();
  * 是否全屏
  */
 const isFullscreen = ref(false);
+
+/**
+ * IO 面板引用
+ */
+const ioPanelRef = ref<InstanceType<typeof NodeIOPanel> | null>(null);
+
+/**
+ * Workflow Store
+ */
+const workflowStore = useWorkflowStore();
+
+/**
+ * 当选中节点变化时，刷新 IO 面板
+ */
+watch(
+  () => props.selectedNode?.id,
+  () => {
+    // 延迟一帧确保 DOM 已挂载
+    setTimeout(() => {
+      ioPanelRef.value?.deriveInputParams?.();
+    }, 50);
+  },
+);
 
 /**
  * 抽屉标题
@@ -273,6 +317,20 @@ async function handleReset() {
   } catch {
     // 用户取消
   }
+}
+
+/**
+ * 处理输出参数变更（保存到节点 config）
+ */
+function handleOutputParamChange(params: any[]) {
+  if (!props.selectedNode) return;
+  if (!props.selectedNode.data.config) {
+    props.selectedNode.data.config = {};
+  }
+  props.selectedNode.data.config.outputParams = params;
+  workflowStore.updateNodeData(props.selectedNode.id, {
+    config: props.selectedNode.data.config,
+  });
 }
 
 /**
@@ -430,11 +488,9 @@ function handleClose() {
 }
 
 .main-section .section-body {
-  padding: 0;
-}
-
-.main-section .section-body :deep(> *) {
-  padding: 20px;
+  /* 移除 padding: 0，让内容自然流动 */
+  max-height: none;
+  overflow: visible;
 }
 
 /* 底部操作栏 */

@@ -601,12 +601,33 @@ async function openSelectedFile() {
  */
 async function saveWorkflow() {
   if (!workflowData.value) {
+    logWarn("保存失败：工作流数据为空");
     return;
   }
 
-  // 如果没有关联技能，提示用户
+  // 如果没有关联技能，提示用户使用另存为
   if (!currentSkillId.value) {
-    ElMessage.warning("请先关联一个技能或另存为新文件");
+    logWarn("保存失败：未关联技能", {
+      currentFilePath: currentFilePath.value,
+      currentSkillId: currentSkillId.value,
+    });
+
+    try {
+      await ElMessageBox.confirm(
+        '当前工作流未关联技能，无法直接保存。\n\n请使用"另存为"功能选择保存位置。',
+        "提示",
+        {
+          confirmButtonText: "打开另存为",
+          cancelButtonText: "取消",
+          type: "info",
+        },
+      );
+
+      // 用户确认后打开另存为对话框
+      showSaveAsDialog.value = true;
+    } catch {
+      // 用户取消
+    }
     return;
   }
 
@@ -617,7 +638,7 @@ async function saveWorkflow() {
       ? currentFilePath.value.split("/").pop() || "workflow.yaml"
       : "workflow.yaml";
 
-    logInfo("保存工作流", {
+    logInfo("保存工作流到文件", {
       skillId: currentSkillId.value,
       fileName: fileName,
       filePath: currentFilePath.value,
@@ -634,33 +655,62 @@ async function saveWorkflow() {
       sortKeys: false,
     });
 
+    logInfo("工作流已转换为 YAML", {
+      contentLength: yamlContent.length,
+      preview: yamlContent.substring(0, 200),
+    });
+
     // 调用 API 保存
-    const response = await fetch(
-      `http://localhost:8910/api/skills/${currentSkillId.value}`,
-      {
-        method: "PUT",
-        headers: {
-          "Content-Type": "application/json",
-        },
-        body: JSON.stringify({
-          workflowFile: {
-            action: currentFilePath.value ? "update" : "create",
-            content: yamlContent,
-            filename: fileName,
-          },
-        }),
+    const apiUrl = `http://localhost:8910/api/skills/${currentSkillId.value}`;
+    const requestBody = {
+      workflowFile: {
+        action: currentFilePath.value ? "update" : "create",
+        content: yamlContent,
+        filename: fileName,
       },
-    );
+    };
+
+    logInfo("发送保存请求", {
+      url: apiUrl,
+      method: "PUT",
+      action: requestBody.workflowFile.action,
+      filename: requestBody.workflowFile.filename,
+    });
+
+    const response = await fetch(apiUrl, {
+      method: "PUT",
+      headers: {
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify(requestBody),
+    });
+
+    logInfo("收到服务器响应", {
+      status: response.status,
+      statusText: response.statusText,
+      ok: response.ok,
+    });
 
     if (!response.ok) {
-      throw new Error(`HTTP ${response.status}: ${response.statusText}`);
+      const errorText = await response.text();
+      logError("保存失败：服务器返回错误", {
+        status: response.status,
+        statusText: response.statusText,
+        errorText,
+      });
+      throw new Error(
+        `HTTP ${response.status}: ${response.statusText}\n${errorText}`,
+      );
     }
+
+    const result = await response.json();
+    logInfo("保存成功：服务器响应", result);
 
     modified.value = false;
     // 更新路径
     currentFilePath.value = `${currentSkillId.value}/${fileName}`;
 
-    ElMessage.success("工作流已保存");
+    ElMessage.success(`工作流已保存到: ${currentFilePath.value}`);
     logInfo("工作流保存成功", {
       filePath: currentFilePath.value,
     });
@@ -858,16 +908,29 @@ async function confirmSaveAs() {
 /**
  * 处理工作流保存事件
  */
-function handleWorkflowSave(workflow: WorkflowDSL) {
+async function handleWorkflowSave(workflow: WorkflowDSL) {
   logInfo("工作流设计器触发保存", {
     nodeCount: workflow.nodes.length,
     edgeCount: workflow.edges.length,
   });
 
+  // 更新工作流数据
   workflowData.value = workflow;
   modified.value = true;
 
-  ElMessage.success("工作流已更新（未保存到文件）");
+  // 如果有关联的技能ID，自动保存到文件
+  if (currentSkillId.value) {
+    logInfo("自动保存工作流到文件", {
+      skillId: currentSkillId.value,
+      filePath: currentFilePath.value,
+    });
+
+    // 调用保存函数
+    await saveWorkflow();
+  } else {
+    // 没有关联技能时，提示用户需要另存为
+    ElMessage.warning('工作流已更新，请点击"保存"或"另存为"保存到文件');
+  }
 }
 
 /**

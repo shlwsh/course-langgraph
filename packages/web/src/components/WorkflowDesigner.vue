@@ -29,38 +29,33 @@
     </div>
 
     <div class="designer-content">
-      <!-- 节点面板 -->
-      <!-- 节点面板 -->
-      <el-drawer
-        v-if="showNodePanel"
-        :model-value="true"
-        @update:model-value="
-          (val: boolean) => {
-            if (!val) showNodePanel = false;
-            logInfo('节点面板关闭', { value: val });
-          }
-        "
-        title="节点类型"
-        direction="ltr"
-        size="300px"
-      >
-        <div class="node-palette">
-          <div
-            v-for="nodeType in nodeTypes"
-            :key="nodeType.type"
-            class="node-palette-item"
-            draggable="true"
-            @dragstart="onDragStart($event, nodeType)"
-            @dblclick="onNodeTypeDoubleClick(nodeType)"
-          >
-            <component :is="nodeType.icon" class="node-icon" />
-            <div class="node-info">
-              <div class="node-name">{{ nodeType.label }}</div>
-              <div class="node-description">{{ nodeType.description }}</div>
+      <!-- 节点面板（纯 div 侧边栏，无遮罩层，支持自由拖放） -->
+      <transition name="slide-panel">
+        <div v-if="showNodePanel" class="node-panel-sidebar">
+          <div class="node-panel-header">
+            <span class="node-panel-title">节点类型</span>
+            <button class="node-panel-close" @click="showNodePanel = false">
+              &times;
+            </button>
+          </div>
+          <div class="node-palette">
+            <div
+              v-for="nodeType in nodeTypes"
+              :key="nodeType.type"
+              class="node-palette-item"
+              draggable="true"
+              @dragstart="onDragStart($event, nodeType)"
+              @dblclick="onNodeTypeDoubleClick(nodeType)"
+            >
+              <component :is="nodeType.icon" class="node-icon" />
+              <div class="node-info">
+                <div class="node-name">{{ nodeType.label }}</div>
+                <div class="node-description">{{ nodeType.description }}</div>
+              </div>
             </div>
           </div>
         </div>
-      </el-drawer>
+      </transition>
 
       <!-- Vue Flow 画布 -->
       <div v-if="isInitializing" class="workflow-initializing">
@@ -75,31 +70,36 @@
           <p class="error-message">{{ initializationError }}</p>
         </div>
       </div>
-      <VueFlow
+      <div
         v-else-if="isFlowReady"
-        :nodes="nodes"
-        :edges="edges"
-        :node-types="nodeTypesConfig"
-        :min-zoom="0.2"
-        :max-zoom="4"
-        @drop="onDrop"
-        @dragover="onDragOver"
-        @node-click="onNodeClick"
-        @edge-click="onEdgeClick"
-        @connect="onConnect"
-        @edges-change="onEdgesChange"
-        @nodes-change="onNodesChange"
-        class="workflow-canvas"
+        class="workflow-canvas-wrapper"
+        @drop.prevent="onDrop"
+        @dragover.prevent="onDragOver"
+        @dragenter.prevent
       >
-        <Background pattern-color="#aaa" :gap="16" />
-        <Controls />
-        <MiniMap />
+        <VueFlow
+          :nodes="nodes"
+          :edges="edges"
+          :node-types="nodeTypesConfig"
+          :min-zoom="0.2"
+          :max-zoom="4"
+          @node-click="onNodeClick"
+          @edge-click="onEdgeClick"
+          @connect="onConnect"
+          @edges-change="onEdgesChange"
+          @nodes-change="onNodesChange"
+          class="workflow-canvas"
+        >
+          <Background pattern-color="#aaa" :gap="16" />
+          <Controls />
+          <MiniMap />
 
-        <!-- 空状态提示 -->
-        <div v-if="nodes.length === 0" class="canvas-empty-hint">
-          <p>拖拽左侧节点到画布中开始设计工作流</p>
-        </div>
-      </VueFlow>
+          <!-- 空状态提示 -->
+          <div v-if="nodes.length === 0" class="canvas-empty-hint">
+            <p>拖拽左侧节点到画布中开始设计工作流</p>
+          </div>
+        </VueFlow>
+      </div>
 
       <!-- 节点配置面板 -->
       <NodeConfigPanel
@@ -128,32 +128,32 @@ import { MiniMap } from "@vue-flow/minimap";
 import "@vue-flow/minimap/dist/style.css";
 import { ElMessage, ElMessageBox } from "element-plus";
 import {
-  Code,
-  Database,
-  Delete,
-  Download,
-  GitBranch,
-  Maximize,
-  Network,
-  Play,
-  Plus,
-  Redo,
-  Repeat,
-  Split,
-  Undo,
-  Upload,
-  Wand2,
-  ZoomIn,
-  ZoomOut,
+    Code,
+    Database,
+    Delete,
+    Download,
+    GitBranch,
+    Maximize,
+    Network,
+    Play,
+    Plus,
+    Redo,
+    Repeat,
+    Split,
+    Undo,
+    Upload,
+    Wand2,
+    ZoomIn,
+    ZoomOut,
 } from "lucide-vue-next";
 import { computed, markRaw, nextTick, ref, shallowRef, watch } from "vue";
 import type { PortDefinition, WorkflowNode } from "../types/workflow";
 import type { WorkflowDSL } from "../types/workflow-dsl";
 import { getViewport, saveViewport } from "../utils/mode-switcher";
 import {
-  validateWorkflowDSL as validateWorkflowDSLEnhanced,
-  type ValidationError,
-  type ValidationResult,
+    validateWorkflowDSL as validateWorkflowDSLEnhanced,
+    type ValidationError,
+    type ValidationResult,
 } from "../utils/workflow-validator-enhanced";
 import CustomNode from "./workflow-nodes/CustomNode.vue";
 
@@ -224,7 +224,7 @@ const {
   fitView,
   zoomIn,
   zoomOut,
-  project,
+  screenToFlowCoordinate,
   setViewport,
 } = useVueFlow();
 
@@ -365,7 +365,9 @@ const currentWorkflow = computed(() => {
   return WorkflowDSLSerializer.serialize(
     workflowStore.nodes,
     workflowStore.edges,
-    variableStore.getAllVariables ? variableStore.getAllVariables() : {},
+    (variableStore as any).allVariables
+      ? (variableStore as any).allVariables
+      : {},
   );
 });
 
@@ -599,7 +601,36 @@ watch(
           const errorMsg = validation.errors
             .map((e: ValidationError) => e.message)
             .join("; ");
-          logError("工作流 DSL 数据验证失败", { errors: validation.errors });
+
+          // 详细输出每个错误
+          console.group(
+            "%c❌ 工作流 DSL 验证失败",
+            "color: #f44336; font-weight: bold; font-size: 14px;",
+          );
+          console.log(
+            "%c错误数量:",
+            "font-weight: bold;",
+            validation.errors.length,
+          );
+          validation.errors.forEach((error: ValidationError, index: number) => {
+            console.group(`%c错误 ${index + 1}`, "color: #ff5722;");
+            console.log("代码:", error.code);
+            console.log("消息:", error.message);
+            console.log("节点ID:", error.nodeId || "无");
+            console.log("建议:", error.suggestion || "无");
+            console.groupEnd();
+          });
+          console.groupEnd();
+
+          logError("工作流 DSL 数据验证失败", {
+            errors: validation.errors,
+            errorMessages: validation.errors.map((e: ValidationError) => ({
+              code: e.code,
+              message: e.message,
+              nodeId: e.nodeId,
+              suggestion: e.suggestion,
+            })),
+          });
 
           // 显示验证错误，但继续尝试加载有效的部分
           ElMessage.warning({
@@ -741,7 +772,7 @@ function onDrop(event: DragEvent) {
     }
 
     // 计算节点位置
-    const position = project({
+    const position = screenToFlowCoordinate({
       x: event.clientX,
       y: event.clientY,
     });
@@ -1060,11 +1091,17 @@ function onEdgesChange(changes: any[]) {
  * 连接节点
  */
 function onConnect(params: any) {
+  console.log(
+    "%c[WorkflowDesigner] ========== 连接事件触发 ==========",
+    "color: #4CAF50; font-weight: bold; font-size: 14px;",
+  );
   logInfo("开始创建连接", {
     source: params.source,
     target: params.target,
     sourceHandle: params.sourceHandle,
     targetHandle: params.targetHandle,
+    paramsKeys: Object.keys(params),
+    fullParams: params,
   });
 
   // 验证参数完整性
@@ -1075,8 +1112,8 @@ function onConnect(params: any) {
   }
 
   // 获取源节点和目标节点
-  const sourceNode = findNode(params.source) as any as WorkflowNode;
-  const targetNode = findNode(params.target) as any as WorkflowNode;
+  let sourceNode = findNode(params.source) as any as WorkflowNode;
+  let targetNode = findNode(params.target) as any as WorkflowNode;
 
   if (!sourceNode || !targetNode) {
     logError("无法找到节点", {
@@ -1087,9 +1124,36 @@ function onConnect(params: any) {
     return;
   }
 
+  // 检测是否是从目标节点反向拖拽（从 input 连向 output）
+  const isReverseDrag = sourceNode.data?.inputs?.some(
+    (p: any) => p.id === params.sourceHandle,
+  );
+  if (isReverseDrag) {
+    logInfo("检测到反向连接拖拽，自动交换源和目标节点");
+
+    // 交换 params
+    const tempSource = params.source;
+    const tempSourceHandle = params.sourceHandle;
+    params.source = params.target;
+    params.sourceHandle = params.targetHandle;
+    params.target = tempSource;
+    params.targetHandle = tempSourceHandle;
+
+    // 交换节点变量
+    const tempNode = sourceNode;
+    sourceNode = targetNode;
+    targetNode = tempNode;
+  }
+
   logInfo("找到源节点和目标节点", {
     sourceType: sourceNode.type,
     targetType: targetNode.type,
+    sourceLabel: sourceNode.data?.label,
+    targetLabel: targetNode.data?.label,
+    sourceInputs: sourceNode.data?.inputs?.length || 0,
+    sourceOutputs: sourceNode.data?.outputs?.length || 0,
+    targetInputs: targetNode.data?.inputs?.length || 0,
+    targetOutputs: targetNode.data?.outputs?.length || 0,
   });
 
   // 使用增强的连接验证器
@@ -1103,9 +1167,37 @@ function onConnect(params: any) {
   );
 
   if (!validation.valid) {
+    // 详细记录每个错误
+    console.group(
+      "%c❌ 连接验证失败",
+      "color: #f44336; font-weight: bold; font-size: 14px;",
+    );
+    console.log("%c错误数量:", "font-weight: bold;", validation.errors.length);
+    validation.errors.forEach((error, index) => {
+      console.group(`%c错误 ${index + 1}`, "color: #ff5722;");
+      console.log("代码:", error.code);
+      console.log("消息:", error.message);
+      console.log("节点ID:", error.nodeId || "无");
+      console.log("建议:", error.suggestion || "无");
+      console.groupEnd();
+    });
+    console.groupEnd();
+
     // 显示所有错误信息
     const errorMessages = validation.errors.map((e) => e.message).join("\n");
-    logWarn("连接验证失败", { errors: validation.errors });
+    logWarn("连接验证失败", {
+      errors: validation.errors,
+      sourceNode: {
+        id: sourceNode.id,
+        type: sourceNode.type,
+        label: sourceNode.data?.label,
+      },
+      targetNode: {
+        id: targetNode.id,
+        type: targetNode.type,
+        label: targetNode.data?.label,
+      },
+    });
     ElMessage.error({
       message: errorMessages,
       duration: 3000,
@@ -1176,7 +1268,9 @@ async function saveWorkflow() {
     const workflow = WorkflowDSLSerializer.serialize(
       workflowStore.nodes,
       workflowStore.edges,
-      variableStore.getAllVariables ? variableStore.getAllVariables() : {},
+      (variableStore as any).allVariables
+        ? (variableStore as any).allVariables
+        : {},
     );
 
     // 对于空工作流，跳过验证直接保存
@@ -1420,7 +1514,7 @@ onMounted(() => {
   if (props.skillId) {
     const draft = DraftManager.loadDraft(props.skillId);
     if (draft) {
-      workflowStore.setWorkflow(draft.nodes, draft.edges);
+      workflowStore.setWorkflow(draft.nodes as any, draft.edges as any);
       console.log("[WorkflowDesigner] 草稿已加载");
       ElMessage.info("已加载上次未保存的草稿");
     }
@@ -1567,8 +1661,78 @@ watch(isFlowReady, async (ready) => {
 
 .designer-content {
   flex: 1;
+  display: flex;
+  flex-direction: row;
   position: relative;
   overflow: hidden;
+}
+
+/* 侧边栏节点面板 */
+.node-panel-sidebar {
+  width: 280px;
+  min-width: 280px;
+  height: 100%;
+  background: #fff;
+  border-right: 1px solid #e4e7ed;
+  display: flex;
+  flex-direction: column;
+  z-index: 10;
+  box-shadow: 2px 0 8px rgba(0, 0, 0, 0.06);
+}
+
+.node-panel-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 14px 16px;
+  border-bottom: 1px solid #e4e7ed;
+  background: #fafbfc;
+}
+
+.node-panel-title {
+  font-size: 15px;
+  font-weight: 600;
+  color: #303133;
+}
+
+.node-panel-close {
+  width: 28px;
+  height: 28px;
+  border: none;
+  background: transparent;
+  font-size: 20px;
+  color: #909399;
+  cursor: pointer;
+  border-radius: 4px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  transition: all 0.2s;
+}
+
+.node-panel-close:hover {
+  background: #f2f3f5;
+  color: #303133;
+}
+
+/* slide 动画 */
+.slide-panel-enter-active,
+.slide-panel-leave-active {
+  transition: all 0.25s ease;
+}
+
+.slide-panel-enter-from,
+.slide-panel-leave-to {
+  width: 0;
+  min-width: 0;
+  opacity: 0;
+  overflow: hidden;
+}
+
+.workflow-canvas-wrapper {
+  width: 100%;
+  height: 100%;
+  flex: 1;
 }
 
 .workflow-canvas {
@@ -1581,6 +1745,8 @@ watch(isFlowReady, async (ready) => {
   flex-direction: column;
   gap: 12px;
   padding: 16px;
+  flex: 1;
+  overflow-y: auto;
 }
 
 .node-palette-item {

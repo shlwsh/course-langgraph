@@ -51,15 +51,23 @@ export class ConnectionValidator {
   ): ValidationResult {
     console.log("[ConnectionValidator] 开始验证连接", {
       source: sourceNode.id,
+      sourceType: sourceNode.type,
       target: targetNode.id,
+      targetType: targetNode.type,
       sourceHandle,
       targetHandle,
+      sourceHasData: !!sourceNode.data,
+      targetHasData: !!targetNode.data,
+      sourceInputsCount: sourceNode.data?.inputs?.length || 0,
+      sourceOutputsCount: sourceNode.data?.outputs?.length || 0,
+      targetInputsCount: targetNode.data?.inputs?.length || 0,
+      targetOutputsCount: targetNode.data?.outputs?.length || 0,
     });
 
     const errors: ValidationError[] = [];
     const warnings: ValidationError[] = [];
 
-    // 1. 检查输出节点不能有出边
+    // 1. 检查输出节点不能有出边（输出节点是终点，不能作为源节点）
     if (this.isOutputNode(sourceNode.type)) {
       errors.push({
         type: "error",
@@ -71,7 +79,7 @@ export class ConnectionValidator {
       });
     }
 
-    // 2. 检查输入节点不能有入边
+    // 2. 检查输入节点不能有入边（输入节点是起点，不能作为目标节点）
     if (this.isInputNode(targetNode.type)) {
       errors.push({
         type: "error",
@@ -80,6 +88,65 @@ export class ConnectionValidator {
         nodeId: targetNode.id,
         suggestion:
           "输入节点（input、start）是工作流的起点，不能被其他节点连接",
+      });
+    }
+
+    // 注意：输出节点可以有入边（接收数据作为最终输出）
+    // 注意：输入节点可以有出边（向后续节点传递数据）
+
+    // 检查节点数据完整性
+    if (!sourceNode.data) {
+      console.error("[ConnectionValidator] 源节点缺少 data 字段", {
+        nodeId: sourceNode.id,
+        nodeType: sourceNode.type,
+      });
+      errors.push({
+        type: "error",
+        code: "MISSING_NODE_DATA",
+        message: `源节点 ${sourceNode.id} 缺少 data 字段`,
+        nodeId: sourceNode.id,
+        suggestion: "节点数据不完整，请重新创建节点",
+      });
+    }
+
+    if (!targetNode.data) {
+      console.error("[ConnectionValidator] 目标节点缺少 data 字段", {
+        nodeId: targetNode.id,
+        nodeType: targetNode.type,
+      });
+      errors.push({
+        type: "error",
+        code: "MISSING_NODE_DATA",
+        message: `目标节点 ${targetNode.id} 缺少 data 字段`,
+        nodeId: targetNode.id,
+        suggestion: "节点数据不完整，请重新创建节点",
+      });
+    }
+
+    // 检查端口数据
+    if (sourceNode.data && !sourceNode.data.outputs) {
+      console.warn("[ConnectionValidator] 源节点缺少 outputs 字段", {
+        nodeId: sourceNode.id,
+        nodeType: sourceNode.type,
+      });
+      warnings.push({
+        type: "warning",
+        code: "MISSING_OUTPUTS",
+        message: `源节点 ${sourceNode.id} 缺少输出端口定义`,
+        nodeId: sourceNode.id,
+      });
+    }
+
+    if (targetNode.data && !targetNode.data.inputs) {
+      console.warn("[ConnectionValidator] 目标节点缺少 inputs 字段", {
+        nodeId: targetNode.id,
+        nodeType: targetNode.type,
+      });
+      warnings.push({
+        type: "warning",
+        code: "MISSING_INPUTS",
+        message: `目标节点 ${targetNode.id} 缺少输入端口定义`,
+        nodeId: targetNode.id,
       });
     }
 

@@ -8,10 +8,20 @@
     </el-form-item>
 
     <el-form-item label="脚本代码" required>
+      <!-- 助手工具栏 -->
+      <div class="editor-assist-bar">
+        <span class="assist-label">代码辅助：</span>
+        <CodeAssistant
+          node-type="script"
+          :language="config.language"
+          :current-code="config.code"
+          @insert="handleInsertCode"
+        />
+      </div>
       <MonacoEditor
         v-model="config.code"
         :language="config.language"
-        :height="300"
+        height="300px"
         @change="validateCode"
       />
       <div class="help-text">
@@ -19,7 +29,44 @@
       </div>
     </el-form-item>
 
-    <el-form-item label="代码模板">
+    <!-- 数据预览区/验证执行 -->
+    <el-collapse v-model="previewOpen">
+      <el-collapse-item title="运行预览 (验证)" name="preview">
+        <div class="preview-section">
+          <div class="preview-panel">
+            <div class="preview-title">输入示例 (模拟 input 对象)</div>
+            <el-input
+              v-model="sampleInput"
+              type="textarea"
+              :rows="4"
+              placeholder='{"items": [{"id": 1, "value": 10}]}'
+            />
+          </div>
+
+          <div class="preview-panel">
+            <div class="preview-title">输出结果</div>
+            <el-input
+              :model-value="previewOutput"
+              type="textarea"
+              :rows="4"
+              readonly
+            />
+          </div>
+        </div>
+
+        <el-button
+          type="primary"
+          size="small"
+          @click="runPreview"
+          :loading="previewing"
+        >
+          运行测试
+        </el-button>
+      </el-collapse-item>
+    </el-collapse>
+
+    <!-- 保留一个简单的快捷模板选择（备用） -->
+    <el-form-item label="快捷模板">
       <el-select
         v-model="selectedTemplate"
         placeholder="选择代码模板"
@@ -71,8 +118,10 @@ return { data };</pre
 </template>
 
 <script setup lang="ts">
+import { ElMessage } from "element-plus";
 import { ref, watch } from "vue";
 import MonacoEditor from "../MonacoEditor.vue";
+import CodeAssistant from "./CodeAssistant.vue";
 
 /**
  * 组件属性
@@ -106,6 +155,17 @@ const config = ref({
 const selectedTemplate = ref("");
 
 /**
+ * 插入代码到编辑器（追加或替换）
+ */
+function handleInsertCode(code: string) {
+  if (config.value.code?.trim()) {
+    config.value.code = config.value.code + "\n" + code;
+  } else {
+    config.value.code = code;
+  }
+}
+
+/**
  * 示例展开状态
  */
 const examplesOpen = ref<string[]>([]);
@@ -114,6 +174,64 @@ const examplesOpen = ref<string[]>([]);
  * 代码错误
  */
 const codeError = ref("");
+
+/**
+ * 预览运行相关
+ */
+const previewOpen = ref<string[]>(["preview"]);
+const sampleInput = ref(
+  '{"items": [{"id": 1, "value": 10}, {"id": 2, "value": 20}]}',
+);
+const previewOutput = ref("");
+const previewing = ref(false);
+
+/**
+ * 运行预览
+ */
+async function runPreview() {
+  previewing.value = true;
+  previewOutput.value = "";
+
+  try {
+    const parsedInput = JSON.parse(sampleInput.value);
+    const code = config.value.code || "";
+
+    // 使用 AsyncFunction 模拟沙箱环境运行脚本
+    const AsyncFunction = Object.getPrototypeOf(
+      async function () {},
+    ).constructor;
+    const fn = new AsyncFunction("input", code);
+
+    // 捕获 console.log
+    const logs: any[] = [];
+    const mockConsole = {
+      log: (...args: any[]) => logs.push(args),
+      warn: (...args: any[]) => logs.push(args),
+      error: (...args: any[]) => logs.push(args),
+    };
+
+    // 使用原始 console 绑定避免外部错误，但为了简单起见，这里直接覆盖全局，或者更好的方式是通过函数参数传入。
+    // 但是原 fn 只接 input，我们可以借助 Function 包裹
+    const fnWithConsole = new AsyncFunction("input", "console", code);
+
+    const result = await fnWithConsole(parsedInput, mockConsole);
+
+    let outputStr =
+      result !== undefined ? JSON.stringify(result, null, 2) : "undefined";
+    if (logs.length > 0) {
+      outputStr +=
+        "\n\n--- 控制台日志 ---\n" +
+        logs.map((l) => JSON.stringify(l)).join("\n");
+    }
+
+    previewOutput.value = outputStr;
+  } catch (error: any) {
+    previewOutput.value = `错误: ${error.message}`;
+    ElMessage.error("预览执行失败");
+  } finally {
+    previewing.value = false;
+  }
+}
 
 /**
  * 代码模板
@@ -246,6 +364,26 @@ watch(
   gap: 4px;
 }
 
+.preview-section {
+  display: flex;
+  gap: 16px;
+  margin-bottom: 12px;
+}
+
+.preview-panel {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.preview-title {
+  font-size: 13px;
+  font-weight: 500;
+  color: #606266;
+  margin-top: 8px;
+}
+
 .example-title {
   font-size: 13px;
   font-weight: 500;
@@ -261,5 +399,23 @@ watch(
   font-family: "Consolas", "Monaco", "Courier New", monospace;
   color: #606266;
   overflow-x: auto;
+}
+
+.editor-assist-bar {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 6px;
+  padding: 6px 8px;
+  background: linear-gradient(135deg, #f9fafb, #f3f4f6);
+  border: 1px solid #e5e7eb;
+  border-radius: 6px;
+}
+
+.assist-label {
+  font-size: 12px;
+  color: #6b7280;
+  font-weight: 500;
+  white-space: nowrap;
 }
 </style>

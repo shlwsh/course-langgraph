@@ -10,7 +10,9 @@
           <el-button :icon="Link" @click="testConnection">测试</el-button>
         </template>
       </el-input>
-      <div class="help-text">支持变量引用：${input.param} 或 ${nodeId.field}</div>
+      <div class="help-text">
+        支持变量引用：${input.param} 或 ${nodeId.field}
+      </div>
     </el-form-item>
 
     <el-form-item label="HTTP 方法" required>
@@ -47,11 +49,7 @@
             @click="removeQueryParam(index)"
           />
         </div>
-        <el-button
-          :icon="Plus"
-          size="small"
-          @click="addQueryParam"
-        >
+        <el-button :icon="Plus" size="small" @click="addQueryParam">
           添加参数
         </el-button>
       </div>
@@ -81,27 +79,20 @@
             @click="removeHeader(index)"
           />
         </div>
-        <el-button
-          :icon="Plus"
-          size="small"
-          @click="addHeader"
-        >
+        <el-button :icon="Plus" size="small" @click="addHeader">
           添加 Header
         </el-button>
       </div>
       <div class="help-text">常用 Header 会自动补全</div>
     </el-form-item>
 
-    <el-form-item
-      v-if="config.method !== 'GET'"
-      label="请求体"
-    >
+    <el-form-item v-if="config.method !== 'GET'" label="请求体">
       <el-tabs v-model="bodyType">
         <el-tab-pane label="JSON" name="json">
           <MonacoEditor
             v-model="config.body"
             language="json"
-            :height="200"
+            height="200px"
             @change="validateBody"
           />
         </el-tab-pane>
@@ -129,11 +120,7 @@
                 @click="removeFormField(index)"
               />
             </div>
-            <el-button
-              :icon="Plus"
-              size="small"
-              @click="addFormField"
-            >
+            <el-button :icon="Plus" size="small" @click="addFormField">
               添加字段
             </el-button>
           </div>
@@ -156,16 +143,15 @@
         </el-form-item>
 
         <el-form-item label="重试次数">
-          <el-input-number
-            v-model="config.retryCount"
-            :min="0"
-            :max="5"
-          />
+          <el-input-number v-model="config.retryCount" :min="0" :max="5" />
           <div class="help-text">请求失败时的重试次数</div>
         </el-form-item>
 
         <el-form-item label="错误处理">
-          <el-select v-model="config.errorHandling" placeholder="选择错误处理方式">
+          <el-select
+            v-model="config.errorHandling"
+            placeholder="选择错误处理方式"
+          >
             <el-option label="抛出异常" value="throw" />
             <el-option label="返回错误对象" value="return" />
             <el-option label="忽略错误" value="ignore" />
@@ -190,23 +176,17 @@
       show-icon
     />
 
-    <el-alert
-      v-else
-      title="提示"
-      type="info"
-      :closable="false"
-      show-icon
-    >
+    <el-alert v-else title="提示" type="info" :closable="false" show-icon>
       API 调用节点会发送 HTTP 请求并返回响应数据
     </el-alert>
   </div>
 </template>
 
 <script setup lang="ts">
-import { ref, watch, computed } from 'vue';
-import { ElMessage } from 'element-plus';
-import { Plus, Delete, Link } from '@element-plus/icons-vue';
-import MonacoEditor from '../MonacoEditor.vue';
+import { Delete, Link, Plus } from "@element-plus/icons-vue";
+import { ElMessage } from "element-plus";
+import { ref, watch } from "vue";
+import MonacoEditor from "../MonacoEditor.vue";
 
 /**
  * 组件属性
@@ -221,7 +201,7 @@ const props = defineProps<Props>();
  * 组件事件
  */
 interface Emits {
-  (e: 'update:modelValue', value: Record<string, any>): void;
+  (e: "update:modelValue", value: Record<string, any>): void;
 }
 
 const emit = defineEmits<Emits>();
@@ -238,15 +218,15 @@ interface KeyValue {
  * 配置
  */
 const config = ref({
-  url: props.modelValue.url || '',
-  method: props.modelValue.method || 'GET',
+  url: props.modelValue.url || "",
+  method: props.modelValue.method || "GET",
   params: props.modelValue.params || {},
   headers: props.modelValue.headers || {},
-  body: props.modelValue.body || '',
+  body: props.modelValue.body || "",
   timeout: props.modelValue.timeout || 30000,
   retryCount: props.modelValue.retryCount || 0,
-  errorHandling: props.modelValue.errorHandling || 'throw',
-  responseType: props.modelValue.responseType || 'json'
+  errorHandling: props.modelValue.errorHandling || "throw",
+  responseType: props.modelValue.responseType || "json",
 });
 
 /**
@@ -255,8 +235,8 @@ const config = ref({
 const queryParams = ref<KeyValue[]>(
   Object.entries(config.value.params).map(([key, value]) => ({
     key,
-    value: String(value)
-  }))
+    value: String(value),
+  })),
 );
 
 /**
@@ -265,8 +245,8 @@ const queryParams = ref<KeyValue[]>(
 const headers = ref<KeyValue[]>(
   Object.entries(config.value.headers).map(([key, value]) => ({
     key,
-    value: String(value)
-  }))
+    value: String(value),
+  })),
 );
 
 /**
@@ -277,7 +257,7 @@ const formFields = ref<KeyValue[]>([]);
 /**
  * 请求体类型
  */
-const bodyType = ref<'json' | 'form'>('json');
+const bodyType = ref<"json" | "form">("json");
 
 /**
  * 高级设置展开状态
@@ -287,13 +267,13 @@ const advancedOpen = ref<string[]>([]);
 /**
  * 验证错误
  */
-const validationError = ref('');
+const validationError = ref("");
 
 /**
  * 添加查询参数
  */
 function addQueryParam() {
-  queryParams.value.push({ key: '', value: '' });
+  queryParams.value.push({ key: "", value: "" });
 }
 
 /**
@@ -308,7 +288,7 @@ function removeQueryParam(index: number) {
  * 添加请求头
  */
 function addHeader() {
-  headers.value.push({ key: '', value: '' });
+  headers.value.push({ key: "", value: "" });
 }
 
 /**
@@ -323,7 +303,7 @@ function removeHeader(index: number) {
  * 添加表单字段
  */
 function addFormField() {
-  formFields.value.push({ key: '', value: '' });
+  formFields.value.push({ key: "", value: "" });
 }
 
 /**
@@ -339,11 +319,14 @@ function removeFormField(index: number) {
  */
 function updateParams() {
   config.value.params = queryParams.value
-    .filter(p => p.key)
-    .reduce((acc, p) => {
-      acc[p.key] = p.value;
-      return acc;
-    }, {} as Record<string, string>);
+    .filter((p) => p.key)
+    .reduce(
+      (acc, p) => {
+        acc[p.key] = p.value;
+        return acc;
+      },
+      {} as Record<string, string>,
+    );
 }
 
 /**
@@ -351,25 +334,31 @@ function updateParams() {
  */
 function updateHeaders() {
   config.value.headers = headers.value
-    .filter(h => h.key)
-    .reduce((acc, h) => {
-      acc[h.key] = h.value;
-      return acc;
-    }, {} as Record<string, string>);
+    .filter((h) => h.key)
+    .reduce(
+      (acc, h) => {
+        acc[h.key] = h.value;
+        return acc;
+      },
+      {} as Record<string, string>,
+    );
 }
 
 /**
  * 更新请求体
  */
 function updateBody() {
-  if (bodyType.value === 'form') {
+  if (bodyType.value === "form") {
     config.value.body = JSON.stringify(
       formFields.value
-        .filter(f => f.key)
-        .reduce((acc, f) => {
-          acc[f.key] = f.value;
-          return acc;
-        }, {} as Record<string, string>)
+        .filter((f) => f.key)
+        .reduce(
+          (acc, f) => {
+            acc[f.key] = f.value;
+            return acc;
+          },
+          {} as Record<string, string>,
+        ),
     );
   }
 }
@@ -378,11 +367,11 @@ function updateBody() {
  * 处理 URL 变化
  */
 function handleUrlChange() {
-  validationError.value = '';
-  
+  validationError.value = "";
+
   // 简单的 URL 验证
   if (config.value.url && !config.value.url.match(/^https?:\/\//)) {
-    validationError.value = 'URL 必须以 http:// 或 https:// 开头';
+    validationError.value = "URL 必须以 http:// 或 https:// 开头";
   }
 }
 
@@ -390,13 +379,13 @@ function handleUrlChange() {
  * 验证请求体
  */
 function validateBody() {
-  validationError.value = '';
-  
-  if (bodyType.value === 'json' && config.value.body) {
+  validationError.value = "";
+
+  if (bodyType.value === "json" && config.value.body) {
     try {
       JSON.parse(config.value.body);
     } catch (error) {
-      validationError.value = 'JSON 格式错误';
+      validationError.value = "JSON 格式错误";
     }
   }
 }
@@ -406,11 +395,11 @@ function validateBody() {
  */
 async function testConnection() {
   if (!config.value.url) {
-    ElMessage.warning('请先输入 API 地址');
+    ElMessage.warning("请先输入 API 地址");
     return;
   }
 
-  ElMessage.info('测试连接功能将在实际运行时可用');
+  ElMessage.info("测试连接功能将在实际运行时可用");
 }
 
 /**
@@ -434,9 +423,9 @@ watch(formFields, updateBody, { deep: true });
 watch(
   config,
   (newConfig) => {
-    emit('update:modelValue', newConfig);
+    emit("update:modelValue", newConfig);
   },
-  { deep: true }
+  { deep: true },
 );
 </script>
 

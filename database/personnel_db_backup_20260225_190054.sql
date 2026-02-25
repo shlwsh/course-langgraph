@@ -2,7 +2,7 @@
 -- PostgreSQL database dump
 --
 
-\restrict sKxi6F3lSdHkmq8ffpTqqpDf8eu5Aek3kx6yHvDy1GAeFGXZhYHMzy3j3cfIU6X
+\restrict ruj2Cy7wpGGRYH7zkiePd7GlEHKZZFXebnSQNbuvkx5jzs6RXXS4UZzVidQdFRM
 
 -- Dumped from database version 18.0
 -- Dumped by pg_dump version 18.0
@@ -19972,12 +19972,16 @@ ca1ddc2d-70a0-486f-981d-7572ff5d4405	产品知识库	产品相关的所有文档
 c916bb68-21cc-4a57-aae9-a2f2cf60c2c9	产品知识库	产品相关的所有文档和资料	73a5f5de-9642-4291-b92f-0858461635cc	team	{"chunkSize": 512, "vectorModel": "text-embedding-ada-002", "chunkOverlap": 50, "enableVector": true, "enableKeyword": true, "enablePageIndex": true}	{}	0	0	2026-02-24 11:03:42.634804+08	2026-02-24 11:03:42.634804+08
 b444da21-1940-4c61-ab70-808766f87c56	技术文档库	存储所有技术文档和API文档	f5fea639-7312-4315-affd-e6cba3828a69	private	{"chunkSize": 512, "vectorModel": "text-embedding-ada-002", "chunkOverlap": 50, "enableVector": true, "enableKeyword": true, "enablePageIndex": true}	{}	0	0	2026-02-24 15:32:39.238095+08	2026-02-24 15:32:39.238095+08
 810acb82-b098-41d7-9bea-4b14a408872a	产品知识库	产品相关的所有文档和资料	3477cde2-a882-4d4f-a546-5ad971d44b48	team	{"chunkSize": 512, "vectorModel": "text-embedding-ada-002", "chunkOverlap": 50, "enableVector": true, "enableKeyword": true, "enablePageIndex": true}	{}	0	0	2026-02-24 15:32:39.238095+08	2026-02-24 15:32:39.238095+08
+0f371b42-7ffb-4b70-8461-f3a7467b3d76	技术文档库	存储所有技术文档和API文档	2acbac0f-169f-4677-86ce-2f3b7d9eae2e	private	{"chunkSize": 512, "vectorModel": "text-embedding-ada-002", "chunkOverlap": 50, "enableVector": true, "enableKeyword": true, "enablePageIndex": true}	{}	0	0	2026-02-25 16:18:09.650826+08	2026-02-25 16:18:09.650826+08
+3c186928-12f2-45b9-a3b3-1d8c327e4cd0	产品知识库	产品相关的所有文档和资料	e220b0d3-0dd2-4dd0-95ad-f83c5c2557e5	team	{"chunkSize": 512, "vectorModel": "text-embedding-ada-002", "chunkOverlap": 50, "enableVector": true, "enableKeyword": true, "enablePageIndex": true}	{}	0	0	2026-02-25 16:18:09.650826+08	2026-02-25 16:18:09.650826+08
 6e893a15-d117-4ba5-ab59-7c239c738263	技术文档库	存储所有技术文档和API文档	4b06b4a0-b1d0-4a67-802d-4061e8246a3a	private	{"chunkSize": 512, "vectorModel": "text-embedding-ada-002", "chunkOverlap": 50, "enableVector": true, "enableKeyword": true, "enablePageIndex": true}	{}	0	0	2026-02-24 13:54:54.826614+08	2026-02-24 13:54:54.826614+08
 b649499a-2484-48a6-a97a-a532e4383293	产品知识库	产品相关的所有文档和资料	5b1ed8bb-ce2c-4b18-a12a-21826e6a75b7	team	{"chunkSize": 512, "vectorModel": "text-embedding-ada-002", "chunkOverlap": 50, "enableVector": true, "enableKeyword": true, "enablePageIndex": true}	{}	0	0	2026-02-24 13:54:54.826614+08	2026-02-24 13:54:54.826614+08
 c7da799e-fc98-4774-b4e5-9cf056873e36	技术文档库	存储所有技术文档和API文档	493b7874-6dd3-4a81-9cdc-8202644e3c1b	private	{"chunkSize": 512, "vectorModel": "text-embedding-ada-002", "chunkOverlap": 50, "enableVector": true, "enableKeyword": true, "enablePageIndex": true}	{}	0	0	2026-02-24 18:38:16.504035+08	2026-02-24 18:38:16.504035+08
 86e58914-91d8-4c25-a590-6db43ba6940f	产品知识库	产品相关的所有文档和资料	65c24c7f-ca93-461c-9180-a02ee562f025	team	{"chunkSize": 512, "vectorModel": "text-embedding-ada-002", "chunkOverlap": 50, "enableVector": true, "enableKeyword": true, "enablePageIndex": true}	{}	0	0	2026-02-24 18:38:16.504035+08	2026-02-24 18:38:16.504035+08
 3956d534-c1b8-4fbb-9b78-044fc4176362	技术文档库	存储所有技术文档和API文档	da89d2dd-8a6c-46ca-bce7-368613f8cd17	private	{"chunkSize": 512, "vectorModel": "text-embedding-ada-002", "chunkOverlap": 50, "enableVector": true, "enableKeyword": true, "enablePageIndex": true}	{}	0	0	2026-02-24 15:32:04.121443+08	2026-02-24 15:32:04.121443+08
 6bb06a77-f597-4dcf-a2aa-4bee63573130	产品知识库	产品相关的所有文档和资料	ce13c769-9f94-409f-a901-eaa6614c3ab0	team	{"chunkSize": 512, "vectorModel": "text-embedding-ada-002", "chunkOverlap": 50, "enableVector": true, "enableKeyword": true, "enablePageIndex": true}	{}	0	0	2026-02-24 15:32:04.121443+08	2026-02-24 15:32:04.121443+08
+dfd9c32c-56c1-4427-a9b6-f30a58f8fec9	技术文档库	存储所有技术文档和API文档	d2653175-905e-42c5-9bd9-c764aeb18028	private	{"chunkSize": 512, "vectorModel": "text-embedding-ada-002", "chunkOverlap": 50, "enableVector": true, "enableKeyword": true, "enablePageIndex": true}	{}	0	0	2026-02-25 14:46:08.915098+08	2026-02-25 14:46:08.915098+08
+2f364e89-32ca-4777-ac75-50b583e8c9d4	产品知识库	产品相关的所有文档和资料	ba0ebee2-effe-42c3-8a8a-58274e9e8ecb	team	{"chunkSize": 512, "vectorModel": "text-embedding-ada-002", "chunkOverlap": 50, "enableVector": true, "enableKeyword": true, "enablePageIndex": true}	{}	0	0	2026-02-25 14:46:08.915098+08	2026-02-25 14:46:08.915098+08
 \.
 
 
@@ -27026,7 +27030,6 @@ COPY public.skills_metadata (id, name, description, metadata, script_path, updat
 test-params-schema	参数模式测试	测试技能参数模式定义功能	\N	\N	2026-02-13 14:21:22.157857+08	2026-02-13 14:21:22.157857+08	\N	\N	\N	f	\N	\N	\N	private	\N	0	\N
 demo0209	demo0209	demo0209	\N	\N	2026-02-13 14:21:22.157857+08	2026-02-13 14:21:22.157857+08	\N	\N	\N	f	\N	\N	\N	private	\N	0	\N
 test-execution-logs	执行日志测试	测试技能执行日志功能	\N	\N	2026-02-13 14:21:22.157857+08	2026-02-13 14:21:22.157857+08	\N	\N	\N	f	\N	\N	\N	private	\N	0	\N
-example-skill	示例技能	展示技能系统基本用法的示例技能	\N	\N	2026-02-13 14:21:22.157857+08	2026-02-13 14:21:22.157857+08	\N	\N	\N	f	\N	\N	\N	private	\N	0	\N
 workflow-stability-test	工作流稳定性测试	用于测试工作流编辑器稳定性的技能	\N	\N	2026-02-13 14:21:22.157857+08	2026-02-13 14:21:22.157857+08	\N	\N	\N	f	\N	\N	\N	private	\N	0	\N
 w00	w00	w00	\N	\N	2026-02-13 14:21:22.157857+08	2026-02-13 14:21:22.157857+08	\N	\N	\N	f	\N	\N	\N	private	\N	0	\N
 db-departments	部门管理与SQL查询	查询、新增、修改、删除数据库中的部门信息，支持动态SQL查询	\N	\N	2026-02-13 14:21:22.157857+08	2026-02-13 14:21:22.157857+08	\N	\N	\N	f	\N	\N	\N	private	\N	0	\N
@@ -27041,6 +27044,7 @@ demo09	demo09	demo09	\N	\N	2026-02-13 14:21:22.157857+08	2026-02-13 14:21:22.157
 log-viewer	日志查看器	读取并返回项目日志文件的最后N条记录	\N	\N	2026-02-13 14:21:22.157857+08	2026-02-13 14:21:22.157857+08	\N	\N	\N	f	\N	\N	\N	private	\N	0	\N
 workflow001	workflow001	workflow001	\N	\N	2026-02-13 14:21:22.157857+08	2026-02-13 14:21:22.157857+08	\N	\N	\N	f	\N	\N	\N	private	\N	0	\N
 system-monitor	系统监控	提供系统状态查询和网络检测功能，如网络连通性(ping/curl), 进程查看(ps), 磁盘空间(df).	\N	\N	2026-02-13 14:21:22.157857+08	2026-02-13 14:21:22.157857+08	\N	\N	\N	f	\N	\N	\N	private	\N	0	\N
+example-skill	示例技能	展示技能系统基本用法的示例技能	{}	..\\..\\skills\\example-skill\\scripts\\process.ts	2026-02-25 17:46:49.247768+08	2026-02-13 14:21:22.157857+08	\N	\N	\N	f	\N	\N	\N	private	\N	0	\N
 \.
 
 
@@ -33527,5 +33531,5 @@ ALTER TABLE ONLY public.inbound_order_item
 -- PostgreSQL database dump complete
 --
 
-\unrestrict sKxi6F3lSdHkmq8ffpTqqpDf8eu5Aek3kx6yHvDy1GAeFGXZhYHMzy3j3cfIU6X
+\unrestrict ruj2Cy7wpGGRYH7zkiePd7GlEHKZZFXebnSQNbuvkx5jzs6RXXS4UZzVidQdFRM
 

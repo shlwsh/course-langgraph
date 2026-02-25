@@ -57,10 +57,7 @@
         v-if="!['exists', 'isEmpty'].includes(visualConfig.operator)"
         label="右侧值"
       >
-        <el-input
-          v-model="visualConfig.rightValue"
-          placeholder="输入比较值"
-        >
+        <el-input v-model="visualConfig.rightValue" placeholder="输入比较值">
           <template #prepend>
             <el-select v-model="visualConfig.rightType" style="width: 100px">
               <el-option label="字符串" value="string" />
@@ -90,11 +87,12 @@
         <MonacoEditor
           v-model="config.expression"
           language="javascript"
-          :height="150"
+          height="150px"
           @change="validateExpression"
         />
         <div class="help-text">
-          支持 JavaScript 表达式，可使用 ${'{'}input.param{'}'} 或 ${'{'}nodeId.field{'}'} 引用变量
+          支持 JavaScript 表达式，可使用 ${'{'}input.param{'}'} 或
+          ${'{'}nodeId.field{'}'} 引用变量
         </div>
       </el-form-item>
 
@@ -109,29 +107,24 @@
 
     <!-- 分支目标显示 -->
     <el-divider />
-    
+
     <el-form-item label="True 分支">
-      <el-tag type="success">{{ trueBranchTarget || '未连接' }}</el-tag>
+      <el-tag type="success">{{ trueBranchTarget || "未连接" }}</el-tag>
     </el-form-item>
 
     <el-form-item label="False 分支">
-      <el-tag type="danger">{{ falseBranchTarget || '未连接' }}</el-tag>
+      <el-tag type="danger">{{ falseBranchTarget || "未连接" }}</el-tag>
     </el-form-item>
 
-    <el-alert
-      title="提示"
-      type="info"
-      :closable="false"
-      show-icon
-    >
+    <el-alert title="提示" type="info" :closable="false" show-icon>
       条件节点会根据表达式结果分支到 true 或 false 路径
     </el-alert>
   </div>
 </template>
 
 <script setup lang="ts">
-import { ref, watch, computed } from 'vue';
-import MonacoEditor from '../MonacoEditor.vue';
+import { computed, ref, watch } from "vue";
+import MonacoEditor from "../MonacoEditor.vue";
 
 /**
  * 组件属性
@@ -148,15 +141,15 @@ interface Props {
 
 const props = withDefaults(defineProps<Props>(), {
   availableVariables: () => ({ input: [], nodes: [] }),
-  trueBranchTarget: '',
-  falseBranchTarget: ''
+  trueBranchTarget: "",
+  falseBranchTarget: "",
 });
 
 /**
  * 组件事件
  */
 interface Emits {
-  (e: 'update:modelValue', value: Record<string, any>): void;
+  (e: "update:modelValue", value: Record<string, any>): void;
 }
 
 const emit = defineEmits<Emits>();
@@ -164,79 +157,79 @@ const emit = defineEmits<Emits>();
 /**
  * 编辑模式
  */
-const editMode = ref<'visual' | 'expression'>('visual');
+const editMode = ref<"visual" | "expression">("visual");
 
 /**
  * 可视化配置
  */
 const visualConfig = ref({
-  leftVar: '',
-  operator: '===',
-  rightValue: '',
-  rightType: 'string'
+  leftVar: "",
+  operator: "===",
+  rightValue: "",
+  rightType: "string",
 });
 
 /**
  * 配置
  */
 const config = ref({
-  expression: props.modelValue.expression || '',
-  mode: props.modelValue.mode || 'visual'
+  expression: props.modelValue.expression || "",
+  mode: props.modelValue.mode || "visual",
 });
 
 /**
  * 表达式错误
  */
-const expressionError = ref('');
+const expressionError = ref("");
 
 /**
  * 生成的表达式
  */
 const generatedExpression = computed(() => {
   const { leftVar, operator, rightValue, rightType } = visualConfig.value;
-  
-  if (!leftVar) return '';
-  
+
+  if (!leftVar) return "";
+
   // 处理特殊操作符
-  if (operator === 'exists') {
+  if (operator === "exists") {
     return `${leftVar} !== undefined && ${leftVar} !== null`;
   }
-  
-  if (operator === 'isEmpty') {
+
+  if (operator === "isEmpty") {
     return `!${leftVar} || ${leftVar}.length === 0`;
   }
-  
-  if (!rightValue) return '';
-  
+
+  if (!rightValue) return "";
+
   // 格式化右侧值
   let formattedRight = rightValue;
-  if (rightType === 'string') {
+  if (rightType === "string") {
     formattedRight = `"${rightValue}"`;
-  } else if (rightType === 'number') {
+  } else if (rightType === "number") {
     formattedRight = rightValue;
-  } else if (rightType === 'boolean') {
+  } else if (rightType === "boolean") {
     formattedRight = rightValue;
-  } else if (rightType === 'variable') {
+  } else if (rightType === "variable") {
     formattedRight = rightValue;
   }
-  
+
   // 处理字符串方法
-  if (operator === 'includes') {
+  if (operator === "includes") {
     return `${leftVar}.includes(${formattedRight})`;
   }
-  
-  if (operator === 'startsWith') {
+
+  if (operator === "startsWith") {
     return `${leftVar}.startsWith(${formattedRight})`;
   }
-  
-  if (operator === 'endsWith') {
+
+  if (operator === "endsWith") {
     return `${leftVar}.endsWith(${formattedRight})`;
   }
-  
-  if (operator === 'match') {
+
+  if (operator === "match") {
     return `${leftVar}.match(/${rightValue}/)`;
   }
-  
+
   // 标准比较操作符
   return `${leftVar} ${operator} ${formattedRight}`;
 });
@@ -245,17 +238,17 @@ const generatedExpression = computed(() => {
  * 验证表达式
  */
 function validateExpression() {
-  expressionError.value = '';
-  
+  expressionError.value = "";
+
   if (!config.value.expression) {
-    expressionError.value = '表达式不能为空';
+    expressionError.value = "表达式不能为空";
     return;
   }
-  
+
   // 简单的语法检查
   try {
     // 尝试创建函数来验证语法
-    new Function('input', 'data', `return ${config.value.expression}`);
+    new Function("input", "data", `return ${config.value.expression}`);
   } catch (error: any) {
     expressionError.value = `语法错误: ${error.message}`;
   }
@@ -265,7 +258,7 @@ function validateExpression() {
  * 监听可视化配置变化
  */
 watch(generatedExpression, (newExpr) => {
-  if (editMode.value === 'visual' && newExpr) {
+  if (editMode.value === "visual" && newExpr) {
     config.value.expression = newExpr;
   }
 });
@@ -275,8 +268,8 @@ watch(generatedExpression, (newExpr) => {
  */
 watch(editMode, (newMode) => {
   config.value.mode = newMode;
-  
-  if (newMode === 'visual' && generatedExpression.value) {
+
+  if (newMode === "visual" && generatedExpression.value) {
     config.value.expression = generatedExpression.value;
   }
 });
@@ -287,16 +280,16 @@ watch(editMode, (newMode) => {
 watch(
   config,
   (newConfig) => {
-    emit('update:modelValue', newConfig);
+    emit("update:modelValue", newConfig);
   },
-  { deep: true }
+  { deep: true },
 );
 
 /**
  * 初始化
  */
-if (config.value.mode === 'visual') {
-  editMode.value = 'visual';
+if (config.value.mode === "visual") {
+  editMode.value = "visual";
 }
 </script>
 

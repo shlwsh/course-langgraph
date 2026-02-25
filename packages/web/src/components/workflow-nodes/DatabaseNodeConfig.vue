@@ -35,7 +35,7 @@
       <MonacoEditor
         v-model="config.query"
         language="sql"
-        :height="200"
+        height="200px"
         @change="validateQuery"
       />
       <div class="help-text">支持参数化查询，使用 $1, $2 等占位符</div>

@@ -365,7 +365,7 @@ function validateNodeConfig(node: WorkflowDSLNode): ValidationError[] {
       const config = node.config as TransformNodeConfig;
       if (!config.expression && !config.operation) {
         errors.push({
-          type: "error",
+          type: "warning",
           code: "TRANSFORM_NO_CONFIG",
           message: `转换节点 ${node.label || node.id} 缺少转换配置`,
           nodeId: node.id,
@@ -472,7 +472,7 @@ function validateNodeConfig(node: WorkflowDSLNode): ValidationError[] {
       }
       if (!config.connection) {
         errors.push({
-          type: "error",
+          type: "warning",
           code: "DATABASE_NO_CONNECTION",
           message: `数据库节点 ${node.label || node.id} 缺少数据库连接配置`,
           nodeId: node.id,

@@ -35,7 +35,7 @@
           {{ getLanguageLabel(config.code_language) }}
         </el-tag>
       </div>
-      <div class="editor-container">
+      <div class="editor-wrapper">
         <MonacoEditor
           v-model="config.code"
           :language="getMonacoLanguage(config.code_language)"
@@ -368,14 +368,14 @@ watch(
 
 /* 编辑器行 */
 .editor-row {
-  min-height: 600px; /* 确保编辑器有足够的高度 */
+  /* 移除 min-height，让内容自然流动 */
 }
 
-.editor-container {
+.editor-wrapper {
   border-radius: 8px;
   overflow: hidden;
   box-shadow: 0 2px 8px rgba(0, 0, 0, 0.1);
-  height: 100%; /* 填充父容器 */
+  height: 660px; /* 固定高度：600px 编辑器 + 60px 工具栏 */
 }
 
 /* 语言选项 */

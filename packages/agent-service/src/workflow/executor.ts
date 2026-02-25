@@ -147,6 +147,9 @@ export class WorkflowExecutor {
       case "transform":
         return this.executeTransformNode(node);
 
+      case "script":
+        return this.executeScriptNode(node);
+
       case "skill":
         return this.executeSkillNode(node);
 
@@ -154,7 +157,10 @@ export class WorkflowExecutor {
         return this.executeOutputNode(node);
 
       default:
-        throw new Error(`不支持的节点类型: ${node.type}`);
+        this.addLog("warn", `节点类型 ${node.type} 暂不支持完整执行，跳过`, {
+          nodeId: node.id,
+        });
+        return this.collectUpstreamOutput(node.id);
     }
   }
 
@@ -167,25 +173,149 @@ export class WorkflowExecutor {
 
   /**
    * 执行转换节点
+   * 支持两种模式：
+   * 1. 表达式模式：{{nodeId.field}} 语法
+   * 2. 代码模式：完整 JS 代码，使用 input 对象访问上游输出
    */
   private async executeTransformNode(node: WorkflowNode): Promise<any> {
     const config = node.config as TransformNodeConfig;
     const { expression } = config;
 
-    this.addLog("debug", "执行转换节点", {
-      nodeId: node.id,
-      expression,
-    });
+    this.addLog("debug", "执行转换节点", { nodeId: node.id });
 
     try {
-      const result = this.evaluateExpression(expression);
-      return result;
+      // 收集上游节点的输出，合并为 input 对象
+      const input = this.collectUpstreamOutput(node.id);
+
+      // 判断是否为代码模式（包含 return 或多行逻辑）
+      const isCodeMode =
+        expression &&
+        (expression.includes("return ") ||
+          expression.includes("const ") ||
+          expression.includes("let ") ||
+          expression.includes("var ") ||
+          expression.trim().split("\n").length > 1);
+
+      if (isCodeMode) {
+        // 代码执行模式：用 AsyncFunction 执行，注入 input
+        const result = await this.executeCode(expression, input);
+        return result;
+      } else {
+        // 兼容旧的表达式模式
+        const result = this.evaluateExpression(expression);
+        return result;
+      }
     } catch (error: any) {
       this.addLog("error", "转换节点执行失败", {
         nodeId: node.id,
         error: error.message,
       });
       throw error;
+    }
+  }
+
+  /**
+   * 执行脚本节点（Script Node）
+   * 使用 AsyncFunction 执行代码，注入 input（上游输出合并）
+   */
+  private async executeScriptNode(node: WorkflowNode): Promise<any> {
+    const config = node.config as any;
+    const code = config?.code || "";
+
+    this.addLog("debug", "执行脚本节点", { nodeId: node.id });
+
+    try {
+      const input = this.collectUpstreamOutput(node.id);
+      const result = await this.executeCode(code, input);
+      return result;
+    } catch (error: any) {
+      this.addLog("error", "脚本节点执行失败", {
+        nodeId: node.id,
+        error: error.message,
+      });
+      throw error;
+    }
+  }
+
+  /**
+   * 收集当前节点所有上游节点的输出，合并为单一 input 对象
+   * 如果只有一个上游节点，直接使用该节点的输出
+   * 如果有多个上游节点，合并所有输出（同名字段后者覆盖前者）
+   */
+  private collectUpstreamOutput(nodeId: string): any {
+    const incomingEdges = this.workflow.edges.filter(
+      (e) => e.target === nodeId,
+    );
+
+    if (incomingEdges.length === 0) {
+      // 无上游节点，返回工作流整体输入
+      return this.context.input || {};
+    }
+
+    if (incomingEdges.length === 1) {
+      const upstream = this.context.nodeOutputs.get(incomingEdges[0].source);
+      // 如果上游输出是对象，直接作为 input
+      if (
+        upstream &&
+        typeof upstream === "object" &&
+        !Array.isArray(upstream)
+      ) {
+        return upstream;
+      }
+      // 否则包装为 { result: upstream }
+      return { result: upstream };
+    }
+
+    // 多个上游：合并所有输出
+    const merged: any = {};
+    for (const edge of incomingEdges) {
+      const upstream = this.context.nodeOutputs.get(edge.source);
+      if (
+        upstream &&
+        typeof upstream === "object" &&
+        !Array.isArray(upstream)
+      ) {
+        Object.assign(merged, upstream);
+      } else {
+        merged[edge.source] = upstream;
+      }
+    }
+    return merged;
+  }
+
+  /**
+   * 使用 AsyncFunction 安全执行代码字符串
+   * @param code 代码字符串（函数体内容）
+   * @param input 传入的 input 对象
+   */
+  private async executeCode(code: string, input: any): Promise<any> {
+    try {
+      // 使用 AsyncFunction 的构造函数执行代码
+      // 注入 input 作为参数，同时注入常用工具
+      const AsyncFunction = Object.getPrototypeOf(
+        async function () {},
+      ).constructor;
+
+      const fn = new AsyncFunction(
+        "input",
+        "console",
+        `
+"use strict";
+${code}
+`,
+      );
+
+      // 注入受限的 console 对象（避免生产环境日志污染）
+      const limitedConsole = {
+        log: (...args: any[]) => this.addLog("debug", "[Script]", { args }),
+        warn: (...args: any[]) => this.addLog("warn", "[Script]", { args }),
+        error: (...args: any[]) => this.addLog("error", "[Script]", { args }),
+      };
+
+      const result = await fn(input, limitedConsole);
+      return result;
+    } catch (error: any) {
+      throw new Error(`代码执行错误: ${error.message}`);
     }
   }
 

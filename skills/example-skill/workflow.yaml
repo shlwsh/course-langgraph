@@ -1,0 +1,81 @@
+version: '1.0'
+source: workflow
+variables:
+  - variable: sys.query
+    value_type: string
+    description: 用户输入的查询文本
+  - variable: sys.files
+    value_type: array[file]
+    description: 用户上传的文件列表
+  - variable: sys.conversation_id
+    value_type: string
+    description: 当前会话 ID
+  - variable: sys.user_id
+    value_type: string
+    description: 当前用户 ID
+  - variable: sys.app_id
+    value_type: string
+    description: 当前应用 ID
+  - variable: sys.workflow_id
+    value_type: string
+    description: 当前工作流 ID
+  - variable: sys.workflow_run_id
+    value_type: string
+    description: 当前工作流运行 ID
+nodes:
+  - id: node_1772003300758
+    type: input
+    label: 输入节点
+    position:
+      x: 139
+      'y': 84
+    config:
+      parameters:
+        - name: name
+          type: object
+          description: ''
+          required: true
+          default: ''
+  - id: node_1772003335785
+    type: output
+    label: 输出节点
+    position:
+      x: 642
+      'y': 399
+    config:
+      returnType: string
+      returnDescription: ''
+  - id: node_1772012690873
+    type: script
+    label: 脚本执行
+    position:
+      x: 424
+      'y': 244
+    config:
+      language: typescript
+      code: |-
+        // 字段提取与格式化
+        const { name = '', value, createdAt } = input;
+
+        // 处理逻辑
+        const result = {
+          name: name.trim(),
+          value: Number(value) || 0,
+          date: createdAt ? new Date(createdAt).toISOString().split('T')[0] : null,
+          processedAt: new Date().toISOString(),
+        };
+
+        return result;
+edges:
+  - id: edge-node_1772003300758-node_1772012690873-1772012697083
+    source: node_1772003300758
+    target: node_1772012690873
+    sourceHandle: out
+    targetHandle: out
+    type: default
+  - id: edge-node_1772012690873-node_1772003335785-1772012699447
+    source: node_1772012690873
+    target: node_1772003335785
+    sourceHandle: in
+    targetHandle: in
+    type: default

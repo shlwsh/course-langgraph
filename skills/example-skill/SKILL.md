@@ -1,8 +1,8 @@
 ---
-name: "示例技能"
-description: "展示技能系统基本用法的示例技能"
-version: "1.0.0"
-author: "Agent System"
+name: 示例技能
+description: 展示技能系统基本用法的示例技能
+version: 1.0.0
+author: Agent System
 ---
 
 ## 功能说明

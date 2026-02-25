@@ -17,6 +17,19 @@ export default defineConfig(({ mode }) => {
       // 排除 Monaco Editor 的 worker 文件，避免优化问题
       exclude: ["monaco-editor"],
     },
+    build: {
+      rollupOptions: {
+        output: {
+          manualChunks: {
+            // 将 Monaco Editor 单独打包
+            "monaco-editor": ["monaco-editor"],
+          },
+        },
+      },
+    },
+    worker: {
+      format: "es",
+    },
     server: {
       port: parseInt(env.WEB_PORT || "5173"),
       proxy: {
