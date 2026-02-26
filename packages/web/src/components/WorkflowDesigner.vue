@@ -1,33 +1,5 @@
 <template>
   <div class="workflow-designer">
-    <div class="designer-toolbar">
-      <el-button-group>
-        <el-button :icon="Plus" @click="toggleNodePanel"> 添加节点 </el-button>
-        <el-button :icon="Delete" @click="deleteSelected"> 删除 </el-button>
-        <el-button :icon="Undo" @click="undo" :disabled="!canUndo">
-          撤销
-        </el-button>
-        <el-button :icon="Redo" @click="redo" :disabled="!canRedo">
-          重做
-        </el-button>
-        <el-button :icon="ZoomIn" @click="zoomIn"> 放大 </el-button>
-        <el-button :icon="ZoomOut" @click="zoomOut"> 缩小 </el-button>
-        <el-button :icon="Maximize" @click="fitView"> 适应画布 </el-button>
-      </el-button-group>
-
-      <div class="toolbar-right">
-        <el-button
-          @click="showTestDialog = true"
-          :disabled="nodes.length === 0"
-        >
-          测试工作流
-        </el-button>
-        <el-button type="primary" @click="saveWorkflow">
-          保存 Workflow
-        </el-button>
-      </div>
-    </div>
-
     <div class="designer-content">
       <!-- 节点面板（纯 div 侧边栏，无遮罩层，支持自由拖放） -->
       <transition name="slide-panel">
@@ -1671,6 +1643,24 @@ watch(isFlowReady, async (ready) => {
   }
 });
 */
+
+/**
+ * 暴露方法给父组件
+ */
+defineExpose({
+  toggleNodePanel,
+  deleteSelected,
+  undo,
+  redo,
+  zoomIn,
+  zoomOut,
+  fitView,
+  nodes,
+  canUndo,
+  canRedo,
+  showNodePanel,
+  showTestDialog,
+});
 </script>
 
 <style scoped>
@@ -1679,20 +1669,6 @@ watch(isFlowReady, async (ready) => {
   flex-direction: column;
   height: 100%;
   background: #f5f5f5;
-}
-
-.designer-toolbar {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  padding: 12px 16px;
-  background: white;
-  border-bottom: 1px solid #e0e0e0;
-}
-
-.toolbar-right {
-  display: flex;
-  gap: 8px;
 }
 
 .designer-content {

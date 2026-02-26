@@ -1,19 +1,73 @@
 <template>
   <div class="workflow-editor-page">
-    <!-- 顶部工具栏 -->
-    <div class="editor-toolbar">
-      <div class="toolbar-left">
-        <div class="workflow-info">
-          <h1 class="workflow-title">
-            {{ currentWorkflowName || "工作流编辑器" }}
-          </h1>
-          <span v-if="currentFilePath" class="workflow-path">
-            {{ currentFilePath }}
-          </span>
-        </div>
+    <!-- 统一工具栏 -->
+    <div class="unified-toolbar">
+      <!-- 视图切换页签 -->
+      <div v-if="workflowData" class="view-tabs">
+        <button
+          :class="['tab-btn', { active: currentView === 'designer' }]"
+          @click="currentView = 'designer'"
+        >
+          <Workflow :size="16" />
+          <span>设计器</span>
+        </button>
+        <button
+          :class="['tab-btn', { active: currentView === 'source' }]"
+          @click="switchToSourceView"
+        >
+          <Code :size="16" />
+          <span>源码</span>
+        </button>
       </div>
 
-      <div class="toolbar-right">
+      <!-- 工作流信息 -->
+      <div class="workflow-info">
+        <span class="workflow-title">
+          {{ currentWorkflowName || "工作流编辑器" }}
+        </span>
+        <span v-if="currentFilePath" class="workflow-path">
+          {{ currentFilePath }}
+        </span>
+      </div>
+
+      <!-- 设计器工具按钮（仅在设计器视图显示） -->
+      <div v-if="workflowData && currentView === 'designer'" class="designer-tools">
+        <button @click="toggleNodePanel" class="btn-tool" title="添加节点">
+          <Plus :size="18" />
+        </button>
+        <button @click="deleteSelected" class="btn-tool" title="删除">
+          <Delete :size="18" />
+        </button>
+        <div class="toolbar-divider"></div>
+        <button @click="undo" :disabled="!canUndo" class="btn-tool" title="撤销">
+          <Undo :size="18" />
+        </button>
+        <button @click="redo" :disabled="!canRedo" class="btn-tool" title="重做">
+          <Redo :size="18" />
+        </button>
+        <div class="toolbar-divider"></div>
+        <button @click="zoomIn" class="btn-tool" title="放大">
+          <ZoomIn :size="18" />
+        </button>
+        <button @click="zoomOut" class="btn-tool" title="缩小">
+          <ZoomOut :size="18" />
+        </button>
+        <button @click="fitView" class="btn-tool" title="适应画布">
+          <Maximize :size="18" />
+        </button>
+        <div class="toolbar-divider"></div>
+        <button
+          @click="showTestDialog = true"
+          :disabled="nodes.length === 0"
+          class="btn-tool"
+          title="测试工作流"
+        >
+          <Play :size="18" />
+        </button>
+      </div>
+
+      <!-- 操作按钮 -->
+      <div class="toolbar-actions">
         <button @click="showFileDialog = true" class="btn-action">
           <FolderOpen :size="18" />
           <span>打开</span>
@@ -51,17 +105,7 @@
           <span>导出</span>
         </button>
 
-        <button
-          @click="openYamlSource"
-          :disabled="!workflowData"
-          class="btn-action"
-          title="查看 YAML 源码"
-        >
-          <Code :size="18" />
-          <span>源码</span>
-        </button>
-
-        <button @click="goBack" class="btn-action" title="返回">
+        <button @click="goBack" class="btn-action" title="关闭">
           <X :size="18" />
           <span>关闭</span>
         </button>
@@ -86,13 +130,41 @@
         </div>
       </div>
 
+      <!-- 设计器视图 -->
       <WorkflowDesigner
-        v-else
+        v-else-if="currentView === 'designer'"
+        ref="workflowDesignerRef"
         :key="workflowKey"
         :workflow="workflowData"
         :skill-id="currentSkillId"
         @save="handleWorkflowSave"
       />
+
+      <!-- 源码视图 -->
+      <div v-else-if="currentView === 'source'" class="source-view">
+        <div class="source-toolbar">
+          <div class="source-info">
+            <span class="source-label">YAML 源码编辑</span>
+            <span v-if="!savedYamlContent" class="source-hint">
+              （新建文件，尚未保存到磁盘）
+            </span>
+          </div>
+          <div class="source-actions">
+            <button @click="applyYamlChanges" class="btn-action btn-primary">
+              <Save :size="18" />
+              <span>应用到设计器</span>
+            </button>
+          </div>
+        </div>
+        <WorkflowYamlDiffViewer
+          :original="savedYamlContent"
+          :modified="editableYamlContent"
+          :original-label="savedYamlLabel"
+          modified-label="当前编辑状态（可编辑）"
+          height="calc(100vh - 180px)"
+          @update:modified="editableYamlContent = $event"
+        />
+      </div>
     </div>
 
     <!-- 打开文件对话框 -->
@@ -201,32 +273,7 @@
       </template>
     </el-dialog>
 
-    <!-- YAML 源码对比对话框 -->
-    <el-dialog
-      v-model="showYamlDialog"
-      title="YAML 源码对比"
-      width="90%"
-      :close-on-click-modal="false"
-      class="yaml-source-dialog"
-    >
-      <WorkflowYamlDiffViewer
-        :original="savedYamlContent"
-        :modified="editableYamlContent"
-        :original-label="savedYamlLabel"
-        modified-label="当前编辑状态（可编辑）"
-        height="600px"
-        @update:modified="editableYamlContent = $event"
-      />
-      <template #footer>
-        <span class="yaml-dialog-footer-hint" v-if="!savedYamlContent">
-          左侧为空（新建文件，尚未保存到磁盘）
-        </span>
-        <el-button @click="showYamlDialog = false">关闭</el-button>
-        <el-button type="primary" @click="applyYamlChanges">
-          应用右侧到设计器
-        </el-button>
-      </template>
-    </el-dialog>
+
 
     <!-- 另存为对话框 -->
     <el-dialog
@@ -304,14 +351,22 @@
 import { ElMessage, ElMessageBox } from "element-plus";
 import {
     Code,
+    Delete,
     Download,
     FileCode,
     FilePlus,
     FolderOpen,
+    Maximize,
+    Play,
+    Plus,
+    Redo,
     Save,
     Search,
+    Undo,
     Workflow,
     X,
+    ZoomIn,
+    ZoomOut,
 } from "lucide-vue-next";
 import { computed, nextTick, onMounted, ref } from "vue";
 import { useRoute, useRouter } from "vue-router";
@@ -343,7 +398,95 @@ const modified = ref(false);
 const showFileDialog = ref(false);
 const showNewDialog = ref(false);
 const showSaveAsDialog = ref(false);
-const showYamlDialog = ref(false);
+
+/**
+ * 当前视图：designer（设计器）或 source（源码）
+ */
+const currentView = ref<"designer" | "source">("designer");
+
+/**
+ * WorkflowDesigner 组件引用
+ */
+const workflowDesignerRef = ref<any>(null);
+
+/**
+ * 设计器相关状态（从 WorkflowDesigner 组件获取）
+ */
+const showNodePanel = computed(() => workflowDesignerRef.value?.showNodePanel || false);
+const showTestDialog = computed(() => workflowDesignerRef.value?.showTestDialog || false);
+const nodes = computed(() => workflowDesignerRef.value?.nodes || []);
+const canUndo = computed(() => workflowDesignerRef.value?.canUndo || false);
+const canRedo = computed(() => workflowDesignerRef.value?.canRedo || false);
+
+/**
+ * 切换节点面板
+ */
+function toggleNodePanel() {
+  if (workflowDesignerRef.value?.toggleNodePanel) {
+    workflowDesignerRef.value.toggleNodePanel();
+    logInfo("切换节点面板");
+  }
+}
+
+/**
+ * 删除选中节点
+ */
+function deleteSelected() {
+  if (workflowDesignerRef.value?.deleteSelected) {
+    workflowDesignerRef.value.deleteSelected();
+    logInfo("删除选中节点");
+  }
+}
+
+/**
+ * 撤销操作
+ */
+function undo() {
+  if (workflowDesignerRef.value?.undo) {
+    workflowDesignerRef.value.undo();
+    logInfo("撤销操作");
+  }
+}
+
+/**
+ * 重做操作
+ */
+function redo() {
+  if (workflowDesignerRef.value?.redo) {
+    workflowDesignerRef.value.redo();
+    logInfo("重做操作");
+  }
+}
+
+/**
+ * 放大画布
+ */
+function zoomIn() {
+  if (workflowDesignerRef.value?.zoomIn) {
+    workflowDesignerRef.value.zoomIn();
+    logInfo("放大画布");
+  }
+}
+
+/**
+ * 缩小画布
+ */
+function zoomOut() {
+  if (workflowDesignerRef.value?.zoomOut) {
+    workflowDesignerRef.value.zoomOut();
+    logInfo("缩小画布");
+  }
+}
+
+/**
+ * 适应画布
+ */
+function fitView() {
+  if (workflowDesignerRef.value?.fitView) {
+    workflowDesignerRef.value.fitView();
+    logInfo("适应画布");
+  }
+}
 
 /**
  * YAML 源码对比：磁盘已保存版本（左侧 original）
@@ -803,15 +946,22 @@ async function exportWorkflow() {
 }
 
 /**
- * 打开 YAML 源码对比查看器
+ * 切换到源码视图
  */
-async function openYamlSource() {
+async function switchToSourceView() {
   if (!workflowData.value) {
-    logWarn("打开 YAML 源码对比失败：工作流数据为空");
+    logWarn("切换到源码视图失败：工作流数据为空");
     return;
   }
 
   try {
+    logInfo("开始切换到源码视图", {
+      currentView: currentView.value,
+      hasWorkflowData: !!workflowData.value,
+      nodeCount: workflowData.value.nodes?.length || 0,
+      edgeCount: workflowData.value.edges?.length || 0,
+    });
+
     const yaml = await import("js-yaml");
 
     // 右侧：当前设计器状态序列化为 YAML
@@ -826,18 +976,19 @@ async function openYamlSource() {
     // 如果已有内容（从文件加载或已保存），保持不变
     // 这里不需要额外处理，savedYamlContent 已经在加载/保存时正确设置
 
-    logInfo("打开 YAML 源码对比查看器", {
+    logInfo("YAML 内容生成成功", {
       hasSavedContent: !!savedYamlContent.value,
       savedContentLength: savedYamlContent.value.length,
       editableContentLength: editableYamlContent.value.length,
       currentFilePath: currentFilePath.value,
-      savedPreview: savedYamlContent.value.substring(0, 100),
-      editablePreview: editableYamlContent.value.substring(0, 100),
     });
 
-    // 确保在打开对话框之前，内容已经设置好
-    await nextTick();
-    showYamlDialog.value = true;
+    // 切换视图
+    currentView.value = "source";
+    
+    logInfo("已切换到源码视图", {
+      currentView: currentView.value,
+    });
   } catch (error: any) {
     logError("生成 YAML 失败", error);
     ElMessage.error(`生成 YAML 失败: ${error.message}`);
@@ -849,24 +1000,49 @@ async function openYamlSource() {
  */
 async function applyYamlChanges() {
   if (!editableYamlContent.value.trim()) {
+    logWarn("应用 YAML 失败：内容为空");
     ElMessage.warning("YAML 内容不能为空");
     return;
   }
+  
   try {
+    logInfo("开始应用 YAML 修改到设计器", {
+      contentLength: editableYamlContent.value.length,
+      currentView: currentView.value,
+    });
+
     const parseResult = parseWorkflowDSL(editableYamlContent.value);
+    
     if (!parseResult.success || !parseResult.data) {
       const errorMsg =
         parseResult.errors?.map((e) => e.message).join("\n") || "解析失败";
+      logError("YAML 解析失败", {
+        errors: parseResult.errors,
+        errorMsg,
+      });
       throw new Error(errorMsg);
     }
+
+    logInfo("YAML 解析成功", {
+      nodeCount: parseResult.data.nodes.length,
+      edgeCount: parseResult.data.edges.length,
+      hasVariables: !!parseResult.data.variables,
+    });
+
     workflowData.value = parseResult.data;
     modified.value = true;
     workflowKey.value++;
-    showYamlDialog.value = false;
+    
+    // 切换回设计器视图
+    currentView.value = "designer";
+    
     ElMessage.success("YAML 已应用到设计器");
-    logInfo("YAML 源码修改已应用", {
+    
+    logInfo("YAML 源码修改已成功应用", {
       nodeCount: parseResult.data.nodes.length,
       edgeCount: parseResult.data.edges.length,
+      currentView: currentView.value,
+      modified: modified.value,
     });
   } catch (error: any) {
     logError("应用 YAML 失败", error);
@@ -1188,59 +1364,143 @@ onMounted(async () => {
   overflow: hidden;
 }
 
-/* 工具栏 */
-.editor-toolbar {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  padding: 1rem 1.5rem;
-  background: #2d2d2d;
-  border-bottom: 1px solid #3d3d3d;
-}
-
-.toolbar-left {
+/* 统一工具栏 */
+.unified-toolbar {
   display: flex;
   align-items: center;
   gap: 1rem;
+  padding: 0.75rem 1.5rem;
+  background: #2d2d2d;
+  border-bottom: 1px solid #3d3d3d;
+  min-height: 56px;
 }
 
+/* 视图切换页签 */
+.view-tabs {
+  display: flex;
+  gap: 0;
+  flex-shrink: 0;
+}
+
+.tab-btn {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0.5rem 1rem;
+  background: transparent;
+  border: none;
+  border-bottom: 2px solid transparent;
+  color: #adb5bd;
+  font-size: 0.875rem;
+  font-weight: 500;
+  cursor: pointer;
+  transition: all 0.2s;
+}
+
+.tab-btn:hover {
+  color: #f8f9fa;
+  background: rgba(255, 255, 255, 0.05);
+}
+
+.tab-btn.active {
+  color: #3b82f6;
+  border-bottom-color: #3b82f6;
+  background: rgba(59, 130, 246, 0.1);
+}
+
+/* 工作流信息 */
 .workflow-info {
   display: flex;
-  flex-direction: column;
-  gap: 0.25rem;
+  align-items: center;
+  gap: 0.5rem;
+  flex: 1;
+  min-width: 0;
+  padding-left: 1rem;
+  border-left: 1px solid #3d3d3d;
 }
 
 .workflow-title {
-  margin: 0;
-  font-size: 1.25rem;
+  font-size: 0.875rem;
   font-weight: 600;
   color: #f8f9fa;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 .workflow-path {
   font-size: 0.75rem;
   color: #6c757d;
   font-family: monospace;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
-.toolbar-right {
+/* 设计器工具按钮 */
+.designer-tools {
   display: flex;
-  gap: 0.75rem;
+  align-items: center;
+  gap: 0.25rem;
+  padding: 0 1rem;
+  border-left: 1px solid #3d3d3d;
+  border-right: 1px solid #3d3d3d;
+}
+
+.btn-tool {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 36px;
+  height: 36px;
+  padding: 0;
+  background: transparent;
+  border: 1px solid transparent;
+  border-radius: 6px;
+  color: #adb5bd;
+  cursor: pointer;
+  transition: all 0.2s;
+}
+
+.btn-tool:hover:not(:disabled) {
+  background: rgba(255, 255, 255, 0.1);
+  border-color: #4d4d4d;
+  color: #f8f9fa;
+}
+
+.btn-tool:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
+}
+
+.toolbar-divider {
+  width: 1px;
+  height: 24px;
+  background: #3d3d3d;
+  margin: 0 0.25rem;
+}
+
+/* 操作按钮 */
+.toolbar-actions {
+  display: flex;
+  gap: 0.5rem;
+  flex-shrink: 0;
 }
 
 .btn-action {
   display: flex;
   align-items: center;
   gap: 0.5rem;
-  padding: 0.625rem 1.25rem;
+  padding: 0.5rem 1rem;
   background: #3d3d3d;
   border: 1px solid #4d4d4d;
-  border-radius: 8px;
+  border-radius: 6px;
   color: #f8f9fa;
   font-size: 0.875rem;
-  font-weight: 600;
+  font-weight: 500;
   cursor: pointer;
   transition: all 0.2s;
+  white-space: nowrap;
 }
 
 .btn-action:hover:not(:disabled) {
@@ -1266,6 +1526,45 @@ onMounted(async () => {
 .editor-content {
   flex: 1;
   overflow: hidden;
+}
+
+/* 源码视图 */
+.source-view {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  background: #1e1e1e;
+}
+
+.source-toolbar {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 0.75rem 1.5rem;
+  background: #252526;
+  border-bottom: 1px solid #3d3d3d;
+}
+
+.source-info {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.source-label {
+  font-size: 0.875rem;
+  font-weight: 600;
+  color: #f8f9fa;
+}
+
+.source-hint {
+  font-size: 0.75rem;
+  color: #6c757d;
+}
+
+.source-actions {
+  display: flex;
+  gap: 0.75rem;
 }
 
 /* 空状态 */
@@ -1415,7 +1714,7 @@ onMounted(async () => {
 </style>
 
 <style>
-/* YAML 源码对比对话框 */
+/* Element Plus 对话框样式覆盖 */
 .yaml-source-dialog .el-dialog__body {
   padding: 0;
   height: 600px;
