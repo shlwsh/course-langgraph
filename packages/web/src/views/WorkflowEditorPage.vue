@@ -51,6 +51,16 @@
           <span>导出</span>
         </button>
 
+        <button
+          @click="openYamlSource"
+          :disabled="!workflowData"
+          class="btn-action"
+          title="查看 YAML 源码"
+        >
+          <Code :size="18" />
+          <span>源码</span>
+        </button>
+
         <button @click="goBack" class="btn-action" title="返回">
           <X :size="18" />
           <span>关闭</span>
@@ -191,6 +201,33 @@
       </template>
     </el-dialog>
 
+    <!-- YAML 源码对比对话框 -->
+    <el-dialog
+      v-model="showYamlDialog"
+      title="YAML 源码对比"
+      width="90%"
+      :close-on-click-modal="false"
+      class="yaml-source-dialog"
+    >
+      <WorkflowYamlDiffViewer
+        :original="savedYamlContent"
+        :modified="editableYamlContent"
+        :original-label="savedYamlLabel"
+        modified-label="当前编辑状态（可编辑）"
+        height="600px"
+        @update:modified="editableYamlContent = $event"
+      />
+      <template #footer>
+        <span class="yaml-dialog-footer-hint" v-if="!savedYamlContent">
+          左侧为空（新建文件，尚未保存到磁盘）
+        </span>
+        <el-button @click="showYamlDialog = false">关闭</el-button>
+        <el-button type="primary" @click="applyYamlChanges">
+          应用右侧到设计器
+        </el-button>
+      </template>
+    </el-dialog>
+
     <!-- 另存为对话框 -->
     <el-dialog
       v-model="showSaveAsDialog"
@@ -266,6 +303,7 @@
 <script setup lang="ts">
 import { ElMessage, ElMessageBox } from "element-plus";
 import {
+    Code,
     Download,
     FileCode,
     FilePlus,
@@ -275,9 +313,10 @@ import {
     Workflow,
     X,
 } from "lucide-vue-next";
-import { computed, onMounted, ref } from "vue";
+import { computed, nextTick, onMounted, ref } from "vue";
 import { useRoute, useRouter } from "vue-router";
 import WorkflowDesigner from "../components/WorkflowDesigner.vue";
+import WorkflowYamlDiffViewer from "../components/WorkflowYamlDiffViewer.vue";
 import type { WorkflowDSL } from "../types/workflow-dsl";
 import { parseWorkflowDSL } from "../utils/workflow-dsl-parser";
 
@@ -304,6 +343,17 @@ const modified = ref(false);
 const showFileDialog = ref(false);
 const showNewDialog = ref(false);
 const showSaveAsDialog = ref(false);
+const showYamlDialog = ref(false);
+
+/**
+ * YAML 源码对比：磁盘已保存版本（左侧 original）
+ */
+const savedYamlContent = ref("");
+
+/**
+ * YAML 源码对比：当前编辑状态（右侧 modified，可编辑）
+ */
+const editableYamlContent = ref("");
 const selectedFile = ref<string>("");
 const searchQuery = ref("");
 
@@ -356,6 +406,15 @@ const workflowFiles = ref<
     size: number;
   }>
 >([]);
+
+/**
+ * 源码对比左侧标签（含文件路径）
+ */
+const savedYamlLabel = computed(() =>
+  currentFilePath.value
+    ? `磁盘文件：${currentFilePath.value}`
+    : "磁盘文件（已保存）",
+);
 
 /**
  * 过滤后的工作流文件列表
@@ -517,6 +576,8 @@ async function confirmCreateWorkflow() {
   currentFilePath.value = "";
   modified.value = true;
   workflowKey.value++;
+  // 新建文件，磁盘无内容
+  savedYamlContent.value = "";
 
   showNewDialog.value = false;
   ElMessage.success("新工作流已创建");
@@ -532,63 +593,38 @@ async function openSelectedFile() {
     return;
   }
 
-  // 检查是否有未保存的修改
-  if (modified.value) {
-    try {
-      await ElMessageBox.confirm(
-        "当前工作流有未保存的修改，是否放弃修改？",
-        "确认",
-        {
-          confirmButtonText: "放弃修改",
-          cancelButtonText: "取消",
-          type: "warning",
-        },
-      );
-    } catch {
-      return;
-    }
-  }
-
   try {
     logInfo("打开工作流文件", { path: selectedFile.value });
 
-    // 从路径中提取 skillId
-    const skillId = selectedFile.value.split("/")[0];
+    // 从路径中提取 skillId 和 fileName
+    const pathParts = selectedFile.value.split("/");
+    const skillId = pathParts[0];
+    const fileName = pathParts[1] || "workflow.yaml";
 
-    // 获取技能详情
+    // 获取技能详情以获取技能名称
     const response = await fetch(`http://localhost:8910/api/skills/${skillId}`);
     if (!response.ok) {
       throw new Error(`HTTP ${response.status}: ${response.statusText}`);
     }
 
     const detail = await response.json();
-    if (!detail.workflowFile || !detail.workflowFile.exists) {
-      throw new Error("工作流文件不存在");
-    }
+    const skillData =
+      detail.status === "success" && detail.data ? detail.data : detail;
+    const skillName =
+      skillData.metadata?.name || skillData.name || "未命名技能";
 
-    // 解析工作流内容
-    const parseResult = parseWorkflowDSL(detail.workflowFile.content);
-    if (!parseResult.success || !parseResult.data) {
-      const errorMsg =
-        parseResult.errors?.map((e) => e.message).join("\n") || "解析失败";
-      throw new Error(`工作流解析失败: ${errorMsg}`);
-    }
-
-    // 设置工作流数据
-    workflowData.value = parseResult.data;
-    currentWorkflowName.value = detail.metadata.name || "未命名工作流";
-    currentFilePath.value = selectedFile.value;
-    currentSkillId.value = skillId;
-    modified.value = false;
-    workflowKey.value++;
+    // 在新标签页中打开工作流编辑器
+    const url = `/workflow-editor/${skillId}/${fileName}`;
+    window.open(url, "_blank");
 
     showFileDialog.value = false;
-    ElMessage.success("工作流文件已打开");
+    ElMessage.success(`已在新标签页中打开: ${skillName} - ${fileName}`);
 
-    logInfo("工作流文件打开成功", {
-      name: currentWorkflowName.value,
-      nodeCount: parseResult.data.nodes.length,
-      edgeCount: parseResult.data.edges.length,
+    logInfo("工作流文件已在新标签页打开", {
+      skillId,
+      fileName,
+      skillName,
+      url,
     });
   } catch (error: any) {
     logError("打开工作流文件失败", error);
@@ -709,6 +745,8 @@ async function saveWorkflow() {
     modified.value = false;
     // 更新路径
     currentFilePath.value = `${currentSkillId.value}/${fileName}`;
+    // 保存成功后，同步磁盘版本（用于源码对比左侧）
+    savedYamlContent.value = yamlContent;
 
     ElMessage.success(`工作流已保存到: ${currentFilePath.value}`);
     logInfo("工作流保存成功", {
@@ -761,6 +799,78 @@ async function exportWorkflow() {
   } catch (error: any) {
     logError("导出工作流失败", error);
     ElMessage.error(`导出失败: ${error.message}`);
+  }
+}
+
+/**
+ * 打开 YAML 源码对比查看器
+ */
+async function openYamlSource() {
+  if (!workflowData.value) {
+    logWarn("打开 YAML 源码对比失败：工作流数据为空");
+    return;
+  }
+
+  try {
+    const yaml = await import("js-yaml");
+
+    // 右侧：当前设计器状态序列化为 YAML
+    editableYamlContent.value = yaml.dump(workflowData.value, {
+      indent: 2,
+      lineWidth: -1,
+      noRefs: true,
+      sortKeys: false,
+    });
+
+    // 左侧：如果 savedYamlContent 为空（新建文件或未加载），使用空字符串
+    // 如果已有内容（从文件加载或已保存），保持不变
+    // 这里不需要额外处理，savedYamlContent 已经在加载/保存时正确设置
+
+    logInfo("打开 YAML 源码对比查看器", {
+      hasSavedContent: !!savedYamlContent.value,
+      savedContentLength: savedYamlContent.value.length,
+      editableContentLength: editableYamlContent.value.length,
+      currentFilePath: currentFilePath.value,
+      savedPreview: savedYamlContent.value.substring(0, 100),
+      editablePreview: editableYamlContent.value.substring(0, 100),
+    });
+
+    // 确保在打开对话框之前，内容已经设置好
+    await nextTick();
+    showYamlDialog.value = true;
+  } catch (error: any) {
+    logError("生成 YAML 失败", error);
+    ElMessage.error(`生成 YAML 失败: ${error.message}`);
+  }
+}
+
+/**
+ * 应用 YAML 源码修改到设计器
+ */
+async function applyYamlChanges() {
+  if (!editableYamlContent.value.trim()) {
+    ElMessage.warning("YAML 内容不能为空");
+    return;
+  }
+  try {
+    const parseResult = parseWorkflowDSL(editableYamlContent.value);
+    if (!parseResult.success || !parseResult.data) {
+      const errorMsg =
+        parseResult.errors?.map((e) => e.message).join("\n") || "解析失败";
+      throw new Error(errorMsg);
+    }
+    workflowData.value = parseResult.data;
+    modified.value = true;
+    workflowKey.value++;
+    showYamlDialog.value = false;
+    ElMessage.success("YAML 已应用到设计器");
+    logInfo("YAML 源码修改已应用", {
+      nodeCount: parseResult.data.nodes.length,
+      edgeCount: parseResult.data.edges.length,
+    });
+  } catch (error: any) {
+    logError("应用 YAML 失败", error);
+    ElMessage.error(`YAML 解析失败: ${error.message}`);
   }
 }
 
@@ -853,6 +963,7 @@ async function confirmSaveAs() {
 
       targetPath = `${saveAsForm.value.skillId}/${saveAsForm.value.filename}.yaml`;
       currentSkillId.value = saveAsForm.value.skillId;
+      savedYamlContent.value = yamlContent;
     } else {
       // 保存到自定义目录或工作流目录
       const directory =
@@ -884,6 +995,7 @@ async function confirmSaveAs() {
 
       targetPath = `${directory}/${saveAsForm.value.filename}.yaml`;
       currentSkillId.value = ""; // 清空技能关联
+      savedYamlContent.value = yamlContent; // 保存成功后，同步磁盘版本
     }
 
     // 更新当前状态
@@ -979,16 +1091,22 @@ onMounted(async () => {
   // 加载数据
   await Promise.all([loadAvailableSkills(), loadWorkflowFiles()]);
 
-  // 检查 URL 参数，如果有 skillId，自动加载对应的工作流
-  const skillIdParam = route.query.skillId as string;
+  // 优先检查路由参数（支持多标签页独立编辑）
+  const routeSkillId = route.params.skillId as string;
+  const routeFileName = route.params.fileName as string;
+
+  // 其次检查 query 参数（向后兼容）
+  const skillIdParam = routeSkillId || (route.query.skillId as string);
   const skillNameParam = route.query.skillName as string;
-  const fileNameParam = (route.query.fileName as string) || "workflow.yaml";
+  const fileNameParam =
+    routeFileName || (route.query.fileName as string) || "workflow.yaml";
 
   if (skillIdParam) {
     logInfo("从 URL 参数加载工作流", {
       skillId: skillIdParam,
       skillName: skillNameParam,
       fileName: fileNameParam,
+      source: routeSkillId ? "route-params" : "query-params",
     });
 
     try {
@@ -1040,6 +1158,11 @@ onMounted(async () => {
       currentSkillId.value = skillIdParam;
       modified.value = false;
       workflowKey.value++;
+      // 记录磁盘原始内容（用于源码对比左侧）
+      savedYamlContent.value = skillData.workflowFile.content;
+
+      // 更新页面标题，让每个标签页显示不同的工作流名称
+      document.title = `${currentWorkflowName.value} - 工作流编辑器 - 智能助手系统`;
 
       logInfo("工作流自动加载成功", {
         name: currentWorkflowName.value,
@@ -1288,5 +1411,29 @@ onMounted(async () => {
   padding: 2rem;
   text-align: center;
   color: #909399;
+}
+</style>
+
+<style>
+/* YAML 源码对比对话框 */
+.yaml-source-dialog .el-dialog__body {
+  padding: 0;
+  height: 600px;
+  overflow: hidden;
+}
+
+.yaml-source-dialog .el-dialog__footer {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  padding: 12px 20px;
+  background: #252526;
+  border-top: 1px solid #3d3d3d;
+}
+
+.yaml-dialog-footer-hint {
+  flex: 1;
+  font-size: 12px;
+  color: #6c757d;
 }
 </style>

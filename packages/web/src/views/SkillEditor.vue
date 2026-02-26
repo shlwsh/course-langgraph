@@ -1101,14 +1101,15 @@ function openWorkflowEditor() {
     currentFile: currentFile.value,
   });
 
-  // 跳转到独立的工作流编辑器页面，并传递 skillId、skillName 和 fileName 参数
-  router.push({
-    path: "/workflow-editor",
-    query: {
-      skillId: skillId.value,
-      skillName: skillDetail.value?.metadata.name || "未命名技能",
-      fileName: currentFile.value || "workflow.yaml",
-    },
+  // 在新标签页中打开工作流编辑器
+  const fileName = currentFile.value || "workflow.yaml";
+  const url = `/workflow-editor/${skillId.value}/${fileName}`;
+  window.open(url, "_blank");
+
+  console.log("[SkillEditor] 已在新标签页打开工作流编辑器", {
+    skillId: skillId.value,
+    fileName,
+    url,
   });
 }
 

@@ -3,7 +3,9 @@
     "allow": [
       "Bash(grep:*)",
       "Bash(wc:*)",
-      "Bash(git -C /e/work/trae/claudecode/bun-langgraph log --oneline cluster-dev -10)"
+      "Bash(git -C /e/work/trae/claudecode/bun-langgraph log --oneline cluster-dev -10)",
+      "Bash(find /e/work/trae/claudecode/bun-langgraph/packages/web/src -type f -name \"*workflow*\" 2>/dev/null | head -20)",
+      "Bash(find /e/work/trae/claudecode/bun-langgraph/packages/web/src/components -type f -name \"*.vue\" 2>/dev/null | grep -iE \"\\(workflow|designer\\)\" | head -20)"
     ]
   }
 }

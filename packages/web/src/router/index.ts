@@ -77,6 +77,12 @@ const routes = [
     meta: { title: "工作流编辑器", icon: "Workflow" },
   },
   {
+    path: "/workflow-editor/:skillId/:fileName",
+    name: "WorkflowEditorWithFile",
+    component: () => import("../views/WorkflowEditorPage.vue"),
+    meta: { title: "工作流编辑器", icon: "Workflow" },
+  },
+  {
     path: "/logs",
     component: () => import("../views/TraceLogs.vue"),
     meta: { title: "日志追踪", icon: "Activity" },

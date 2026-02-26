@@ -1,13 +1,34 @@
-version: "1.0"
+version: '1.0'
 source: workflow
-variables: {}
+variables:
+  - variable: sys.query
+    value_type: string
+    description: 用户输入的查询文本
+  - variable: sys.files
+    value_type: array[file]
+    description: 用户上传的文件列表
+  - variable: sys.conversation_id
+    value_type: string
+    description: 当前会话 ID
+  - variable: sys.user_id
+    value_type: string
+    description: 当前用户 ID
+  - variable: sys.app_id
+    value_type: string
+    description: 当前应用 ID
+  - variable: sys.workflow_id
+    value_type: string
+    description: 当前工作流 ID
+  - variable: sys.workflow_run_id
+    value_type: string
+    description: 当前工作流运行 ID
 nodes:
   - id: input_1
     type: input
     label: 输入
     position:
-      x: 100
-      y: 100
+      x: 86
+      'y': 114
     config:
       parameters:
         - name: input
@@ -18,13 +39,41 @@ nodes:
     type: output
     label: 输出
     position:
-      x: 100
-      y: 300
+      x: 738
+      'y': 107
     config:
       returnType: object
       returnDescription: 处理结果
+  - id: node_1772067685009
+    type: condition
+    label: 条件判断
+    position:
+      x: 406
+      'y': 245.66665649414062
+    config: {}
+  - id: node_1772067724357
+    type: output
+    label: 输出节点
+    position:
+      x: 738
+      'y': 340.6666564941406
+    config: {}
 edges:
-  - id: edge_1
-    source: input_1
+  - id: edge-node_1772067685009-node_1772067724357-1772067727147
+    source: node_1772067685009
+    target: node_1772067724357
+    sourceHandle: 'false'
+    targetHandle: in
+    type: default
+  - id: edge-node_1772067685009-output_1-1772075755664
+    source: node_1772067685009
     target: output_1
-    type: data
+    sourceHandle: 'true'
+    targetHandle: in
+    type: default
+  - id: edge-input_1-node_1772067685009-1772075760597
+    source: input_1
+    target: node_1772067685009
+    sourceHandle: out
+    targetHandle: in
+    type: default

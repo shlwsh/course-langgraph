@@ -3,59 +3,71 @@
     :class="['custom-node', `node-${type}`, executionStatusClass]"
     :style="nodeStyle"
   >
-    <div class="node-header">
-      <component :is="icon" class="node-icon" :size="16" />
-      <span class="node-label">{{ data.label }}</span>
-      <!-- 执行状态指示器 -->
-      <div v-if="executionStatus" class="execution-indicator">
-        <span v-if="executionStatus === 'running'" class="status-icon running">
-          <span class="spinner"></span>
-        </span>
-        <span
-          v-else-if="executionStatus === 'success'"
-          class="status-icon success"
-          >✓</span
-        >
-        <span
-          v-else-if="executionStatus === 'failed'"
-          class="status-icon failed"
-          >✗</span
-        >
-      </div>
-    </div>
-
-    <!-- 输入端口 -->
+    <!-- 输入端口（左侧） -->
     <div
       v-if="data.inputs && data.inputs.length > 0"
       class="node-ports node-inputs"
     >
-      <Handle
+      <div
         v-for="input in data.inputs"
         :key="input.id"
-        :id="input.id"
-        type="target"
-        :position="Position.Left"
-        :class="['node-handle', 'input-handle']"
+        class="port-item input-port"
       >
+        <Handle
+          :id="input.id"
+          type="target"
+          :position="Position.Left"
+          :class="['node-handle', 'input-handle']"
+        />
         <span class="port-label">{{ input.name }}</span>
-      </Handle>
+      </div>
     </div>
 
-    <!-- 输出端口 -->
+    <!-- 节点主体 -->
+    <div class="node-body">
+      <div class="node-header">
+        <component :is="icon" class="node-icon" :size="16" />
+        <span class="node-label">{{ data.label }}</span>
+        <!-- 执行状态指示器 -->
+        <div v-if="executionStatus" class="execution-indicator">
+          <span
+            v-if="executionStatus === 'running'"
+            class="status-icon running"
+          >
+            <span class="spinner"></span>
+          </span>
+          <span
+            v-else-if="executionStatus === 'success'"
+            class="status-icon success"
+            >✓</span
+          >
+          <span
+            v-else-if="executionStatus === 'failed'"
+            class="status-icon failed"
+            >✗</span
+          >
+        </div>
+      </div>
+    </div>
+
+    <!-- 输出端口（右侧） -->
     <div
       v-if="data.outputs && data.outputs.length > 0"
       class="node-ports node-outputs"
     >
-      <Handle
+      <div
         v-for="output in data.outputs"
         :key="output.id"
-        :id="output.id"
-        type="source"
-        :position="Position.Right"
-        :class="['node-handle', 'output-handle']"
+        class="port-item output-port"
       >
         <span class="port-label">{{ output.name }}</span>
-      </Handle>
+        <Handle
+          :id="output.id"
+          type="source"
+          :position="Position.Right"
+          :class="['node-handle', 'output-handle']"
+        />
+      </div>
     </div>
   </div>
 </template>
@@ -154,11 +166,13 @@ const nodeStyle = computed(() => {
 
 <style scoped>
 .custom-node {
-  min-width: 180px;
+  display: flex;
+  align-items: stretch;
+  min-width: 200px;
+  min-height: 60px;
   background: white;
   border: 2px solid #ddd;
   border-radius: 8px;
-  padding: 12px;
   box-shadow: 0 2px 8px rgba(0, 0, 0, 0.1);
   transition: all 0.2s;
 }
@@ -168,11 +182,20 @@ const nodeStyle = computed(() => {
   transform: translateY(-2px);
 }
 
+/* 节点主体（中间） */
+.node-body {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  padding: 12px 16px;
+  min-width: 120px;
+}
+
 .node-header {
   display: flex;
   align-items: center;
   gap: 8px;
-  margin-bottom: 8px;
   font-weight: 600;
   color: #303133;
 }
@@ -188,12 +211,42 @@ const nodeStyle = computed(() => {
   white-space: nowrap;
 }
 
+/* 端口容器（左右两侧） */
 .node-ports {
   display: flex;
   flex-direction: column;
-  gap: 8px;
+  justify-content: center;
+  gap: 12px;
+  padding: 8px 0;
 }
 
+.node-inputs {
+  padding-left: 0;
+}
+
+.node-outputs {
+  padding-right: 0;
+}
+
+/* 端口项 */
+.port-item {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  position: relative;
+}
+
+.input-port {
+  flex-direction: row;
+  padding-left: 4px;
+}
+
+.output-port {
+  flex-direction: row-reverse;
+  padding-right: 4px;
+}
+
+/* 连接点 */
 .node-handle {
   position: relative;
   width: 12px;
@@ -201,38 +254,40 @@ const nodeStyle = computed(() => {
   border: 2px solid #409eff;
   border-radius: 50%;
   background: white;
+  cursor: crosshair;
+  flex-shrink: 0;
 }
 
 .node-handle:hover {
   background: #409eff;
+  transform: scale(1.2);
 }
 
 .input-handle {
-  margin-left: -18px;
+  margin-left: -6px;
 }
 
 .output-handle {
-  margin-right: -18px;
+  margin-right: -6px;
 }
 
+/* 端口标签 */
 .port-label {
-  position: absolute;
   font-size: 12px;
   color: #606266;
   white-space: nowrap;
-  pointer-events: none;
+  user-select: none;
+  padding: 2px 6px;
+  background: rgba(255, 255, 255, 0.9);
+  border-radius: 4px;
 }
 
-.input-handle .port-label {
-  left: 20px;
-  top: 50%;
-  transform: translateY(-50%);
+.input-port .port-label {
+  text-align: left;
 }
 
-.output-handle .port-label {
-  right: 20px;
-  top: 50%;
-  transform: translateY(-50%);
+.output-port .port-label {
+  text-align: right;
 }
 
 /* 节点类型特定样式 */

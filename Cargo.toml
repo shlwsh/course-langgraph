@@ -1,9 +1,6 @@
 [workspace]
 resolver = "2"
-members = [
-    "mcp-server-personnel",
-    "tools/db-tool",
-]
+members = ["mcp-server-personnel", "tools/db-tool"]
 
 # pg-db-tool/src-tauri 是 Tauri 项目，通常单独管理
 # 如需包含，取消下面的注释
@@ -11,7 +8,7 @@ members = [
 
 [workspace.package]
 edition = "2021"
-rust-version = "1.75"
+rust-version = "1.93.1"
 
 [profile.dev]
 opt-level = 0

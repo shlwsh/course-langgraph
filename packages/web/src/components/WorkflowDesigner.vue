@@ -562,7 +562,7 @@ const canUndo = computed(() => historyStore.canUndo);
 const canRedo = computed(() => historyStore.canRedo);
 
 /**
- * 初始化 Workflow（使用 DSL 解析器）
+ * 初始化 Workflow（使用 DSL 解析器 + 自动修复）
  */
 watch(
   () => props.workflow,
@@ -589,14 +589,50 @@ watch(
     isFlowReady.value = false;
 
     try {
-      // 对于空工作流（新建的工作流），跳过验证
+      // 对于空工作流（新建的工作流），跳过验证和修复
       const isEmptyWorkflow =
         newWorkflow.nodes.length === 0 && newWorkflow.edges.length === 0;
 
+      let workflowToLoad = newWorkflow;
+
       if (!isEmptyWorkflow) {
+        // 先尝试自动修复工作流
+        const { WorkflowAutoRepair } =
+          await import("../utils/workflow-auto-repair");
+        const repairResult = WorkflowAutoRepair.repair(newWorkflow);
+
+        if (repairResult.issues.length > 0) {
+          logWarn("工作流存在问题，已自动修复", {
+            issuesCount: repairResult.issues.length,
+            removedNodes: repairResult.removedNodes.length,
+            removedEdges: repairResult.removedEdges.length,
+          });
+
+          // 生成修复报告
+          const report = WorkflowAutoRepair.generateReport(repairResult);
+          console.log(report);
+
+          // 显示修复提示
+          const errorCount = repairResult.issues.filter(
+            (i) => i.severity === "error",
+          ).length;
+          const warningCount = repairResult.issues.filter(
+            (i) => i.severity === "warning",
+          ).length;
+
+          ElMessage.warning({
+            message: `工作流已自动修复：${errorCount} 个错误，${warningCount} 个警告。已移除 ${repairResult.removedNodes.length} 个无效节点和 ${repairResult.removedEdges.length} 条无效边。`,
+            duration: 5000,
+            showClose: true,
+          });
+
+          // 使用修复后的工作流
+          workflowToLoad = repairResult.repaired;
+        }
+
         // 验证工作流 DSL 数据
         const validation: ValidationResult =
-          validateWorkflowDSLEnhanced(newWorkflow);
+          validateWorkflowDSLEnhanced(workflowToLoad);
         if (!validation.valid) {
           const errorMsg = validation.errors
             .map((e: ValidationError) => e.message)
@@ -634,16 +670,16 @@ watch(
 
           // 显示验证错误，但继续尝试加载有效的部分
           ElMessage.warning({
-            message: `工作流数据存在问题，将跳过无效的节点和边: ${errorMsg}`,
+            message: `工作流数据仍存在问题: ${errorMsg}`,
             duration: 5000,
           });
         }
       } else {
-        logInfo("检测到空工作流，跳过验证");
+        logInfo("检测到空工作流，跳过验证和修复");
       }
 
       // 使用 DSL 解析器解析工作流
-      const parseResult = WorkflowDSLParser.parse(newWorkflow);
+      const parseResult = WorkflowDSLParser.parse(workflowToLoad);
 
       if (!parseResult.success) {
         const errorMsg = parseResult.errors?.join("; ") || "未知错误";
@@ -683,7 +719,7 @@ watch(
         isFlowReady.value = true;
         logInfo("VueFlow 准备就绪", {
           nodesCount: workflowStore.nodes.length,
-          edgesCount: workflowStore.edges.length,
+          edgesCount: workflowStore.nodes.length,
           isEmpty: workflowStore.nodes.length === 0,
         });
         logInfo("工作流初始化状态已重置");
