@@ -2,7 +2,7 @@
 -- PostgreSQL database dump
 --
 
-\restrict ruj2Cy7wpGGRYH7zkiePd7GlEHKZZFXebnSQNbuvkx5jzs6RXXS4UZzVidQdFRM
+\restrict JxBh8yX6ExmguUOQzw8yQXUklwepFfEbmusuDyCejRKnVfVmNckrsWNscrPCt1f
 
 -- Dumped from database version 18.0
 -- Dumped by pg_dump version 18.0
@@ -19982,6 +19982,10 @@ c7da799e-fc98-4774-b4e5-9cf056873e36	技术文档库	存储所有技术文档和
 6bb06a77-f597-4dcf-a2aa-4bee63573130	产品知识库	产品相关的所有文档和资料	ce13c769-9f94-409f-a901-eaa6614c3ab0	team	{"chunkSize": 512, "vectorModel": "text-embedding-ada-002", "chunkOverlap": 50, "enableVector": true, "enableKeyword": true, "enablePageIndex": true}	{}	0	0	2026-02-24 15:32:04.121443+08	2026-02-24 15:32:04.121443+08
 dfd9c32c-56c1-4427-a9b6-f30a58f8fec9	技术文档库	存储所有技术文档和API文档	d2653175-905e-42c5-9bd9-c764aeb18028	private	{"chunkSize": 512, "vectorModel": "text-embedding-ada-002", "chunkOverlap": 50, "enableVector": true, "enableKeyword": true, "enablePageIndex": true}	{}	0	0	2026-02-25 14:46:08.915098+08	2026-02-25 14:46:08.915098+08
 2f364e89-32ca-4777-ac75-50b583e8c9d4	产品知识库	产品相关的所有文档和资料	ba0ebee2-effe-42c3-8a8a-58274e9e8ecb	team	{"chunkSize": 512, "vectorModel": "text-embedding-ada-002", "chunkOverlap": 50, "enableVector": true, "enableKeyword": true, "enablePageIndex": true}	{}	0	0	2026-02-25 14:46:08.915098+08	2026-02-25 14:46:08.915098+08
+e0964555-034b-473a-9976-2c6860837e0e	技术文档库	存储所有技术文档和API文档	389d7ef2-294f-4c0d-9bfb-75c0c1968038	private	{"chunkSize": 512, "vectorModel": "text-embedding-ada-002", "chunkOverlap": 50, "enableVector": true, "enableKeyword": true, "enablePageIndex": true}	{}	0	0	2026-02-26 17:30:25.377569+08	2026-02-26 17:30:25.377569+08
+dea83cd4-86b8-46e2-b1cb-e32fe3aa808a	产品知识库	产品相关的所有文档和资料	b4af91ba-e72c-498e-8707-83fa8476f807	team	{"chunkSize": 512, "vectorModel": "text-embedding-ada-002", "chunkOverlap": 50, "enableVector": true, "enableKeyword": true, "enablePageIndex": true}	{}	0	0	2026-02-26 17:30:25.377569+08	2026-02-26 17:30:25.377569+08
+6def337e-6cbe-4ce7-ae8b-07a24de393a7	技术文档库	存储所有技术文档和API文档	211370b5-8441-4fc9-b8d2-2005a2c142f9	private	{"chunkSize": 512, "vectorModel": "text-embedding-ada-002", "chunkOverlap": 50, "enableVector": true, "enableKeyword": true, "enablePageIndex": true}	{}	0	0	2026-02-26 20:49:54.567018+08	2026-02-26 20:49:54.567018+08
+e1e9b8ef-fc0a-4e39-b6e3-2e305f62d702	产品知识库	产品相关的所有文档和资料	5965f9cd-5979-4c24-9ddd-a0239c1f8967	team	{"chunkSize": 512, "vectorModel": "text-embedding-ada-002", "chunkOverlap": 50, "enableVector": true, "enableKeyword": true, "enablePageIndex": true}	{}	0	0	2026-02-26 20:49:54.567018+08	2026-02-26 20:49:54.567018+08
 \.
 
 
@@ -27031,7 +27035,6 @@ test-params-schema	参数模式测试	测试技能参数模式定义功能	\N	\N
 demo0209	demo0209	demo0209	\N	\N	2026-02-13 14:21:22.157857+08	2026-02-13 14:21:22.157857+08	\N	\N	\N	f	\N	\N	\N	private	\N	0	\N
 test-execution-logs	执行日志测试	测试技能执行日志功能	\N	\N	2026-02-13 14:21:22.157857+08	2026-02-13 14:21:22.157857+08	\N	\N	\N	f	\N	\N	\N	private	\N	0	\N
 workflow-stability-test	工作流稳定性测试	用于测试工作流编辑器稳定性的技能	\N	\N	2026-02-13 14:21:22.157857+08	2026-02-13 14:21:22.157857+08	\N	\N	\N	f	\N	\N	\N	private	\N	0	\N
-w00	w00	w00	\N	\N	2026-02-13 14:21:22.157857+08	2026-02-13 14:21:22.157857+08	\N	\N	\N	f	\N	\N	\N	private	\N	0	\N
 db-departments	部门管理与SQL查询	查询、新增、修改、删除数据库中的部门信息，支持动态SQL查询	\N	\N	2026-02-13 14:21:22.157857+08	2026-02-13 14:21:22.157857+08	\N	\N	\N	f	\N	\N	\N	private	\N	0	\N
 workflow-test	工作流测试	测试工作流文件支持功能	\N	\N	2026-02-13 14:21:22.157857+08	2026-02-13 14:21:22.157857+08	\N	\N	\N	f	\N	\N	\N	private	\N	0	\N
 demo900	demo900	demo900	\N	\N	2026-02-13 14:21:22.157857+08	2026-02-13 14:21:22.157857+08	\N	\N	\N	f	\N	\N	\N	private	\N	0	\N
@@ -27042,9 +27045,10 @@ file-manager	文件管理器	执行文件和目录操作，如 listing, creating
 personnel-search	personnel_search	根据姓名或部门查询人员信息。支持模糊搜索。	\N	\N	2026-02-13 14:21:22.157857+08	2026-02-13 14:21:22.157857+08	\N	\N	\N	f	\N	\N	\N	private	\N	0	\N
 demo09	demo09	demo09	\N	\N	2026-02-13 14:21:22.157857+08	2026-02-13 14:21:22.157857+08	\N	\N	\N	f	\N	\N	\N	private	\N	0	\N
 log-viewer	日志查看器	读取并返回项目日志文件的最后N条记录	\N	\N	2026-02-13 14:21:22.157857+08	2026-02-13 14:21:22.157857+08	\N	\N	\N	f	\N	\N	\N	private	\N	0	\N
-workflow001	workflow001	workflow001	\N	\N	2026-02-13 14:21:22.157857+08	2026-02-13 14:21:22.157857+08	\N	\N	\N	f	\N	\N	\N	private	\N	0	\N
 system-monitor	系统监控	提供系统状态查询和网络检测功能，如网络连通性(ping/curl), 进程查看(ps), 磁盘空间(df).	\N	\N	2026-02-13 14:21:22.157857+08	2026-02-13 14:21:22.157857+08	\N	\N	\N	f	\N	\N	\N	private	\N	0	\N
 example-skill	示例技能	展示技能系统基本用法的示例技能	{}	..\\..\\skills\\example-skill\\scripts\\process.ts	2026-02-25 17:46:49.247768+08	2026-02-13 14:21:22.157857+08	\N	\N	\N	f	\N	\N	\N	private	\N	0	\N
+w00	w00	w00	{"name": "w00", "author": "Unknown", "version": "1.0.0", "description": "w00"}	../../skills/w00/scripts/process.ts	2026-02-26 17:31:36.690396+08	2026-02-13 14:21:22.157857+08	\N	\N	\N	f	\N	\N	\N	private	\N	0	\N
+workflow001	workflow001	workflow001	{}	../../skills/workflow001/scripts/process.ts	2026-02-26 21:44:54.059047+08	2026-02-13 14:21:22.157857+08	\N	\N	\N	f	\N	\N	\N	private	\N	0	\N
 \.
 
 
@@ -33531,5 +33535,5 @@ ALTER TABLE ONLY public.inbound_order_item
 -- PostgreSQL database dump complete
 --
 
-\unrestrict ruj2Cy7wpGGRYH7zkiePd7GlEHKZZFXebnSQNbuvkx5jzs6RXXS4UZzVidQdFRM
+\unrestrict JxBh8yX6ExmguUOQzw8yQXUklwepFfEbmusuDyCejRKnVfVmNckrsWNscrPCt1f
 

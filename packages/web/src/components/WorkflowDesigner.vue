@@ -112,6 +112,7 @@ import {
     Redo,
     Repeat,
     Split,
+    Sparkles,
     Undo,
     Upload,
     Wand2,
@@ -234,6 +235,7 @@ const nodeTypesConfig = shallowRef({
   skill: markRaw(CustomNode) as any,
   script: markRaw(CustomNode) as any,
   database: markRaw(CustomNode) as any,
+  llm: markRaw(CustomNode) as any,
 });
 
 /**
@@ -253,6 +255,13 @@ const nodeTypes = [
     description: "定义 Skill 的输出结果",
     icon: Upload,
     color: "#409EFF",
+  },
+  {
+    type: "llm",
+    label: "LLM 调用",
+    description: "调用大语言模型",
+    icon: Sparkles,
+    color: "#8B5CF6",
   },
   {
     type: "condition",
@@ -431,6 +440,14 @@ function getDefaultConfig(nodeType: string): Record<string, any> {
       return { parameters: [] };
     case "output":
       return { returnType: "object", returnDescription: "" };
+    case "llm":
+      return {
+        model: "qwen2.5:latest",
+        prompt: "",
+        temperature: 0.7,
+        maxTokens: 2000,
+        systemPrompt: "",
+      };
     case "condition":
       return { expression: "" };
     case "transform":
@@ -937,6 +954,10 @@ function getDefaultInputs(nodeType: string): PortDefinition[] {
       return [];
     case "output":
       return [{ id: "in", name: "输入", type: "any" as const, required: true }];
+    case "llm":
+      return [
+        { id: "in", name: "提示词", type: "string" as const, required: true },
+      ];
     case "condition":
       return [{ id: "in", name: "输入", type: "any" as const, required: true }];
     case "transform":
@@ -981,6 +1002,10 @@ function getDefaultOutputs(nodeType: string): PortDefinition[] {
       ];
     case "output":
       return [];
+    case "llm":
+      return [
+        { id: "out", name: "响应", type: "string" as const, required: true },
+      ];
     case "condition":
       return [
         { id: "true", name: "真", type: "any" as const, required: true },
