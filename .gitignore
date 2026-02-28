@@ -74,3 +74,6 @@ packages/web/playwright-report/*/*.*
 packages/web/test-results.json/*/*.*
 packages/web/test-results.json/*
 packages/web/test-results/*
+
+# Claude 工作区
+.claude/
